@@ -188,6 +188,7 @@ export default function ExamDetailScreen() {
 
         <PrimaryButton
           title={starting ? 'Đang mở…' : 'Làm bài'}
+          loading={starting}
           onPress={() => void startExam()}
           disabled={starting || questions.length === 0}
         />

@@ -1,8 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+} from 'react-native';
+import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
 import {
   ACCENT,
   Card,
@@ -35,6 +44,8 @@ export default function CourseDetailScreen() {
   const [code, setCode] = useState('');
   const [redeemError, setRedeemError] = useState<string | null>(null);
   const [redeemDone, setRedeemDone] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
 
   const course = useQuery({
     queryKey: queryKeys.course(student?.id, courseId),
@@ -106,10 +117,18 @@ export default function CourseDetailScreen() {
     : sortedLessons.findIndex((lesson) => !isDone(lesson.id));
   const doneCount = sortedLessons.filter((lesson) => isDone(lesson.id)).length;
 
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = event.nativeEvent.contentOffset.y > 600;
+    setShowScrollTop((prev) => (prev === next ? prev : next));
+  };
+
   return (
+    <View style={styles.root}>
     <Screen
       header
       keyboard
+      scrollRef={scrollRef}
+      onScroll={onScroll}
       refreshing={course.isRefetching}
       onRefresh={() => void course.refetch()}
     >
@@ -137,6 +156,7 @@ export default function CourseDetailScreen() {
           />
           <PrimaryButton
             title={redeem.isPending ? 'Đang mở…' : 'Mở khóa học'}
+            loading={redeem.isPending}
             disabled={redeem.isPending || code.trim().length === 0}
             onPress={() => redeem.mutate()}
           />
@@ -256,10 +276,29 @@ export default function CourseDetailScreen() {
       )}
       <View style={styles.bottomPad} />
     </Screen>
+    <View pointerEvents="box-none" style={styles.scrollTopOverlay}>
+      <View pointerEvents="box-none" style={styles.scrollTopInner}>
+        <ScrollToTopButton
+          visible={showScrollTop}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+        />
+      </View>
+    </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scrollTopOverlay: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  scrollTopInner: { flex: 1, width: '100%', maxWidth: 640 },
   title: { fontSize: 22, fontWeight: '800', color: '#0B6B4F' },
   meta: { fontSize: 14, color: '#5a665e' },
   description: { fontSize: 15, color: '#33413a', lineHeight: 22 },

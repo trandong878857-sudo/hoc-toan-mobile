@@ -15,17 +15,20 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
+import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import {
   ACCENT,
   Card,
   EmptyState,
   ErrorState,
-  Field,
   LoadingState,
+  PasswordField,
   PrimaryButton,
   Screen,
   SectionTitle,
@@ -185,6 +188,8 @@ export default function TakeExamScreen() {
 
   const [result, setResult] = useState<ResultData | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
+  const [showResultTop, setShowResultTop] = useState(false);
+  const resultScrollRef = useRef<ScrollViewInstance | null>(null);
 
   // Ref cho các callback chạy ngoài vòng render (đếm ngược, AppState, debounce).
   const phaseRef = useRef<Phase>('info');
@@ -696,8 +701,13 @@ export default function TakeExamScreen() {
 
   // ---- Màn kết quả ----
   if (phase === 'result') {
+    const onResultScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const next = event.nativeEvent.contentOffset.y > 600;
+      setShowResultTop((prev) => (prev === next ? prev : next));
+    };
     return (
-      <Screen>
+      <View style={styles.flex}>
+      <Screen header scrollRef={resultScrollRef} onScroll={onResultScroll}>
         {result ? (
           <Card>
             {result.scoreHidden ? (
@@ -743,6 +753,11 @@ export default function TakeExamScreen() {
           onPress={() => router.replace('/(app)/(tabs)/library')}
         />
       </Screen>
+      <ScrollToTopButton
+        visible={showResultTop}
+        onPress={() => resultScrollRef.current?.scrollTo({ y: 0, animated: true })}
+      />
+      </View>
     );
   }
 
@@ -750,7 +765,7 @@ export default function TakeExamScreen() {
   if (phase === 'taking') {
     if (!question) {
       return (
-        <Screen>
+        <Screen header>
           <EmptyState message="Đề chưa có câu hỏi." />
         </Screen>
       );
@@ -766,6 +781,7 @@ export default function TakeExamScreen() {
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
         >
           <View style={styles.content}>
             <View style={styles.headerRow}>
@@ -805,6 +821,7 @@ export default function TakeExamScreen() {
                 ref={navScrollRef}
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                style={styles.navScroll}
                 contentContainerStyle={styles.navRow}
               >
                 {questions.map((q, i) => {
@@ -924,6 +941,7 @@ export default function TakeExamScreen() {
             </View>
             <PrimaryButton
               title={submitting ? 'Đang nộp…' : 'Nộp bài'}
+              loading={submitting}
               onPress={confirmSubmit}
               disabled={submitting}
             />
@@ -936,14 +954,14 @@ export default function TakeExamScreen() {
   // ---- Màn thông tin trước khi bắt đầu ----
   if (info.isPending || !storedLoaded) {
     return (
-      <Screen>
+      <Screen header>
         <LoadingState />
       </Screen>
     );
   }
   if (info.isError) {
     return (
-      <Screen>
+      <Screen header>
         <ErrorState
           message={`Chưa tải được đề. ${errorMessage(info.error)}`}
           onRetry={() => void info.refetch()}
@@ -955,7 +973,7 @@ export default function TakeExamScreen() {
   const examInfo = info.data;
   if (!examInfo.found || !examInfo.enabled) {
     return (
-      <Screen>
+      <Screen header>
         <EmptyState message="Đề không tồn tại hoặc đã đóng." />
         <PrimaryButton title="Quay lại" onPress={() => router.back()} />
       </Screen>
@@ -970,7 +988,7 @@ export default function TakeExamScreen() {
       : 'Đề đã đóng.';
 
   return (
-    <Screen>
+    <Screen header keyboard>
       <Card>
         {/* Tiêu đề đề có thể rất dài: xuống tối đa 3 hàng rồi cắt gọn,
             không đẩy/che phần thông tin và nút bên dưới. */}
@@ -997,11 +1015,12 @@ export default function TakeExamScreen() {
       </Card>
 
       {!closed && examInfo.hasPassword ? (
-        <Field
+        <PasswordField
           label="Mật khẩu đề"
+          required
+          editable={!starting}
           value={password}
           onChangeText={setPassword}
-          secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
         />
@@ -1012,6 +1031,7 @@ export default function TakeExamScreen() {
           title={
             starting ? 'Đang mở…' : hasStoredAttempt ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'
           }
+          loading={starting}
           onPress={() => void start()}
           disabled={starting}
         />
@@ -1077,14 +1097,33 @@ function ShortAnswerInput({
       return;
     }
     if (chars.length === 1) {
+      // Gõ ký tự không hợp lệ cạnh ký tự cũ (ví dụ "1a" -> "1"): giữ nguyên, không nhảy ô.
+      if (chars === cells[index]) return;
       const next = [...cells];
       next[index] = chars;
       commit(next);
       if (index < SHORT_ANSWER_CELLS - 1) inputRefs.current[index + 1]?.focus();
       return;
     }
-    // Dán (hoặc gõ đè) nhiều ký tự: rải từ ô hiện tại, cắt bỏ phần vượt
-    // quá ô thứ 4 — tổng không bao giờ quá 4 ký tự.
+    // Gõ thêm 1 ký tự vào ô đã có sẵn ký tự (trên Android khi con trỏ nằm sau ký tự cũ):
+    // - Ở ô cuối khi đã đủ 4 ký tự: chặn tuyệt đối, không ghi đè ký tự thứ 4.
+    // - Ở ô trước đó: nếu ô kế đang trống thì điền sang ô kế, ngược lại thay chính ô hiện tại.
+    if (chars.length === 2 && cells[index] !== '' && chars[0] === cells[index]) {
+      const added = chars[1];
+      if (index === SHORT_ANSWER_CELLS - 1) return;
+      const next = [...cells];
+      if (cells[index + 1] === '') {
+        next[index + 1] = added;
+        commit(next);
+        if (index + 1 < SHORT_ANSWER_CELLS - 1) inputRefs.current[index + 2]?.focus();
+      } else {
+        next[index] = added;
+        commit(next);
+        inputRefs.current[index + 1]?.focus();
+      }
+      return;
+    }
+    // Dán nhiều ký tự: rải từ ô hiện tại, cắt bỏ phần vượt quá ô thứ 4.
     const next = [...cells];
     let lastFilled = index;
     for (let i = 0; i < chars.length && index + i < SHORT_ANSWER_CELLS; i++) {
@@ -1197,6 +1236,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  navScroll: { flexGrow: 0, flexShrink: 0 },
   navRow: { gap: 6, paddingVertical: 0 },
   navChip: {
     width: 36,

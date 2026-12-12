@@ -119,7 +119,7 @@ function katexHtml(tex,display){
   // (?!\s*\\limits...) tránh nhân đôi khi đã có \\limits (kể cả cách khoảng
   // trắng). Khoảng trắng sau \\lim được giữ nguyên: \\lim \\limits không đổi,
   // \\lim _{x} thành \\lim\\limits _{x} (KaTeX vẫn hiểu).
-  var t=tex.replace(/\\lim(?![a-zA-Z])(?!\s*\\limits(?![a-zA-Z]))/g,'\\lim\\limits');
+  var t=tex.replace(/\\lim(?![a-zA-Z])(?:\s*\\nolimits(?![a-zA-Z]))?(?!\s*\\limits(?![a-zA-Z]))/g,'\\lim\\limits');
   try{return katex.renderToString(t,{displayMode:!!display,throwOnError:true,strict:'warn',trust:false});}
   catch(e){return '<code class="raw">'+esc(tex)+'</code>';}
 }

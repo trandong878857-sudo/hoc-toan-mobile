@@ -209,6 +209,7 @@ export default function LessonScreen() {
                   ? 'Đang chấm…'
                   : `Nộp bài (${answeredCount}/${questions.length} câu)`
               }
+              loading={submit.isPending}
               disabled={submit.isPending}
               onPress={() => submit.mutate()}
             />

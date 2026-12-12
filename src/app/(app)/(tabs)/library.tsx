@@ -67,7 +67,7 @@ export default function LibraryScreen() {
   const loaded = !library.isPending && !library.isError;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.content}>
         <TextInput
           style={styles.search}

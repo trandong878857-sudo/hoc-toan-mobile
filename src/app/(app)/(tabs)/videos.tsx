@@ -67,7 +67,7 @@ export default function VideosScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.content}>
         <TextInput
           style={styles.search}
@@ -78,7 +78,7 @@ export default function VideosScreen() {
           value={search}
           onChangeText={setSearch}
         />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
           <Chip label="Tất cả" active={kind === null} onPress={() => setKind(null)} />
           {(Object.keys(VIDEO_KIND_LABELS) as SolutionVideo['kind'][]).map((value) => (
             <Chip
@@ -156,6 +156,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1c2420',
   },
+  chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: 8, paddingRight: 4 },
   list: { gap: 12, paddingBottom: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

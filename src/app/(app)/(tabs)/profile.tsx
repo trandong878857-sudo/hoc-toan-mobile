@@ -274,6 +274,7 @@ export default function ProfileScreen() {
         {redeemMessage ? <Text style={styles.message}>{redeemMessage}</Text> : null}
         <PrimaryButton
           title={redeem.isPending ? 'Đang mở…' : 'Mở khóa học'}
+          loading={redeem.isPending}
           disabled={redeem.isPending || redeemCourseId === null || redeemCode.trim().length === 0}
           onPress={() => {
             if (redeemCourseId !== null) redeem.mutate(redeemCourseId);
@@ -306,6 +307,7 @@ export default function ProfileScreen() {
         {passwordMessage ? <Text style={styles.message}>{passwordMessage}</Text> : null}
         <PrimaryButton
           title={changePassword.isPending ? 'Đang lưu…' : 'Lưu mật khẩu'}
+          loading={changePassword.isPending}
           disabled={changePassword.isPending || newPassword.length === 0}
           onPress={onChangePassword}
         />
@@ -357,6 +359,7 @@ export default function ProfileScreen() {
             {pushMessage ? <Text style={styles.message}>{pushMessage}</Text> : null}
             <PrimaryButton
               title={updatePush.isPending ? 'Đang lưu…' : 'Lưu giờ nhắc'}
+              loading={updatePush.isPending}
               disabled={updatePush.isPending}
               onPress={onSaveReminderTime}
             />
