@@ -1,0 +1,61 @@
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { EmptyState, Screen } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+
+// Màn Thêm: lối vào các mục quản trị không nằm trên tab chính.
+export default function TeacherMoreScreen() {
+  const { teacherAuth } = useAuth();
+  if (!teacherAuth) {
+    return (
+      <Screen header>
+        <EmptyState message="Chưa đăng nhập giáo viên." />
+      </Screen>
+    );
+  }
+  const isOwner = teacherAuth.kind === 'owner';
+  const links: { label: string; hint: string; path: string }[] = [
+    { label: 'Ngân hàng câu hỏi', hint: 'Tìm, sửa, thêm câu hỏi', path: '/(teacher)/bank' },
+    { label: 'Kho video', hint: 'Video chữa bài, bài giảng', path: '/(teacher)/videos' },
+    { label: 'Đơn hàng', hint: 'Đơn mua khóa, xác nhận đã nhận tiền', path: '/(teacher)/orders' },
+    { label: 'Gợi ý luyện', hint: 'Đề luyện theo chỗ yếu của học sinh', path: '/(teacher)/suggestions' },
+    { label: 'Ngân hàng nhận tiền', hint: 'Tài khoản nhận tiền khóa học', path: '/(teacher)/payment' },
+    ...(isOwner
+      ? [{ label: 'Quản trị giáo viên', hint: 'Duyệt, tạm khóa tài khoản giáo viên', path: '/(teacher)/teachers' }]
+      : []),
+  ];
+  return (
+    <Screen header>
+      {links.map((link) => (
+        <Pressable
+          key={link.path}
+          onPress={() => router.push(link.path as never)}
+          style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.linkLabel}>{link.label}</Text>
+          <Text style={styles.hint}>{link.hint}</Text>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+      ))}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#dfe5df',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  pressed: { opacity: 0.85 },
+  linkLabel: { fontSize: 16, fontWeight: '700', color: '#1c2420' },
+  hint: { flex: 1, fontSize: 13, color: '#5a665e', textAlign: 'right' },
+  chevron: { fontSize: 20, color: '#9aa39c' },
+});

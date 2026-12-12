@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Học Gì Học Đi",
+    "slug": "hoc-toan-mobile",
+    "scheme": "hoc-toan-mobile",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "online.hocgihocdi.app"
+    },
+    "android": {
+      "package": "online.hocgihocdi.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": "Cho phép Học Gì Học Đi dùng Face ID để bảo vệ phiên đăng nhập của bạn."
+        }
+      ],
+      "expo-video",
+      "expo-image"
+    ]
+  }
+}

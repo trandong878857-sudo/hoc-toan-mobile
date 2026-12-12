@@ -1,0 +1,191 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { MathContent } from '../../../components/MathContent';
+import { VideoPlayer } from '../../../components/VideoPlayer';
+import {
+  Chip,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PrimaryButton,
+  Screen,
+  SectionTitle,
+  errorMessage,
+} from '../../../components/ui';
+import {
+  getMyVideoMarks,
+  listSolutionVideos,
+  recordVideoProgress,
+  setVideoMark,
+  type SolutionVideo,
+} from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
+import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
+
+const VIDEO_KIND_LABELS: Record<SolutionVideo['kind'], string> = {
+  solution: 'Chữa bài',
+  lesson: 'Bài giảng',
+  exam_prep: 'Ôn thi',
+  vact: 'V-ACT',
+};
+
+// Chi tiết video: nạp lại danh sách để URL ký còn tươi; ghi tiến độ đúng
+// 1 lần khi bắt đầu xem và 1 lần khi xem xong (mỗi lần gọi tăng watchCount).
+export default function VideoDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const videoId = Number(id);
+  const { token, student } = useAuth();
+  const queryClient = useQueryClient();
+  const startedRef = useRef(false);
+  const completedRef = useRef(false);
+  const [completed, setCompleted] = useState(false);
+
+  const videos = useQuery({
+    queryKey: queryKeys.solutionVideos(),
+    queryFn: ({ signal }) => listSolutionVideos(signal),
+    ...QUERY_PRESETS.signedMedia,
+  });
+  const marks = useQuery({
+    queryKey: queryKeys.videoMarks(student?.id),
+    queryFn: ({ signal }) => getMyVideoMarks(token as string, signal),
+    enabled: Boolean(token),
+    ...QUERY_PRESETS.progress,
+  });
+
+  const video = videos.data?.videos.find((item) => item.id === videoId) ?? null;
+  const mark = marks.data?.marks.find((item) => item.videoId === videoId);
+  const liked = mark?.liked ?? false;
+  const saved = mark?.saved ?? false;
+
+  const toggleMark = useMutation({
+    mutationFn: (patch: { liked?: boolean; saved?: boolean }) =>
+      setVideoMark(token as string, videoId, patch),
+    retry: false,
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.videoMarks(student?.id) });
+      // Cập nhật likeCount tại chỗ, KHÔNG refetch danh sách: URL ký mới sẽ
+      // làm VideoPlayer nạp lại video từ đầu.
+      queryClient.setQueryData<{ videos: SolutionVideo[] }>(queryKeys.solutionVideos(), (prev) =>
+        prev
+          ? {
+              videos: prev.videos.map((item) =>
+                item.id === videoId ? { ...item, likeCount: data.likeCount } : item,
+              ),
+            }
+          : prev,
+      );
+    },
+  });
+
+  const complete = useMutation({
+    mutationFn: () => recordVideoProgress(token as string, videoId, true),
+    retry: false,
+    onSuccess: () => setCompleted(true),
+    onError: () => {
+      completedRef.current = false;
+    },
+  });
+
+  const markCompleted = () => {
+    if (!token || completedRef.current || complete.isPending) return;
+    completedRef.current = true;
+    complete.mutate();
+  };
+
+  if (videos.isPending) {
+    return (
+      <Screen header>
+        <LoadingState />
+      </Screen>
+    );
+  }
+  if (videos.isError) {
+    return (
+      <Screen header>
+        <ErrorState message={errorMessage(videos.error)} onRetry={() => void videos.refetch()} />
+      </Screen>
+    );
+  }
+  if (!video) {
+    return (
+      <Screen header>
+        <EmptyState message="Không tìm thấy video." />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen header>
+      <Text style={styles.title}>{video.title}</Text>
+      <Text style={styles.meta}>
+        {[VIDEO_KIND_LABELS[video.kind], video.track, `${video.likeCount} lượt thích`]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+
+      <VideoPlayer
+        url={video.url}
+        onRefreshUrl={async () => {
+          const fresh = await videos.refetch();
+          return fresh.data?.videos.find((item) => item.id === videoId)?.url ?? null;
+        }}
+        onFirstPlay={() => {
+          if (!token || startedRef.current) return;
+          startedRef.current = true;
+          void recordVideoProgress(token, videoId, false).catch(() => undefined);
+        }}
+        onEnded={markCompleted}
+      />
+
+      <View style={styles.row}>
+        <Chip
+          label={liked ? 'Đã thích' : 'Thích'}
+          active={liked}
+          onPress={() => {
+            if (!toggleMark.isPending) toggleMark.mutate({ liked: !liked });
+          }}
+        />
+        <Chip
+          label={saved ? 'Đã lưu' : 'Lưu'}
+          active={saved}
+          onPress={() => {
+            if (!toggleMark.isPending) toggleMark.mutate({ saved: !saved });
+          }}
+        />
+      </View>
+      {toggleMark.isError ? (
+        <Text style={styles.errorText}>{errorMessage(toggleMark.error)}</Text>
+      ) : null}
+
+      {video.summary ? <Text style={styles.summary}>{video.summary}</Text> : null}
+
+      {video.questionTex?.trim() ? (
+        <>
+          <SectionTitle>Đề bài</SectionTitle>
+          <MathContent tex={video.questionTex} autoHeight />
+        </>
+      ) : null}
+
+      <PrimaryButton
+        title={completed ? 'Đã xem xong' : complete.isPending ? 'Đang ghi…' : 'Đã xem xong'}
+        disabled={completed || complete.isPending}
+        onPress={markCompleted}
+      />
+      {complete.isError ? (
+        <Text style={styles.errorText}>{errorMessage(complete.error)}</Text>
+      ) : null}
+      <View style={styles.bottomPad} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { fontSize: 20, fontWeight: '800', color: '#0B6B4F' },
+  meta: { fontSize: 14, color: '#5a665e' },
+  summary: { fontSize: 15, color: '#33413a', lineHeight: 22 },
+  row: { flexDirection: 'row', gap: 8 },
+  errorText: { fontSize: 14, color: '#c0392b' },
+  bottomPad: { height: 12 },
+});

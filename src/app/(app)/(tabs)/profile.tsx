@@ -1,0 +1,425 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  ACCENT,
+  Card,
+  Chip,
+  EmptyState,
+  Field,
+  LoadingState,
+  PasswordField,
+  PrimaryButton,
+  Screen,
+  SectionTitle,
+  errorMessage,
+} from '../../../components/ui';
+import {
+  deleteStudentAccount,
+  getPushSettings,
+  getStudentDashboardBySession,
+  getWorkspace,
+  listMyClasses,
+  listMyEnrollments,
+  redeemActivationCode,
+  setStudentPassword,
+  updatePushSettings,
+  type PushSettings,
+} from '../../../lib/api';
+import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
+import { useAuth } from '../../../lib/auth';
+import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
+
+// Tab Hồ sơ: thông tin, lớp của tôi, mã kích hoạt, mật khẩu, nhắc học,
+// đăng xuất và xóa tài khoản. Không giá/mua trên bản native (Apple 3.1.1).
+export default function ProfileScreen() {
+  const { token, student, logout, syncStudent } = useAuth();
+  const queryClient = useQueryClient();
+
+  const dashboard = useQuery({
+    queryKey: queryKeys.dashboard(student?.id),
+    queryFn: ({ signal }) => getStudentDashboardBySession(token as string, signal),
+    enabled: Boolean(token),
+    ...QUERY_PRESETS.progress,
+  });
+  const myClasses = useQuery({
+    queryKey: queryKeys.myClasses(student?.id),
+    queryFn: ({ signal }) => listMyClasses(token as string, signal),
+    enabled: Boolean(token),
+    ...QUERY_PRESETS.progress,
+  });
+  const workspace = useQuery({
+    queryKey: queryKeys.workspace(),
+    queryFn: ({ signal }) => getWorkspace(signal),
+    ...QUERY_PRESETS.catalog,
+  });
+  const enrollments = useQuery({
+    queryKey: queryKeys.enrollments(student?.id),
+    queryFn: ({ signal }) => listMyEnrollments(token as string, signal),
+    enabled: Boolean(token),
+    ...QUERY_PRESETS.progress,
+  });
+  const pushSettings = useQuery({
+    queryKey: queryKeys.pushSettings(student?.id),
+    queryFn: ({ signal }) => getPushSettings(token as string, signal),
+    enabled: Boolean(token),
+    ...QUERY_PRESETS.progress,
+  });
+
+  const info = dashboard.data?.student ?? student;
+  const classes = myClasses.data?.classes ?? [];
+  // Đã vào lớp rồi thì ẩn nút "Vào lớp bằng mã". Chống nhấp nháy: khi
+  // myClasses còn đang tải (chưa biết có lớp hay chưa) thì chưa hiện nút —
+  // mục "Lớp của tôi" lúc đó cũng đang hiện trạng thái tải nên không lệch;
+  // tránh cảnh nút hiện lên rồi biến mất với em đã có lớp.
+  const hasClass = classes.length > 0 || Boolean(info?.className);
+  const showJoinClass = !hasClass && !myClasses.isPending;
+  const enrolledIds = new Set(enrollments.data?.courseIds ?? []);
+  const redeemableCourses = (workspace.data?.courses ?? []).filter(
+    (course) => course.status === 'published' && !enrolledIds.has(course.id),
+  );
+
+  // --- Mã kích hoạt ---
+  const [redeemCourseId, setRedeemCourseId] = useState<number | null>(null);
+  const [redeemCode, setRedeemCode] = useState('');
+  const [redeemMessage, setRedeemMessage] = useState<string | null>(null);
+  const redeem = useMutation({
+    mutationFn: (courseId: number) =>
+      redeemActivationCode(token as string, courseId, redeemCode.trim()),
+    retry: false,
+    onSuccess: (data, courseId) => {
+      setRedeemMessage(`Đã mở khóa học "${data.courseTitle}".`);
+      setRedeemCode('');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments(student?.id) });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.course(student?.id, courseId),
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
+    },
+    onError: (err) => setRedeemMessage(errorMessage(err)),
+  });
+
+  // --- Mật khẩu ---
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const changePassword = useMutation({
+    mutationFn: () => setStudentPassword(token as string, newPassword),
+    retry: false,
+    onSuccess: () => {
+      setPasswordMessage('Đã lưu mật khẩu mới.');
+      setNewPassword('');
+      setConfirmPassword('');
+      if (student) syncStudent({ ...student, hasPassword: true });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
+    },
+    onError: (err) => setPasswordMessage(errorMessage(err)),
+  });
+  const onChangePassword = () => {
+    if (newPassword.length < 6) {
+      setPasswordMessage('Mật khẩu cần ít nhất 6 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage('Hai mật khẩu chưa khớp nhau.');
+      return;
+    }
+    setPasswordMessage(null);
+    changePassword.mutate();
+  };
+
+  // --- Nhắc học ---
+  const [reminderTimeOverride, setReminderTimeOverride] = useState<string | null>(null);
+  const reminderTime = reminderTimeOverride ?? pushSettings.data?.reminderTime ?? '';
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const updatePush = useMutation({
+    mutationFn: (patch: Partial<Omit<PushSettings, 'hasToken'>>) =>
+      updatePushSettings(token as string, patch),
+    retry: false,
+    onSuccess: (data) => {
+      setPushMessage('Đã lưu cài đặt nhắc học.');
+      queryClient.setQueryData<PushSettings>(queryKeys.pushSettings(student?.id), (prev) =>
+        prev ? { ...prev, ...data } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.pushSettings(student?.id) });
+    },
+    onError: (err) => setPushMessage(errorMessage(err)),
+  });
+  const onSaveReminderTime = () => {
+    const value = reminderTime.trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      setPushMessage('Giờ nhắc theo dạng HH:MM, ví dụ 19:30.');
+      return;
+    }
+    setPushMessage(null);
+    updatePush.mutate({ reminderTime: value });
+  };
+
+  // --- Xóa tài khoản ---
+  const deleteAccount = useMutation({
+    mutationFn: () => deleteStudentAccount(token as string),
+    retry: false,
+    onSuccess: async () => {
+      await logout();
+    },
+    onError: (err) => Alert.alert('Chưa xóa được tài khoản', errorMessage(err)),
+  });
+  const confirmDelete = () => {
+    Alert.alert(
+      'Xóa tài khoản?',
+      'Toàn bộ hồ sơ và bài làm của em sẽ bị xóa và không khôi phục được.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Tiếp tục',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('Em chắc chắn chứ?', 'Bấm "Xóa hẳn" để xóa tài khoản ngay.', [
+              { text: 'Hủy', style: 'cancel' },
+              {
+                text: 'Xóa hẳn',
+                style: 'destructive',
+                onPress: () => {
+                  if (!deleteAccount.isPending) deleteAccount.mutate();
+                },
+              },
+            ]),
+        },
+      ],
+    );
+  };
+
+  const push = pushSettings.data;
+
+  return (
+    <Screen tab keyboard>
+      <Card>
+        <View style={styles.identityRow}>
+          <TrangNguyenAvatar size={64} />
+          <View style={styles.identityText}>
+            <Text style={styles.name}>{info?.name ?? 'Học sinh'}</Text>
+        {info?.className ? <Text style={styles.meta}>Lớp: {info.className}</Text> : null}
+        {info?.email ? <Text style={styles.meta}>{info.email}</Text> : null}
+        {dashboard.data?.student.schoolName ? (
+          <Text style={styles.meta}>
+            {[dashboard.data.student.schoolName, dashboard.data.student.province]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        ) : null}
+          </View>
+        </View>
+      </Card>
+
+      <SectionTitle>Lớp của tôi</SectionTitle>
+      {myClasses.isPending ? (
+        <LoadingState />
+      ) : classes.length === 0 ? (
+        <EmptyState message="Em chưa vào lớp nào." />
+      ) : (
+        classes.map((item) => (
+          <Card key={item.courseId} onPress={() => router.push(`/(app)/course/${item.courseId}`)}>
+            <Text style={styles.itemTitle}>{item.title}</Text>
+            <Text style={styles.meta}>
+              {[
+                item.grade ? `Lớp ${item.grade}` : '',
+                item.teacherName,
+                item.status === 'approved' ? 'Đã vào lớp' : 'Chờ duyệt',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </Card>
+        ))
+      )}
+      {showJoinClass ? (
+        <PrimaryButton title="Vào lớp bằng mã" onPress={() => router.push('/(app)/join-class')} />
+      ) : null}
+
+      <SectionTitle>Nhập mã kích hoạt</SectionTitle>
+      <Card>
+        <Text style={styles.meta}>Chọn khóa học rồi nhập mã giáo viên đã cấp.</Text>
+        {workspace.isPending ? (
+          <LoadingState />
+        ) : redeemableCourses.length === 0 ? (
+          <Text style={styles.meta}>Không còn khóa học nào cần mở.</Text>
+        ) : (
+          <View style={styles.chips}>
+            {redeemableCourses.map((course) => (
+              <Chip
+                key={course.id}
+                label={course.title}
+                active={redeemCourseId === course.id}
+                onPress={() => {
+                  setRedeemCourseId(course.id);
+                  setRedeemMessage(null);
+                }}
+              />
+            ))}
+          </View>
+        )}
+        <Field
+          label="Mã kích hoạt"
+          placeholder="HT-XXXXXX-XXXXXX"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          value={redeemCode}
+          onChangeText={(value) => {
+            setRedeemCode(value);
+            setRedeemMessage(null);
+          }}
+          editable={!redeem.isPending}
+        />
+        {redeemMessage ? <Text style={styles.message}>{redeemMessage}</Text> : null}
+        <PrimaryButton
+          title={redeem.isPending ? 'Đang mở…' : 'Mở khóa học'}
+          disabled={redeem.isPending || redeemCourseId === null || redeemCode.trim().length === 0}
+          onPress={() => {
+            if (redeemCourseId !== null) redeem.mutate(redeemCourseId);
+          }}
+        />
+      </Card>
+
+      <SectionTitle>{info?.hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</SectionTitle>
+      <Card>
+        <PasswordField
+          label="Mật khẩu mới"
+          placeholder="Ít nhất 6 ký tự"
+          required
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={newPassword}
+          onChangeText={setNewPassword}
+          editable={!changePassword.isPending}
+        />
+        <PasswordField
+          label="Nhập lại mật khẩu mới"
+          placeholder="Nhập lại để kiểm tra"
+          required
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          editable={!changePassword.isPending}
+        />
+        {passwordMessage ? <Text style={styles.message}>{passwordMessage}</Text> : null}
+        <PrimaryButton
+          title={changePassword.isPending ? 'Đang lưu…' : 'Lưu mật khẩu'}
+          disabled={changePassword.isPending || newPassword.length === 0}
+          onPress={onChangePassword}
+        />
+      </Card>
+
+      <SectionTitle>Cài đặt nhắc học</SectionTitle>
+      <Card>
+        {pushSettings.isPending ? (
+          <LoadingState />
+        ) : pushSettings.isError || !push ? (
+          <>
+            <Text style={styles.meta}>{errorMessage(pushSettings.error)}</Text>
+            <PrimaryButton title="Thử lại" onPress={() => void pushSettings.refetch()} />
+          </>
+        ) : (
+          <>
+            <ToggleRow
+              label="Nhắc học hằng ngày"
+              value={push.reminderEnabled}
+              disabled={updatePush.isPending}
+              onChange={(value) => updatePush.mutate({ reminderEnabled: value })}
+            />
+            <ToggleRow
+              label="Nhắc lịch thi"
+              value={push.examReminders}
+              disabled={updatePush.isPending}
+              onChange={(value) => updatePush.mutate({ examReminders: value })}
+            />
+            <ToggleRow
+              label="Thông báo từ giáo viên"
+              value={push.announcements}
+              disabled={updatePush.isPending}
+              onChange={(value) => updatePush.mutate({ announcements: value })}
+            />
+            {!push.hasToken ? (
+              <Text style={styles.meta}>Thiết bị này chưa bật thông báo đẩy.</Text>
+            ) : null}
+            <Field
+              label="Giờ nhắc học (HH:MM)"
+              placeholder="19:30"
+              keyboardType="numbers-and-punctuation"
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={5}
+              value={reminderTime}
+              onChangeText={setReminderTimeOverride}
+              editable={!updatePush.isPending}
+            />
+            {pushMessage ? <Text style={styles.message}>{pushMessage}</Text> : null}
+            <PrimaryButton
+              title={updatePush.isPending ? 'Đang lưu…' : 'Lưu giờ nhắc'}
+              disabled={updatePush.isPending}
+              onPress={onSaveReminderTime}
+            />
+          </>
+        )}
+      </Card>
+
+      <PrimaryButton title="Đăng xuất" onPress={() => void logout()} />
+      <Pressable
+        accessibilityRole="button"
+        disabled={deleteAccount.isPending}
+        onPress={confirmDelete}
+        style={styles.deleteButton}
+      >
+        <Text style={styles.deleteText}>
+          {deleteAccount.isPending ? 'Đang xóa…' : 'Xóa tài khoản'}
+        </Text>
+      </Pressable>
+      <View style={styles.bottomPad} />
+    </Screen>
+  );
+}
+
+function ToggleRow({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.toggleRow}>
+      <Text style={styles.toggleLabel}>{label}</Text>
+      <Switch
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        trackColor={{ true: ACCENT }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  identityText: { flex: 1 },
+  name: { fontSize: 20, fontWeight: '800', color: '#0B6B4F' },
+  meta: { fontSize: 14, color: '#5a665e' },
+  itemTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  message: { fontSize: 14, color: '#33413a' },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  toggleLabel: { flex: 1, fontSize: 15, color: '#1c2420' },
+  deleteButton: { alignItems: 'center', paddingVertical: 12 },
+  deleteText: { fontSize: 15, fontWeight: '700', color: '#c0392b' },
+  bottomPad: { height: 12 },
+});

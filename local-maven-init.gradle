@@ -1,0 +1,17 @@
+// Sandbox workaround (2026-12-11): the 164MB react-android AAR times out when
+// Gradle downloads it through the sandbox proxy, but curl fetches it fine.
+// Serve it from a local file:// Maven repo. This project declares its repos
+// in the root build.gradle (allprojects { google(); mavenCentral() }), NOT in
+// dependencyResolutionManagement, so the repo must be added via allprojects
+// here (init scripts run before project build scripts, so it lands FIRST).
+// Also delete the module's cached descriptor in ~/.gradle/caches/modules-2
+// (files-2.1 + metadata-*/descriptors) before the build, or Gradle reuses
+// the cached descriptor whose origin is Maven Central and fetches the .aar
+// from there. Scoped to builds run with `-I local-maven-init.gradle`.
+// Safe to delete once the AAR is cached.
+println "[local-maven] local repo init script applied"
+allprojects {
+  repositories {
+    maven { url = uri("file:///home/hatch/workspace/hoc-toan-mobile/local-maven") }
+  }
+}

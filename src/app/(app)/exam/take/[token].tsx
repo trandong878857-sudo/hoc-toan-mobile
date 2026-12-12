@@ -1,0 +1,1275 @@
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQuery } from '@tanstack/react-query';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  Alert,
+  AppState,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MathContent, type MathSection } from '../../../../components/MathContent';
+import {
+  ACCENT,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  LoadingState,
+  PrimaryButton,
+  Screen,
+  SectionTitle,
+  errorMessage,
+} from '../../../../components/ui';
+import {
+  getExamAttemptResult,
+  getPublicExamByToken,
+  recordTabSwitch,
+  saveExamAnswer,
+  startExamAttempt,
+  submitExamAttempt,
+  type AttemptQuestion,
+  type AttemptResultItem,
+  type ExamQuestionType,
+} from '../../../../lib/api';
+import { useAuth } from '../../../../lib/auth';
+import { formatHundredths } from '../../../../lib/formatters';
+
+// Làm bài qua link thi (link tự phục vụ từ thư viện đề). Điểm do máy chủ
+// chấm, app không tự tính. Nháp + guestToken/attemptId/deadline lưu
+// AsyncStorage theo token để tiếp tục được khi app bị đóng giữa chừng.
+
+type Phase = 'info' | 'taking' | 'result';
+
+type StoredAttempt = {
+  guestToken?: string;
+  attemptId?: number;
+  deadlineAt?: number | null;
+  draft?: Record<string, string>;
+  currentIndex?: number;
+};
+
+type ResultData = {
+  score: number | null;
+  total: number | null;
+  results: AttemptResultItem[];
+  scoreHidden: boolean;
+  visibleAfter: number | null;
+  autoSubmitted: boolean;
+};
+
+const TYPE_LABELS: Record<ExamQuestionType, string> = {
+  multiple_choice: 'Trắc nghiệm',
+  true_false: 'Đúng/Sai',
+  short_answer: 'Trả lời ngắn',
+  essay: 'Tự luận',
+};
+
+const STATEMENT_LABELS = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+function isComplete(question: AttemptQuestion, value: string | undefined): boolean {
+  if (value === undefined || value === '') return false;
+  if (question.questionType === 'true_false') {
+    if (question.options.length === 0) return false;
+    const parts = value.split(',');
+    return question.options.every((_, i) => parts[i] === 'Đ' || parts[i] === 'S');
+  }
+  return value.trim().length > 0;
+}
+
+function isPartial(question: AttemptQuestion, value: string | undefined): boolean {
+  if (value === undefined || value.replace(/,/g, '').trim() === '') return false;
+  return !isComplete(question, value);
+}
+
+function questionTex(question: AttemptQuestion, stemOverride?: string): string {
+  const stem = (stemOverride ?? question.sharedStemTex ?? '').trim();
+  let tex = stem ? `${stem}\n\n${question.promptTex}` : question.promptTex;
+  if (question.questionType === 'true_false' && question.options.length > 0) {
+    const statements = question.options
+      .map((opt, i) => `${STATEMENT_LABELS[i] ?? i + 1}) ${opt}`)
+      .join('\n\n');
+    tex = `${tex}\n\n${statements}`;
+  }
+  return tex;
+}
+
+function formatCountdown(remainingMs: number): string {
+  const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+// Mốc thời gian máy chủ là epoch mili-giây; chuẩn hóa phòng khi trả giây.
+function toMs(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return null;
+  return value < 100_000_000_000 ? value * 1000 : value;
+}
+
+function formatDateTime(ms: number): string {
+  return new Date(ms).toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+// Kết quả chỉ cho answerTex dạng chữ: khớp với phương án để tô đáp án đúng.
+function findCorrectIndex(options: string[], answerTex: string): number | null {
+  const norm = (s: string) => s.replace(/\$/g, '').replace(/\s+/g, '').replace(/\.$/, '');
+  const ans = norm(answerTex ?? '');
+  if (!ans) return null;
+  if (/^[A-Fa-f]$/.test(ans)) {
+    const idx = ans.toUpperCase().charCodeAt(0) - 65;
+    return idx < options.length ? idx : null;
+  }
+  const stripped = ans.replace(/^[A-Fa-f][.)]/, '');
+  const idx = options.findIndex((opt) => norm(opt) === ans || norm(opt) === stripped);
+  return idx >= 0 ? idx : null;
+}
+
+function resultBadge(index: number, item: AttemptResultItem | undefined): string {
+  const verdict =
+    item?.correct === true ? 'Đúng' : item?.correct === false ? 'Sai' : 'Chưa chấm';
+  let points = '';
+  if (item?.pointsHundredths !== undefined) {
+    points = ` · ${formatHundredths(item.pointsHundredths)}`;
+    if (item.maxPointsHundredths !== undefined) {
+      points += `/${formatHundredths(item.maxPointsHundredths)}`;
+    }
+    points += ' điểm';
+  }
+  return `Câu ${index + 1} · ${verdict}${points}`;
+}
+
+export default function TakeExamScreen() {
+  const { token: linkToken } = useLocalSearchParams<{ token: string }>();
+  const { token: sessionToken, student } = useAuth();
+  const storageKey = `examAttempt:${linkToken}`;
+
+  const [phase, setPhase] = useState<Phase>('info');
+  const [storedLoaded, setStoredLoaded] = useState(false);
+  const [hasStoredAttempt, setHasStoredAttempt] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+
+  const [questions, setQuestions] = useState<AttemptQuestion[]>([]);
+  const [current, setCurrent] = useState(0);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [deadlineAt, setDeadlineAt] = useState<number | null>(null);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [leaveAllowed, setLeaveAllowed] = useState(false);
+  // Ẩn phần đầu màn làm bài (hàng chip số câu + dòng phụ) để lấy chỗ cho
+  // câu hỏi; tiến độ + đếm ngược + nút hiện lại luôn giữ.
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
+
+  const [result, setResult] = useState<ResultData | null>(null);
+  const [resultError, setResultError] = useState<string | null>(null);
+
+  // Ref cho các callback chạy ngoài vòng render (đếm ngược, AppState, debounce).
+  const phaseRef = useRef<Phase>('info');
+  const sessionTokenRef = useRef<string | null>(sessionToken);
+  const storedRef = useRef<StoredAttempt>({});
+  const attemptRef = useRef<{ attemptId: number | null; guestToken?: string }>({
+    attemptId: null,
+  });
+  const draftRef = useRef<Record<string, string>>({});
+  const submittingRef = useRef(false);
+  const finishedRef = useRef(false);
+  const autoSubmitFiredRef = useRef(false);
+  const pendingSavesRef = useRef(new Map<number, { value: string; timer: ReturnType<typeof setTimeout> }>());
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navScrollRef = useRef<ScrollViewInstance | null>(null);
+  const leaveAllowedRef = useRef(false);
+  const leaveDialogOpenRef = useRef(false);
+  const disableLeavePreventionRef = useRef<() => void>(() => undefined);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+  useEffect(() => {
+    sessionTokenRef.current = sessionToken;
+  }, [sessionToken]);
+
+  const info = useQuery({
+    queryKey: ['publicExam', linkToken],
+    queryFn: ({ signal }) => getPublicExamByToken(linkToken, signal),
+    enabled: Boolean(linkToken),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  // Đọc bản lưu cũ (nếu có) để tiếp tục bài đang làm dở.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(storageKey)
+      .then((raw) => {
+        if (cancelled) return;
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw) as StoredAttempt;
+            storedRef.current = parsed;
+            setHasStoredAttempt(Boolean(parsed.attemptId));
+          } catch {
+            storedRef.current = {};
+          }
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setStoredLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey]);
+
+  const persist = useCallback(
+    (patch: Partial<StoredAttempt>) => {
+      storedRef.current = { ...storedRef.current, ...patch };
+      void AsyncStorage.setItem(storageKey, JSON.stringify(storedRef.current)).catch(
+        () => undefined,
+      );
+    },
+    [storageKey],
+  );
+
+  const clearStored = useCallback(() => {
+    storedRef.current = {};
+    setHasStoredAttempt(false);
+    void AsyncStorage.removeItem(storageKey).catch(() => undefined);
+  }, [storageKey]);
+
+  const clearPendingSaves = useCallback(() => {
+    for (const pending of pendingSavesRef.current.values()) clearTimeout(pending.timer);
+    pendingSavesRef.current.clear();
+    if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+  }, []);
+
+  useEffect(() => clearPendingSaves, [clearPendingSaves]);
+
+  // Bài đã chốt ở máy chủ (hết giờ / quá lượt chuyển tab): lấy kết quả hiện.
+  const showResultFromServer = useCallback(async () => {
+    const { attemptId, guestToken } = attemptRef.current;
+    if (!attemptId) return;
+    finishedRef.current = true;
+    clearPendingSaves();
+    try {
+      const r = await getExamAttemptResult({
+        attemptId,
+        sessionToken: sessionTokenRef.current ?? undefined,
+        guestToken,
+      });
+      setResult({
+        score: r.score,
+        total: r.total,
+        results: r.results,
+        scoreHidden: r.scoreHidden,
+        visibleAfter: toMs(r.visibleAfter),
+        autoSubmitted: r.status === 'auto_submitted',
+      });
+      setResultError(null);
+    } catch (err) {
+      setResultError(errorMessage(err));
+    }
+    setPhase('result');
+    clearStored();
+  }, [clearPendingSaves, clearStored]);
+
+  // Lưu 1 đáp án lên máy chủ; trả true nếu bài đã bị chốt.
+  const sendSave = useCallback(
+    async (questionId: number, value: string): Promise<boolean> => {
+      const { attemptId, guestToken } = attemptRef.current;
+      if (!attemptId || finishedRef.current) return finishedRef.current;
+      try {
+        const res = await saveExamAnswer({
+          attemptId,
+          questionId,
+          selectedValue: value,
+          sessionToken: sessionTokenRef.current ?? undefined,
+          guestToken,
+        });
+        if (res.finalized) {
+          void showResultFromServer();
+          return true;
+        }
+      } catch {
+        // Lỗi mạng khi lưu nháp: bỏ qua, nháp cục bộ vẫn còn và sẽ lưu lại
+        // ở lần sửa tiếp theo hoặc khi nộp bài.
+      }
+      return false;
+    },
+    [showResultFromServer],
+  );
+
+  const scheduleSave = useCallback(
+    (questionId: number, value: string) => {
+      const pending = pendingSavesRef.current;
+      const old = pending.get(questionId);
+      if (old) clearTimeout(old.timer);
+      const timer = setTimeout(() => {
+        pending.delete(questionId);
+        void sendSave(questionId, value);
+      }, 800);
+      pending.set(questionId, { value, timer });
+    },
+    [sendSave],
+  );
+
+  // Trước khi nộp: đẩy hết đáp án đang chờ debounce lên máy chủ (chờ tối đa
+  // 4 giây để không kẹt nộp bài khi mạng chậm).
+  const flushSaves = useCallback(async () => {
+    const entries = [...pendingSavesRef.current.entries()];
+    for (const [, pending] of entries) clearTimeout(pending.timer);
+    pendingSavesRef.current.clear();
+    if (entries.length === 0) return;
+    await Promise.race([
+      Promise.allSettled(entries.map(([qid, pending]) => sendSave(qid, pending.value))),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
+  }, [sendSave]);
+
+  const updateAnswer = useCallback(
+    (questionId: number, value: string) => {
+      const next = { ...draftRef.current, [String(questionId)]: value };
+      draftRef.current = next;
+      setDraft(next);
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = setTimeout(() => persist({ draft: draftRef.current }), 400);
+      scheduleSave(questionId, value);
+    },
+    [persist, scheduleSave],
+  );
+
+  const doSubmit = useCallback(async () => {
+    const { attemptId, guestToken } = attemptRef.current;
+    if (!attemptId || submittingRef.current || finishedRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await flushSaves();
+      if (finishedRef.current) return; // bài đã chốt trong lúc lưu nháp
+      const r = await submitExamAttempt({
+        attemptId,
+        sessionToken: sessionTokenRef.current ?? undefined,
+        guestToken,
+      });
+      // Hết giờ / bài đã được máy chủ nộp tự động: submitted=false nhưng
+      // autoSubmitted=true kèm điểm và kết quả — vẫn sang màn kết quả.
+      if (!r.submitted && !r.autoSubmitted) {
+        throw new Error('Chưa nộp được bài. Hãy thử lại.');
+      }
+      finishedRef.current = true;
+      clearPendingSaves();
+      setResult({
+        score: r.score,
+        total: r.total,
+        results: r.results,
+        scoreHidden: r.scoreHidden,
+        visibleAfter: toMs(r.visibleAfter),
+        autoSubmitted: r.autoSubmitted,
+      });
+      setResultError(null);
+      setPhase('result');
+      clearStored();
+    } catch (err) {
+      // Không tự nộp lại: mở khóa để học sinh bấm Nộp bài lần nữa.
+      setSubmitError(errorMessage(err));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }, [clearPendingSaves, clearStored, flushSaves]);
+
+  const hasPassword = info.data?.hasPassword ?? false;
+
+  const start = useCallback(async () => {
+    if (starting) return;
+    setStarting(true);
+    setStartError(null);
+    try {
+      const res = await startExamAttempt({
+        token: linkToken,
+        sessionToken: sessionToken ?? undefined,
+        guestName: student?.name,
+        guestClass: student?.className ?? undefined,
+        guestToken: storedRef.current.guestToken,
+        password: hasPassword ? password : undefined,
+      });
+      const guestToken = res.guestToken ?? storedRef.current.guestToken;
+      const attemptId = res.attemptId ?? storedRef.current.attemptId ?? null;
+      attemptRef.current = { attemptId, guestToken };
+
+      if (res.alreadySubmitted) {
+        if (res.questions.length > 0) setQuestions(res.questions);
+        const merged = { ...(storedRef.current.draft ?? {}), ...res.savedAnswers };
+        draftRef.current = merged;
+        setDraft(merged);
+        if (attemptId) {
+          await showResultFromServer();
+        } else {
+          finishedRef.current = true;
+          setResultError('Bài đã nộp nhưng chưa lấy được kết quả.');
+          setPhase('result');
+          clearStored();
+        }
+        return;
+      }
+      if (!attemptId) throw new Error('Máy chủ chưa tạo được bài làm. Hãy thử lại.');
+
+      // Nháp cục bộ chỉ dùng lại khi đúng lượt làm cũ; đáp án máy chủ đã lưu
+      // là nền, nháp cục bộ (có thể mới hơn do chưa kịp lưu) ghi đè lên.
+      const sameAttempt = storedRef.current.attemptId === attemptId;
+      const merged = {
+        ...res.savedAnswers,
+        ...(sameAttempt ? (storedRef.current.draft ?? {}) : {}),
+      };
+      const startIndex = sameAttempt
+        ? Math.min(Math.max(storedRef.current.currentIndex ?? 0, 0), Math.max(res.questions.length - 1, 0))
+        : 0;
+      setQuestions(res.questions);
+      draftRef.current = merged;
+      setDraft(merged);
+      setCurrent(startIndex);
+      setDeadlineAt(toMs(res.deadlineAt));
+      setTabSwitchCount(res.tabSwitchCount);
+      setNowMs(Date.now());
+      finishedRef.current = false;
+      autoSubmitFiredRef.current = false;
+      leaveAllowedRef.current = false;
+      setLeaveAllowed(false);
+      persist({
+        guestToken,
+        attemptId,
+        deadlineAt: toMs(res.deadlineAt),
+        draft: merged,
+        currentIndex: startIndex,
+      });
+      setHasStoredAttempt(true);
+      setPhase('taking');
+    } catch (err) {
+      setStartError(errorMessage(err));
+    } finally {
+      setStarting(false);
+    }
+  }, [clearStored, hasPassword, linkToken, password, persist, sessionToken, showResultFromServer, starting, student]);
+
+  // Đếm ngược theo deadlineAt của máy chủ; hết giờ tự nộp đúng một lần.
+  useEffect(() => {
+    if (phase !== 'taking' || !deadlineAt) return;
+    const tick = () => {
+      const now = Date.now();
+      setNowMs(now);
+      if (now >= deadlineAt && !autoSubmitFiredRef.current) {
+        autoSubmitFiredRef.current = true;
+        void doSubmit();
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [deadlineAt, doSubmit, phase]);
+
+  // Rời app giữa chừng: báo máy chủ đếm lượt chuyển tab.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && phaseRef.current === 'taking') setNowMs(Date.now());
+      if (
+        state !== 'background' ||
+        phaseRef.current !== 'taking' ||
+        finishedRef.current ||
+        submittingRef.current
+      ) {
+        return;
+      }
+      const { attemptId, guestToken } = attemptRef.current;
+      if (!attemptId) return;
+      void recordTabSwitch({
+        attemptId,
+        sessionToken: sessionTokenRef.current ?? undefined,
+        guestToken,
+      })
+        .then((r) => {
+          setTabSwitchCount(r.tabSwitchCount);
+          if (r.autoSubmitted) void showResultFromServer();
+        })
+        .catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, [showResultFromServer]);
+
+  // Thanh điều hướng câu hỏi cuộn theo câu đang làm (kể cả khi vừa hiện lại
+  // phần đầu sau lúc ẩn, hàng chip mới mount lại từ đầu).
+  useEffect(() => {
+    if (phase !== 'taking' || headerCollapsed) return;
+    // Chip 36px + gap 6px = bước 42px.
+    navScrollRef.current?.scrollTo({ x: Math.max(0, current * 42 - 84), animated: true });
+  }, [current, headerCollapsed, phase]);
+
+  const goToQuestion = useCallback(
+    (index: number) => {
+      setCurrent(index);
+      persist({ currentIndex: index });
+    },
+    [persist],
+  );
+
+  const confirmSubmit = useCallback(() => {
+    const unanswered = questions.filter(
+      (q) => !isComplete(q, draftRef.current[String(q.questionId)]),
+    ).length;
+    Alert.alert(
+      'Nộp bài',
+      unanswered > 0
+        ? `Còn ${unanswered} câu chưa làm xong. Em vẫn nộp bài chứ?`
+        : 'Em chắc chắn nộp bài chứ?',
+      [
+        { text: 'Làm tiếp', style: 'cancel' },
+        { text: 'Nộp bài', onPress: () => void doSubmit() },
+      ],
+    );
+  }, [doSubmit, questions]);
+
+  // Đang làm bài mà bấm quay lại (nút cứng Android, vuốt/nút header iOS):
+  // hỏi xác nhận trước khi rời. Nháp đã lưu nên quay lại làm tiếp được.
+  // Không chặn ở màn thông tin/kết quả, lúc đang nộp (kể cả tự nộp khi hết
+  // giờ) hay khi bài đã chốt ở máy chủ.
+  const showLeaveDialog = useCallback((onConfirmLeave: () => void) => {
+    if (leaveDialogOpenRef.current) return;
+    leaveDialogOpenRef.current = true;
+    const close = () => {
+      leaveDialogOpenRef.current = false;
+    };
+    Alert.alert(
+      'Rời bài thi?',
+      'Bài làm của em đã được lưu nháp, em có thể quay lại làm tiếp.',
+      [
+        { text: 'Ở lại', style: 'cancel', onPress: close },
+        {
+          text: 'Rời bài',
+          style: 'destructive',
+          onPress: () => {
+            close();
+            onConfirmLeave();
+          },
+        },
+      ],
+      { onDismiss: close },
+    );
+  }, []);
+
+  const disableLeavePrevention = usePreventRemove(
+    phase === 'taking' && !submitting && !leaveAllowed,
+    ({ repeat }) => {
+      if (finishedRef.current || submittingRef.current || leaveAllowedRef.current) {
+        repeat();
+        return;
+      }
+      showLeaveDialog(() => {
+        leaveAllowedRef.current = true;
+        setLeaveAllowed(true);
+        repeat();
+      });
+    },
+  );
+  useEffect(() => {
+    disableLeavePreventionRef.current = disableLeavePrevention;
+  }, [disableLeavePrevention]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (
+        phaseRef.current !== 'taking' ||
+        submittingRef.current ||
+        finishedRef.current ||
+        leaveAllowedRef.current
+      ) {
+        return false;
+      }
+      showLeaveDialog(() => {
+        leaveAllowedRef.current = true;
+        setLeaveAllowed(true);
+        disableLeavePreventionRef.current();
+        router.back();
+      });
+      return true;
+    });
+    return () => sub.remove();
+  }, [showLeaveDialog]);
+
+  const question = questions[current];
+  const draftValue = question ? draft[String(question.questionId)] : undefined;
+  const doneCount = useMemo(
+    () => questions.filter((q) => isComplete(q, draft[String(q.questionId)])).length,
+    [draft, questions],
+  );
+
+  const currentSections = useMemo<MathSection[]>(() => {
+    if (!question) return [];
+    const selected =
+      question.questionType === 'multiple_choice' && draftValue
+        ? Number(draftValue)
+        : null;
+    return [
+      {
+        id: String(question.questionId),
+        tex: questionTex(question),
+        options: question.questionType === 'multiple_choice' ? question.options : undefined,
+        selectedIndex:
+          selected !== null && Number.isInteger(selected) && selected >= 0 && selected < question.options.length
+            ? selected
+            : null,
+        badge: `Câu ${current + 1}/${questions.length} · ${TYPE_LABELS[question.questionType]}`,
+      },
+    ];
+  }, [current, draftValue, question, questions.length]);
+
+  const resultSections = useMemo<MathSection[]>(() => {
+    if (!result) return [];
+    if (questions.length === 0) {
+      // Vào lại link sau khi đã nộp: máy chủ không trả nội dung câu hỏi nữa.
+      return result.results.map((item, i) => ({
+        id: String(item.questionId),
+        tex: item.answerTex ? `Đáp án đúng: ${item.answerTex}` : '',
+        badge: resultBadge(i, item),
+        explanationTex: item.explanationTex || undefined,
+      }));
+    }
+    const byId = new Map(result.results.map((item) => [item.questionId, item]));
+    let lastStem = '';
+    return questions.map((q, i) => {
+      const item = byId.get(q.questionId);
+      const stem = (q.sharedStemTex ?? '').trim();
+      const showStem = stem.length > 0 && stem !== lastStem;
+      lastStem = stem;
+      const mine = draft[String(q.questionId)];
+      const lines: string[] = [];
+      let correctIndex: number | null = null;
+      let selectedIndex: number | null = null;
+      if (q.questionType === 'multiple_choice') {
+        correctIndex = item ? findCorrectIndex(q.options, item.answerTex) : null;
+        const parsed = mine ? Number(mine) : null;
+        selectedIndex =
+          parsed !== null && Number.isInteger(parsed) && parsed >= 0 && parsed < q.options.length
+            ? parsed
+            : null;
+        if (correctIndex === null && item?.answerTex) {
+          lines.push(`Đáp án đúng: ${item.answerTex}`);
+        }
+      } else {
+        if (item?.answerTex) lines.push(`Đáp án đúng: ${item.answerTex}`);
+        if (mine && mine.replace(/,/g, '').trim()) lines.push(`Em đã trả lời: ${mine}`);
+      }
+      if (item?.explanationTex) lines.push(item.explanationTex);
+      return {
+        id: String(q.questionId),
+        tex: questionTex(q, showStem ? stem : ''),
+        options: q.questionType === 'multiple_choice' ? q.options : undefined,
+        selectedIndex,
+        correctIndex,
+        badge: resultBadge(i, item),
+        explanationTex: lines.length > 0 ? lines.join('\n\n') : undefined,
+      };
+    });
+  }, [draft, questions, result]);
+
+  // ---- Màn kết quả ----
+  if (phase === 'result') {
+    return (
+      <Screen>
+        {result ? (
+          <Card>
+            {result.scoreHidden ? (
+              <>
+                <Text style={styles.scoreTitle} numberOfLines={2} ellipsizeMode="tail">
+                  Đã nộp bài
+                </Text>
+                <Text style={styles.meta}>
+                  Điểm sẽ được công bố sau
+                  {result.visibleAfter ? ` (${formatDateTime(result.visibleAfter)})` : ''}.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.score}>
+                  {formatHundredths(result.score)}
+                  <Text style={styles.scoreTotal}> / {formatHundredths(result.total)}</Text>
+                </Text>
+                <Text style={styles.meta}>
+                  {result.autoSubmitted ? 'Bài đã được nộp tự động.' : 'Đã nộp bài.'}
+                </Text>
+              </>
+            )}
+          </Card>
+        ) : (
+          <ErrorState
+            message={resultError ?? 'Chưa lấy được kết quả.'}
+            onRetry={() => void showResultFromServer()}
+          />
+        )}
+
+        {result && resultSections.length > 0 ? (
+          <>
+            <SectionTitle>Xem lại bài làm</SectionTitle>
+            <Card>
+              <MathContent sections={resultSections} autoHeight />
+            </Card>
+          </>
+        ) : null}
+
+        <PrimaryButton
+          title="Về thư viện đề"
+          onPress={() => router.replace('/(app)/(tabs)/library')}
+        />
+      </Screen>
+    );
+  }
+
+  // ---- Màn làm bài ----
+  if (phase === 'taking') {
+    if (!question) {
+      return (
+        <Screen>
+          <EmptyState message="Đề chưa có câu hỏi." />
+        </Screen>
+      );
+    }
+    const remainingMs = deadlineAt ? deadlineAt - nowMs : null;
+    const tfParts =
+      question.questionType === 'true_false'
+        ? question.options.map((_, i) => (draftValue ?? '').split(',')[i] ?? '')
+        : [];
+
+    return (
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.content}>
+            <View style={styles.headerRow}>
+              <Text style={styles.progress} numberOfLines={1} ellipsizeMode="tail">
+                Câu {current + 1}/{questions.length} · đã làm {doneCount}
+              </Text>
+              {remainingMs !== null ? (
+                <Text
+                  style={[styles.countdown, remainingMs < 60_000 && styles.countdownUrgent]}
+                >
+                  {formatCountdown(remainingMs)}
+                </Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={headerCollapsed ? 'Hiện phần đầu' : 'Ẩn phần đầu'}
+                accessibilityState={{ expanded: !headerCollapsed }}
+                hitSlop={8}
+                onPress={() => setHeaderCollapsed((v) => !v)}
+                style={({ pressed }) => [styles.headerToggle, pressed && styles.pressed]}
+              >
+                <Ionicons
+                  name={headerCollapsed ? 'chevron-down' : 'chevron-up'}
+                  size={22}
+                  color={ACCENT}
+                />
+              </Pressable>
+            </View>
+            {!headerCollapsed && info.data?.maxTabSwitches != null ? (
+              <Text style={styles.meta}>
+                Chuyển khỏi app: {tabSwitchCount}/{info.data.maxTabSwitches} lần
+              </Text>
+            ) : null}
+
+            {!headerCollapsed ? (
+              <ScrollView
+                ref={navScrollRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.navRow}
+              >
+                {questions.map((q, i) => {
+                  const value = draft[String(q.questionId)];
+                  const complete = isComplete(q, value);
+                  const partial = !complete && isPartial(q, value);
+                  return (
+                    <Pressable
+                      key={q.questionId}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Câu ${i + 1}`}
+                      onPress={() => goToQuestion(i)}
+                      style={[
+                        styles.navChip,
+                        complete && styles.navChipDone,
+                        partial && styles.navChipPartial,
+                        i === current && styles.navChipCurrent,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.navChipText,
+                          complete && styles.navChipTextDone,
+                          partial && styles.navChipTextPartial,
+                        ]}
+                      >
+                        {i + 1}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+
+            <ScrollView
+              style={styles.flex}
+              contentContainerStyle={styles.questionScroll}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Card>
+                <MathContent
+                  sections={currentSections}
+                  autoHeight
+                  onSelectOption={(_, optionIndex) => {
+                    if (question.questionType === 'multiple_choice') {
+                      updateAnswer(question.questionId, String(optionIndex));
+                    }
+                  }}
+                />
+              </Card>
+
+              {question.questionType === 'true_false' ? (
+                <Card>
+                  {question.options.map((_, i) => (
+                    <View key={i} style={styles.tfRow}>
+                      <Text style={styles.tfLabel}>{STATEMENT_LABELS[i] ?? i + 1})</Text>
+                      {(['Đ', 'S'] as const).map((val) => {
+                        const active = tfParts[i] === val;
+                        return (
+                          <Pressable
+                            key={val}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            onPress={() => {
+                              const parts = [...tfParts];
+                              parts[i] = active ? '' : val;
+                              updateAnswer(question.questionId, parts.join(','));
+                            }}
+                            style={[styles.tfButton, active && styles.tfButtonActive]}
+                          >
+                            <Text style={[styles.tfButtonText, active && styles.tfButtonTextActive]}>
+                              {val === 'Đ' ? 'Đúng' : 'Sai'}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+
+              {question.questionType === 'short_answer' ? (
+                <ShortAnswerInput
+                  // key theo câu: chuyển câu là mount lại với đáp án nháp
+                  // của câu đó (kể cả bài dở khôi phục có sẵn đáp án ngắn).
+                  key={question.questionId}
+                  value={draftValue ?? ''}
+                  onChange={(text) => updateAnswer(question.questionId, text)}
+                />
+              ) : null}
+
+              {question.questionType === 'essay' ? (
+                <TextInput
+                  style={[styles.answerInput, styles.answerInputMultiline]}
+                  placeholder="Viết bài làm…"
+                  placeholderTextColor="#9aa39c"
+                  multiline
+                  value={draftValue ?? ''}
+                  onChangeText={(text) => updateAnswer(question.questionId, text)}
+                />
+              ) : null}
+
+              {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+            </ScrollView>
+
+            <View style={styles.footerRow}>
+              <SecondaryButton
+                title="Câu trước"
+                disabled={current === 0 || submitting}
+                onPress={() => goToQuestion(current - 1)}
+              />
+              <SecondaryButton
+                title="Câu sau"
+                disabled={current >= questions.length - 1 || submitting}
+                onPress={() => goToQuestion(current + 1)}
+              />
+            </View>
+            <PrimaryButton
+              title={submitting ? 'Đang nộp…' : 'Nộp bài'}
+              onPress={confirmSubmit}
+              disabled={submitting}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
+  // ---- Màn thông tin trước khi bắt đầu ----
+  if (info.isPending || !storedLoaded) {
+    return (
+      <Screen>
+        <LoadingState />
+      </Screen>
+    );
+  }
+  if (info.isError) {
+    return (
+      <Screen>
+        <ErrorState
+          message={`Chưa tải được đề. ${errorMessage(info.error)}`}
+          onRetry={() => void info.refetch()}
+        />
+      </Screen>
+    );
+  }
+
+  const examInfo = info.data;
+  if (!examInfo.found || !examInfo.enabled) {
+    return (
+      <Screen>
+        <EmptyState message="Đề không tồn tại hoặc đã đóng." />
+        <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
+  const closed = !examInfo.windowOpen && !hasStoredAttempt;
+  const openAtMs = toMs(examInfo.openAt);
+  const closedMessage =
+    openAtMs && nowMs < openAtMs
+      ? `Đề mở lúc ${formatDateTime(openAtMs)}.`
+      : 'Đề đã đóng.';
+
+  return (
+    <Screen>
+      <Card>
+        {/* Tiêu đề đề có thể rất dài: xuống tối đa 3 hàng rồi cắt gọn,
+            không đẩy/che phần thông tin và nút bên dưới. */}
+        <Text style={styles.title} numberOfLines={3} ellipsizeMode="tail">
+          {examInfo.examTitle}
+        </Text>
+        <Text style={styles.meta}>
+          {[
+            examInfo.durationMinutes > 0 ? `${examInfo.durationMinutes} phút` : null,
+            `${examInfo.questionCount} câu`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        {examInfo.maxTabSwitches != null ? (
+          <Text style={styles.meta}>
+            Giới hạn chuyển khỏi app: {examInfo.maxTabSwitches} lần.
+          </Text>
+        ) : null}
+        {examInfo.resultVisibility !== 'immediate' ? (
+          <Text style={styles.meta}>Điểm sẽ được công bố sau khi đề đóng.</Text>
+        ) : null}
+        {closed ? <Text style={styles.errorText}>{closedMessage}</Text> : null}
+      </Card>
+
+      {!closed && examInfo.hasPassword ? (
+        <Field
+          label="Mật khẩu đề"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      ) : null}
+      {startError ? <Text style={styles.errorText}>{startError}</Text> : null}
+      {!closed ? (
+        <PrimaryButton
+          title={
+            starting ? 'Đang mở…' : hasStoredAttempt ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'
+          }
+          onPress={() => void start()}
+          disabled={starting}
+        />
+      ) : (
+        <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+      )}
+    </Screen>
+  );
+}
+
+// Trả lời ngắn: đúng 4 ô ký tự riêng (đáp án kiểu -1,5), chặn tuyệt đối quá
+// 4 ký tự. Chỉ nhận số, dấu phẩy, dấu chấm, dấu trừ. Giá trị đưa ra ngoài
+// vẫn là chuỗi ghép 4 ô như ô nhập tự do trước đây nên logic chấm/autosave
+// không đổi. KHÔNG đặt maxLength=1: Android sẽ cắt chuỗi dán còn 1 ký tự
+// trước khi onChangeText kịp rải vào các ô; việc chặn do code dưới đây lo,
+// ô hiển thị luôn là value kiểm soát (tối đa 1 ký tự).
+const SHORT_ANSWER_CELLS = 4;
+const SHORT_ANSWER_ALLOWED = /[^0-9.,-]/g;
+
+function shortAnswerCells(value: string): string[] {
+  const chars = value.replace(SHORT_ANSWER_ALLOWED, '').slice(0, SHORT_ANSWER_CELLS).split('');
+  while (chars.length < SHORT_ANSWER_CELLS) chars.push('');
+  return chars;
+}
+
+function ShortAnswerInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+}) {
+  const [cells, setCells] = useState<string[]>(() => shortAnswerCells(value));
+  const [focused, setFocused] = useState<number | null>(null);
+  const inputRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+
+  // Đồng bộ khi value đổi từ bên ngoài (khôi phục bài dở, nháp máy chủ ghi
+  // đè) mà không phá vị trí ô đang gõ: chỉ nạp lại khi value khác chuỗi
+  // ghép hiện tại (tức không phải do chính lần gõ vừa rồi gây ra). Đáp án
+  // cũ dài hơn 4 ký tự/chứa ký tự lạ chỉ bị cắt khi học sinh sửa, không tự
+  // ghi đè nháp lúc mới hiện.
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (value !== cells.join('')) setCells(shortAnswerCells(value));
+  }
+
+  const commit = (next: string[]) => {
+    setCells(next);
+    onChange(next.join(''));
+  };
+
+  const handleChangeText = (index: number, text: string) => {
+    const chars = text.replace(SHORT_ANSWER_ALLOWED, '');
+    if (chars.length === 0) {
+      // Xóa ký tự trong ô (hoặc gõ ký tự không được phép): ô về trống,
+      // con trỏ ở nguyên ô này; xóa tiếp sẽ lùi ô trước (onKeyPress).
+      if (cells[index] !== '') {
+        const next = [...cells];
+        next[index] = '';
+        commit(next);
+      }
+      return;
+    }
+    if (chars.length === 1) {
+      const next = [...cells];
+      next[index] = chars;
+      commit(next);
+      if (index < SHORT_ANSWER_CELLS - 1) inputRefs.current[index + 1]?.focus();
+      return;
+    }
+    // Dán (hoặc gõ đè) nhiều ký tự: rải từ ô hiện tại, cắt bỏ phần vượt
+    // quá ô thứ 4 — tổng không bao giờ quá 4 ký tự.
+    const next = [...cells];
+    let lastFilled = index;
+    for (let i = 0; i < chars.length && index + i < SHORT_ANSWER_CELLS; i++) {
+      next[index + i] = chars[i];
+      lastFilled = index + i;
+    }
+    commit(next);
+    inputRefs.current[Math.min(lastFilled + 1, SHORT_ANSWER_CELLS - 1)]?.focus();
+  };
+
+  const handleKeyPress = (index: number, key: string) => {
+    // Backspace ở ô đang trống: lùi về ô trước và xóa luôn ký tự ở ô đó để
+    // giữ nhịp xóa liên tục (giống gõ trong một ô duy nhất).
+    if (key !== 'Backspace' || cells[index] !== '' || index === 0) return;
+    const next = [...cells];
+    next[index - 1] = '';
+    commit(next);
+    inputRefs.current[index - 1]?.focus();
+  };
+
+  return (
+    <View>
+      <View style={styles.shortAnswerRow}>
+        {cells.map((char, i) => (
+          <TextInput
+            key={i}
+            ref={(ref) => {
+              inputRefs.current[i] = ref;
+            }}
+            style={[styles.shortAnswerCell, focused === i && styles.shortAnswerCellFocused]}
+            value={char}
+            onChangeText={(text) => handleChangeText(i, text)}
+            onKeyPress={({ nativeEvent }) => handleKeyPress(i, nativeEvent.key)}
+            onFocus={() => setFocused(i)}
+            onBlur={() => setFocused((f) => (f === i ? null : f))}
+            // iOS: bàn phím số + dấu câu (có trừ/phẩy/chấm). Android không
+            // hỗ trợ numbers-and-punctuation nên dùng decimal-pad (số, dấu
+            // thập phân, dấu trừ tùy bàn phím); ký tự lạ vẫn bị lọc ở trên.
+            keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decimal-pad'}
+            autoCapitalize="none"
+            autoCorrect={false}
+            selectTextOnFocus
+            accessibilityLabel={`Ký tự ${i + 1} của đáp án`}
+          />
+        ))}
+      </View>
+      <Text style={styles.shortAnswerHint}>Đáp án tối đa 4 ký tự, ví dụ -1,5</Text>
+    </View>
+  );
+}
+
+function SecondaryButton({
+  title,
+  onPress,
+  disabled,
+}: {
+  title: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.secondaryButton,
+        disabled && styles.disabled,
+        pressed && !disabled && styles.pressed,
+      ]}
+    >
+      <Text style={styles.secondaryButtonText}>{title}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: '#F4F5F3' },
+  flex: { flex: 1 },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    gap: 6,
+  },
+  title: { fontSize: 20, fontWeight: '800', color: '#1c2420', flexShrink: 1 },
+  meta: { fontSize: 14, color: '#5a665e' },
+  errorText: { fontSize: 15, color: '#c0392b' },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  progress: { fontSize: 15, fontWeight: '700', color: '#33413a', flexShrink: 1 },
+  countdown: { fontSize: 18, fontWeight: '800', color: ACCENT, fontVariant: ['tabular-nums'] },
+  countdownUrgent: { color: '#c0392b' },
+  headerToggle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#c9d4ca',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navRow: { gap: 6, paddingVertical: 0 },
+  navChip: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#c9d4ca',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navChipDone: { backgroundColor: ACCENT, borderColor: ACCENT },
+  navChipPartial: { backgroundColor: '#e3efe9', borderColor: ACCENT },
+  navChipCurrent: { borderWidth: 2.5, borderColor: '#083f30' },
+  navChipText: { fontSize: 15, fontWeight: '700', color: '#33413a' },
+  navChipTextDone: { color: '#fff' },
+  navChipTextPartial: { color: ACCENT },
+  questionScroll: { gap: 12, paddingBottom: 8 },
+  tfRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tfLabel: { width: 28, fontSize: 16, fontWeight: '700', color: '#33413a' },
+  tfButton: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: '#c9d4ca',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  tfButtonActive: { backgroundColor: ACCENT, borderColor: ACCENT },
+  tfButtonText: { fontSize: 15, fontWeight: '700', color: '#33413a' },
+  tfButtonTextActive: { color: '#fff' },
+  answerInput: {
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: '#c9d4ca',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 16,
+    color: '#1c2420',
+  },
+  answerInputMultiline: { minHeight: 140, textAlignVertical: 'top' },
+  shortAnswerRow: { flexDirection: 'row', gap: 10 },
+  shortAnswerCell: {
+    width: 56,
+    height: 60,
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: '#c9d4ca',
+    borderRadius: 12,
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1c2420',
+    textAlign: 'center',
+    padding: 0,
+  },
+  shortAnswerCellFocused: { borderColor: ACCENT, backgroundColor: '#e9f4ee' },
+  shortAnswerHint: { fontSize: 13, color: '#5a665e', marginTop: 6 },
+  footerRow: { flexDirection: 'row', gap: 10 },
+  secondaryButton: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: ACCENT,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  secondaryButtonText: { fontSize: 16, fontWeight: '700', color: ACCENT },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: 0.85 },
+  score: { fontSize: 36, fontWeight: '800', color: ACCENT },
+  scoreTotal: { fontSize: 20, fontWeight: '700', color: '#5a665e' },
+  scoreTitle: { fontSize: 20, fontWeight: '800', color: ACCENT },
+});

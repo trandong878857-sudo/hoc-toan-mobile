@@ -1,0 +1,1854 @@
+// Client gọi API server Học Toán Online: một endpoint duy nhất POST /actions.
+// Body {action, args, actionCallId}, header x-request-id. Retry tối đa 3 lần
+// chỉ khi retrySafe; không retry 400/401/403/404/409/413/415/422; backoff cấp
+// số nhân nền 1s, trần tổng delay 10s (kể cả retryAfterMs); mỗi attempt
+// timeout 15s. Lỗi mạng/502/503/504 chỉ tự retry khi caller bật
+// retryOnNetworkError (action chỉ đọc) — action gửi OTP/đăng nhập/đăng xuất
+// KHÔNG tự retry vì server chưa khử trùng lặp theo actionCallId, retry có
+// thể gửi trùng email hoặc hủy mã cũ. Kiểu dữ liệu GĐ 1 theo rn-api-inventory.md.
+const API_BASE = 'https://hocgihocdi.online';
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  retrySafe: boolean;
+  retryAfterMs?: number;
+
+  constructor(
+    message: string,
+    opts: { status: number; code?: string; retrySafe?: boolean; retryAfterMs?: number },
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = opts.status;
+    this.code = opts.code;
+    this.retrySafe = opts.retrySafe ?? false;
+    this.retryAfterMs = opts.retryAfterMs;
+  }
+}
+
+function newActionCallId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random()
+    .toString(36)
+    .slice(2, 10)}`;
+}
+
+const NO_RETRY_STATUS = new Set([400, 401, 403, 404, 409, 413, 415, 422]);
+const RETRYABLE_PROXY_STATUS = new Set([502, 503, 504]);
+const REQUEST_TIMEOUT_MS = 15_000;
+const MAX_RETRY_DELAY_MS = 10_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+type ErrorBody = {
+  data?: unknown;
+  error?: string;
+  code?: string;
+  retrySafe?: boolean;
+  retryAfterMs?: number;
+};
+
+export type CallActionOptions = {
+  retryOnNetworkError?: boolean;
+  signal?: AbortSignal;
+};
+
+// Phiên chủ sở hữu (owner) xác thực bằng cookie ht-owner-session từ
+// POST /owner/login — app giữ token trong SecureStore và gắn header Cookie
+// cho các action phía giáo viên. Giáo viên ngoài dùng teacherToken trong args.
+let ownerCookieToken: string | null = null;
+export function setOwnerCookieToken(token: string | null): void {
+  ownerCookieToken = token;
+}
+
+export async function callAction<T>(
+  action: string,
+  args: Record<string, unknown> = {},
+  opts?: CallActionOptions,
+): Promise<T> {
+  const actionCallId = newActionCallId();
+  const canRetryNetwork = opts?.retryOnNetworkError ?? false;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const onExternalAbort = () => controller.abort();
+    opts?.signal?.addEventListener('abort', onExternalAbort);
+    if (opts?.signal?.aborted) controller.abort();
+    try {
+      const res = await fetch(`${API_BASE}/actions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-request-id': actionCallId,
+          ...(ownerCookieToken ? { cookie: `ht-owner-session=${ownerCookieToken}` } : {}),
+        },
+        body: JSON.stringify({ action, args, actionCallId }),
+        signal: controller.signal,
+      });
+      const body = (await res.json().catch(() => null)) as ErrorBody | null;
+      if (!res.ok || body?.error) {
+        const status = res.status || 500;
+        throw new ApiError(body?.error ?? `Lỗi máy chủ (${status}). Hãy thử lại.`, {
+          status,
+          code: body?.code,
+          retrySafe: NO_RETRY_STATUS.has(status)
+            ? false
+            : (body?.retrySafe ?? (canRetryNetwork && RETRYABLE_PROXY_STATUS.has(status))),
+          retryAfterMs: body?.retryAfterMs,
+        });
+      }
+      if (body === null || !('data' in body)) {
+        throw new ApiError('Phản hồi máy chủ không hợp lệ. Hãy kiểm tra lại kết nối mạng.', {
+          status: res.status,
+          retrySafe: false,
+        });
+      }
+      return body.data as T;
+    } catch (err) {
+      if (opts?.signal?.aborted) throw err;
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      const apiErr =
+        err instanceof ApiError
+          ? err
+          : new ApiError(
+              isTimeout
+                ? 'Kết nối quá thời gian chờ. Hãy thử lại.'
+                : 'Không có mạng. Hãy kiểm tra kết nối rồi thử lại.',
+              { status: 0, retrySafe: canRetryNetwork },
+            );
+      const serverWait = Math.max(0, apiErr.retryAfterMs ?? 0);
+      if (!apiErr.retrySafe || attempt === 3 || serverWait > MAX_RETRY_DELAY_MS) {
+        throw apiErr;
+      }
+      const base = Math.min(1000 * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS);
+      const jitter = Math.floor(Math.random() * 250);
+      await sleep(Math.min(base + serverWait + jitter, MAX_RETRY_DELAY_MS));
+    } finally {
+      clearTimeout(timer);
+      opts?.signal?.removeEventListener('abort', onExternalAbort);
+    }
+  }
+  throw new ApiError('Không gọi được máy chủ. Hãy thử lại.', { status: 0 });
+}
+
+/** Chuyển đường dẫn tương đối `/media/...` thành URL đầy đủ. */
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+// ============================================================================
+// 1. AUTH HỌC SINH & VÀO LỚP (rn-api-inventory.md §1)
+// ============================================================================
+
+export type StudentSummary = {
+  id: number;
+  name: string;
+  className?: string | null;
+  email: string | null;
+  hasPassword: boolean;
+};
+
+export type LoginResult = { sessionToken: string; student: StudentSummary };
+
+export type LoginMethod = 'email_code' | 'access_code' | 'password';
+export type DeviceType = 'phone' | 'tablet' | 'computer' | 'unknown';
+
+export async function loginStudentWithPassword(
+  email: string,
+  password: string,
+): Promise<LoginResult> {
+  return callAction<LoginResult>('loginStudentWithPassword', { email, password });
+}
+
+export async function requestEmailLoginCode(
+  email: string,
+): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
+  return callAction('requestEmailLoginCode', { email });
+}
+
+export async function verifyEmailLoginCode(email: string, code: string): Promise<LoginResult> {
+  return callAction<LoginResult>('verifyEmailLoginCode', { email, code });
+}
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
+  return callAction('requestPasswordReset', { email, audience: 'student' });
+}
+
+export async function resetPasswordWithCode(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<{
+  sessionToken: string;
+  account: { kind: 'teacher' | 'student'; id: number; name: string; email: string | null };
+}> {
+  return callAction('resetPasswordWithCode', { email, code, newPassword, audience: 'student' });
+}
+
+export async function setStudentPassword(
+  sessionToken: string,
+  newPassword: string,
+): Promise<{ ok: boolean }> {
+  return callAction('setStudentPassword', { sessionToken, newPassword });
+}
+
+export async function studentLogout(sessionToken: string): Promise<{ ok: boolean }> {
+  return callAction<{ ok: boolean }>('studentLogout', { sessionToken });
+}
+
+export async function deleteStudentAccount(sessionToken: string): Promise<{ ok: boolean }> {
+  return callAction<{ ok: boolean }>('deleteStudentAccount', { sessionToken });
+}
+
+export async function logStudentLogin(
+  sessionToken: string,
+  method: LoginMethod,
+  device?: {
+    deviceType?: DeviceType;
+    deviceLabel?: string;
+    userAgent?: string;
+    timezone?: string;
+    locationHint?: string;
+  },
+): Promise<{ ok: boolean }> {
+  return callAction('logStudentLogin', { sessionToken, method, device });
+}
+
+export type ClassLookupResult = {
+  found: boolean;
+  course: { id: number; title: string; grade: string; teacherName: string } | null;
+};
+
+export async function getClassByCode(
+  classCode: string,
+  signal?: AbortSignal,
+): Promise<ClassLookupResult> {
+  return callAction('getClassByCode', { classCode }, { retryOnNetworkError: true, signal });
+}
+
+export async function requestClassJoin(
+  sessionToken: string,
+  classCode: string,
+): Promise<{ status: 'pending' | 'approved'; courseTitle: string; teacherName: string }> {
+  return callAction('requestClassJoin', { sessionToken, classCode });
+}
+
+export type MyClassItem = {
+  courseId: number;
+  title: string;
+  grade: string;
+  classCode: string;
+  teacherName: string;
+  status: 'pending' | 'approved';
+  joinedAt: string;
+};
+
+export async function listMyClasses(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<{ classes: MyClassItem[] }> {
+  return callAction('listMyClasses', { sessionToken }, { retryOnNetworkError: true, signal });
+}
+
+// ============================================================================
+// 2. HỒ SƠ & TỔNG QUAN (rn-api-inventory.md §6)
+// ============================================================================
+
+export type StudentGrade = '10' | '11' | '12';
+export type StudentPurpose = 'midterm' | 'final' | 'exam' | 'reference';
+export type ExamInterest = 'tn' | 'vact' | 'dgnl';
+
+export type StudentProfile = {
+  grade: string;
+  latestMathScore: number | null;
+  province: string;
+  schoolName: string;
+  purpose: string;
+  examInterests: string[];
+  profileCompleted: boolean;
+};
+
+export type StudentDashboardResponse = {
+  student: StudentSummary & { province: string; schoolName: string };
+  profile: StudentProfile;
+  enrolled: boolean;
+  // Lưu ý: score & maxScore là hundredths (chia 100 khi hiển thị bằng formatHundredths).
+  scores: {
+    id: number;
+    testName: string;
+    score: number;
+    maxScore: number;
+    takenOn: string;
+    weakTopic: string;
+  }[];
+  attempts: {
+    id: number;
+    lessonId: number;
+    lessonTitle: string;
+    courseTitle: string;
+    score: number;
+    total: number;
+    createdAt: string;
+  }[];
+  weakTopics: { topic: string; wrong: number; total: number }[];
+  recommendations: {
+    courseId: number;
+    courseTitle: string;
+    lessonId: number;
+    lessonTitle: string;
+    topic: string;
+  }[];
+  analyses: unknown[];
+};
+
+export async function getStudentDashboardBySession(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<StudentDashboardResponse> {
+  return callAction<StudentDashboardResponse>(
+    'getStudentDashboardBySession',
+    { sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function saveStudentProfile(
+  sessionToken: string,
+  input: {
+    grade: StudentGrade;
+    latestMathScore: number | null;
+    province?: string;
+    schoolName?: string;
+    purpose: StudentPurpose;
+    examInterests?: ExamInterest[];
+  },
+): Promise<{ ok: boolean; profile: StudentProfile }> {
+  return callAction('saveStudentProfile', { sessionToken, ...input });
+}
+
+export async function updateMySchoolProfile(
+  sessionToken: string,
+  province: string,
+  schoolName: string,
+): Promise<{ ok: boolean; province: string; schoolName: string }> {
+  return callAction('updateMySchoolProfile', { sessionToken, province, schoolName });
+}
+
+// ============================================================================
+// 3. KHÓA HỌC / BÀI HỌC / QUIZ / MÃ KÍCH HOẠT (rn-api-inventory.md §2, §4.1, §5)
+// ============================================================================
+
+export type WorkspaceCourse = {
+  id: number;
+  title: string;
+  grade: string;
+  description: string;
+  // KHÔNG hiển thị priceVnd trên bản app native (Apple 3.1.1).
+  priceVnd: number;
+  status: 'draft' | 'published';
+  lessonCount: number;
+  questionCount: number;
+  hasVideo: boolean;
+  updatedAt: string;
+  classCode: string | null;
+  autoApprove: boolean;
+  teacherName: string;
+};
+
+export type WorkspaceResponse = {
+  isOwner: boolean;
+  teacher: { id: number; name: string; email: string; status: string } | null;
+  courses: WorkspaceCourse[];
+  pendingOrders: number;
+  paymentInstructions: string;
+};
+
+export async function getWorkspace(signal?: AbortSignal): Promise<WorkspaceResponse> {
+  return callAction<WorkspaceResponse>('getWorkspace', {}, { retryOnNetworkError: true, signal });
+}
+
+export type CourseLessonQuestion = {
+  id: number;
+  prompt: string;
+  options: string[];
+  topic: string;
+  position: number;
+};
+
+export type CourseLesson = {
+  id: number;
+  title: string;
+  summary: string;
+  durationMinutes: number;
+  // URL ký hết hạn sau 3600s; null khi khóa đang locked hoặc không có video.
+  videoUrl: string | null;
+  position: number;
+  hasVideo: boolean;
+  questions: CourseLessonQuestion[];
+};
+
+export type CourseDetailResponse = {
+  course: {
+    id: number;
+    title: string;
+    grade: string;
+    description: string;
+    priceVnd: number;
+    status: 'draft' | 'published';
+  };
+  locked: boolean;
+  enrolled: boolean;
+  requiresActivation: boolean;
+  paymentInstructions: string;
+  bankConfigured: boolean;
+  lessons: CourseLesson[];
+  quizAttempts: { lessonId: number; score: number; total: number; createdAt: string }[];
+};
+
+export async function getCourse(
+  id: number,
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<CourseDetailResponse> {
+  return callAction<CourseDetailResponse>(
+    'getCourse',
+    { id, sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type SubmitQuizResult = {
+  score: number;
+  total: number;
+  saved: boolean;
+  results: {
+    questionId: number;
+    selectedIndex: number;
+    correctIndex: number;
+    correct: boolean;
+    explanation: string;
+  }[];
+};
+
+export async function submitQuiz(
+  sessionToken: string,
+  lessonId: number,
+  answers: number[],
+): Promise<SubmitQuizResult> {
+  return callAction<SubmitQuizResult>('submitQuiz', { sessionToken, lessonId, answers });
+}
+
+export async function listMyEnrollments(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<{ courseIds: number[] }> {
+  return callAction('listMyEnrollments', { sessionToken }, { retryOnNetworkError: true, signal });
+}
+
+export async function redeemActivationCode(
+  sessionToken: string,
+  courseId: number,
+  code: string,
+): Promise<{ ok: true; courseTitle: string }> {
+  return callAction('redeemActivationCode', { sessionToken, courseId, code });
+}
+
+// ============================================================================
+// 4. THƯ VIỆN ĐỀ & HÌNH TIKZ (rn-api-inventory.md §3)
+// ============================================================================
+
+export type ExamQuestionType = 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
+
+export type ExamLibrarySummary = {
+  id: number;
+  title: string;
+  examType: string;
+  school: string;
+  province: string;
+  schoolYear: string;
+  status: 'draft' | 'published';
+  questionCount: number;
+  subjects: string[];
+  isFork: boolean;
+  createdAt: string;
+  updatedAt: string;
+  grade: '10' | '11' | '12' | null;
+  levels: number[];
+  attemptCount: number;
+  // Lưu ý: bestScore đã là thang 10 (dùng formatTenScale, KHÔNG chia 100).
+  bestScore: number | null;
+  lessonSummary: string | null;
+};
+
+export type ExamLibraryListResponse = {
+  canManage: boolean;
+  exams: ExamLibrarySummary[];
+  facets: {
+    provinces: string[];
+    schools: { province: string; school: string }[];
+    schoolYears: string[];
+    examTypes: string[];
+  };
+  allProvinces: string[];
+  catalogSchools: { province: string; school: string }[];
+  myProvince: string;
+  mySchool: string;
+  levelInfo: {
+    band: string;
+    bandScore: number | null;
+    bandSource: 'profile' | 'proxy';
+    capLevel: number;
+    unlockedMaxLevel: number;
+    leveledUp: { from: number; to: number; correctRate: number; total: number } | null;
+  } | null;
+};
+
+export async function listExamLibrary(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<ExamLibraryListResponse> {
+  // Tải 1 lần không kèm filter để lọc/phân trang cục bộ ở client (tránh gọi lặp).
+  return callAction<ExamLibraryListResponse>(
+    'listExamLibrary',
+    { sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type ExamLibraryQuestion = {
+  id: number;
+  position: number;
+  questionType: ExamQuestionType;
+  level: number;
+  promptTex: string;
+  options: string[];
+  answerTex: string;
+  explanationTex: string;
+  notes: string;
+  section: string;
+  sharedStemTex: string;
+  bankQuestionId: number | null;
+};
+
+export type ExamLibraryItemResponse = {
+  canManage: boolean;
+  exam: {
+    id: number;
+    title: string;
+    examType: string;
+    school: string;
+    province: string;
+    schoolYear: string;
+    status: string;
+    shareCode: string | null;
+    isFork: boolean;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  subjects: string[];
+  questions: ExamLibraryQuestion[];
+};
+
+export async function getExamLibraryItem(
+  id: number,
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<ExamLibraryItemResponse> {
+  return callAction<ExamLibraryItemResponse>(
+    'getExamLibraryItem',
+    { id, sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function getTikzImage(
+  code: string,
+  signal?: AbortSignal,
+): Promise<{ url: string | null }> {
+  return callAction('getTikzImage', { code }, { retryOnNetworkError: true, signal });
+}
+
+export async function getOrCreateSelfServiceExamLink(
+  libraryExamId: number,
+): Promise<{ linkId: number; token: string }> {
+  return callAction('getOrCreateSelfServiceExamLink', { libraryExamId });
+}
+
+// ============================================================================
+// 5. VIDEO, NHIỆM VỤ, LÀM TIẾP & GỢI Ý LUYỆN (rn-api-inventory.md §2.2, §2.3)
+// ============================================================================
+
+export type SolutionVideo = {
+  id: number;
+  title: string;
+  kind: 'solution' | 'lesson' | 'exam_prep' | 'vact';
+  track: string;
+  summary: string;
+  questionTex: string;
+  lessonId: number | null;
+  grade: string | null;
+  lessonTitle: string | null;
+  visibility: 'public' | 'private';
+  bankQuestionId: number | null;
+  // URL ký hết hạn sau 3600s hoặc URL YouTube/Vimeo ngoài.
+  url: string | null;
+  likeCount: number;
+  createdAt: string;
+};
+
+export async function listSolutionVideos(
+  signal?: AbortSignal,
+): Promise<{ videos: SolutionVideo[] }> {
+  return callAction('listSolutionVideos', {}, { retryOnNetworkError: true, signal });
+}
+
+export type VideoMark = { videoId: number; liked: boolean; saved: boolean };
+
+export async function getMyVideoMarks(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<{ marks: VideoMark[] }> {
+  return callAction('getMyVideoMarks', { sessionToken }, { retryOnNetworkError: true, signal });
+}
+
+export async function setVideoMark(
+  sessionToken: string,
+  videoId: number,
+  patch: { liked?: boolean; saved?: boolean },
+): Promise<VideoMark & { likeCount: number }> {
+  return callAction('setVideoMark', { sessionToken, videoId, ...patch });
+}
+
+export async function recordVideoProgress(
+  sessionToken: string,
+  videoId: number,
+  completed = false,
+): Promise<{ ok: boolean; tasksCompleted: number }> {
+  // Lưu ý: mỗi lần gọi tăng watchCount thêm 1 — chỉ gọi 1 lần khi bắt đầu xem,
+  // và gọi lại với completed: true khi học sinh bấm "Đã xem xong".
+  return callAction('recordVideoProgress', { sessionToken, videoId, completed });
+}
+
+export type StudentTaskAssignment = {
+  assignmentId: number;
+  taskId: number;
+  title: string;
+  instructions: string;
+  kind: 'video' | 'exam' | 'lesson_quiz' | 'custom';
+  targetLabel: string;
+  videoId: number | null;
+  examId: number | null;
+  lessonId: number | null;
+  courseId: number | null;
+  examPublished: boolean | null;
+  dueOn: string | null;
+  status: 'pending' | 'completed';
+  completedAt: string | null;
+  createdAt: string;
+};
+
+export type StudentMissionsResponse = {
+  tasks: StudentTaskAssignment[];
+  videoProgress: {
+    videoId: number;
+    title: string;
+    kind: string;
+    track: string;
+    lessonTitle: string | null;
+    watchCount: number;
+    completed: boolean;
+    lastWatchedAt: string;
+  }[];
+  loginCount: number;
+  lastLoginAt: string | null;
+  recentLogins: {
+    id: number;
+    method: LoginMethod;
+    deviceType: DeviceType;
+    deviceLabel: string;
+    timezone: string;
+    locationHint: string;
+    createdAt: string;
+  }[];
+  // CẢNH BÁO: đếm cả video riêng tư — KHÔNG hiển thị trực tiếp cho học sinh.
+  totalVideos: number;
+};
+
+export async function getStudentMissions(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<StudentMissionsResponse> {
+  return callAction('getStudentMissions', { sessionToken }, { retryOnNetworkError: true, signal });
+}
+
+export async function studentCompleteTask(
+  sessionToken: string,
+  assignmentId: number,
+): Promise<{ ok: boolean }> {
+  return callAction('studentCompleteTask', { sessionToken, assignmentId });
+}
+
+export type InProgressAttempt = {
+  attemptId: number;
+  token: string;
+  title: string;
+  kind: 'generated' | 'library';
+  deadlineAt: string;
+  startedAt: string;
+  answered: number;
+  total: number;
+};
+
+export async function getMyInProgressAttempts(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<{ attempts: InProgressAttempt[] }> {
+  return callAction(
+    'getMyInProgressAttempts',
+    { sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type PracticeSuggestionResponse = {
+  band: string;
+  bandScore: number | null;
+  bandSource: 'profile' | 'proxy';
+  weakLessons: {
+    lesson: string;
+    wrong: number;
+    total: number;
+    wrongRate: number;
+    weakestLevel: number | null;
+  }[];
+  draft: {
+    examId: number;
+    title: string;
+    lesson: string;
+    questionCount: number;
+    levels: number[];
+    assigned: boolean;
+    createdAt: string;
+  } | null;
+};
+
+export async function getMyPracticeSuggestion(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<PracticeSuggestionResponse> {
+  return callAction(
+    'getMyPracticeSuggestion',
+    { sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+// ============================================================================
+// 6. CÀI ĐẶT THÔNG BÁO ĐẨY (rn-api-inventory.md §7)
+// ============================================================================
+
+export type PushSettings = {
+  reminderEnabled: boolean;
+  reminderTime: string; // HH:MM
+  examReminders: boolean;
+  announcements: boolean;
+  hasToken: boolean;
+};
+
+export async function getPushSettings(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<PushSettings> {
+  return callAction('getPushSettings', { sessionToken }, { retryOnNetworkError: true, signal });
+}
+
+export async function updatePushSettings(
+  sessionToken: string,
+  patch: Partial<Omit<PushSettings, 'hasToken'>>,
+): Promise<{ ok: boolean } & Omit<PushSettings, 'hasToken'>> {
+  return callAction('updatePushSettings', { sessionToken, ...patch });
+}
+
+export async function registerPushToken(
+  sessionToken: string,
+  token: string,
+  platform: 'android' | 'ios' | 'web',
+): Promise<{ ok: boolean }> {
+  return callAction('registerPushToken', { sessionToken, token, platform });
+}
+
+export async function unregisterPushToken(
+  sessionToken: string,
+  token: string,
+): Promise<{ ok: boolean; removed: boolean }> {
+  return callAction('unregisterPushToken', { sessionToken, token });
+}
+
+// ============================================================================
+// 7. THI QUA LINK (rn-api-inventory.md §4.2) — điểm hundredths, server chấm
+// ============================================================================
+
+export type PublicExamInfo = {
+  found: boolean;
+  enabled: boolean;
+  examTitle: string;
+  grade: string;
+  durationMinutes: number;
+  questionCount: number;
+  hasPassword: boolean;
+  resultVisibility: 'immediate' | 'after_close' | 'never';
+  showAnswers: boolean;
+  hideWrongAnswers: boolean;
+  maxTabSwitches: number | null;
+  accessMode: 'open' | 'registered';
+  openAt: number | null;
+  closeAt: number | null;
+  windowOpen: boolean;
+};
+
+export async function getPublicExamByToken(
+  token: string,
+  signal?: AbortSignal,
+): Promise<PublicExamInfo> {
+  return callAction('getPublicExamByToken', { token }, { retryOnNetworkError: true, signal });
+}
+
+export type AttemptQuestion = {
+  questionId: number;
+  questionType: ExamQuestionType;
+  level: number;
+  promptTex: string;
+  options: string[];
+  sharedStemTex: string;
+};
+
+export type StartAttemptResult = {
+  alreadySubmitted: boolean;
+  attemptId: number | null;
+  deadlineAt: number | null;
+  questions: AttemptQuestion[];
+  savedAnswers: Record<string, string>;
+  tabSwitchCount: number;
+  resumed: boolean;
+  guestToken: string | null;
+  guestName: string | null;
+  guestClass: string | null;
+};
+
+export async function startExamAttempt(input: {
+  token: string;
+  sessionToken?: string;
+  guestName?: string;
+  guestClass?: string;
+  guestToken?: string;
+  password?: string;
+}): Promise<StartAttemptResult> {
+  return callAction<StartAttemptResult>('startExamAttempt', { ...input });
+}
+
+export async function saveExamAnswer(input: {
+  attemptId: number;
+  questionId: number;
+  selectedValue: string;
+  sessionToken?: string;
+  guestToken?: string;
+}): Promise<{ ok: boolean; finalized: boolean }> {
+  return callAction('saveExamAnswer', { ...input });
+}
+
+export async function recordTabSwitch(input: {
+  attemptId: number;
+  sessionToken?: string;
+  guestToken?: string;
+}): Promise<{ tabSwitchCount: number; autoSubmitted: boolean }> {
+  return callAction('recordTabSwitch', { ...input });
+}
+
+export type AttemptResultItem = {
+  questionId: number;
+  correct: boolean | null;
+  pointsHundredths?: number;
+  maxPointsHundredths?: number;
+  answerTex: string;
+  explanationTex: string;
+};
+
+export type SubmitAttemptResult = {
+  submitted: boolean;
+  autoSubmitted: boolean;
+  score: number | null;
+  total: number | null;
+  results: AttemptResultItem[];
+  scoreHidden: boolean;
+  visibleAfter: number | null;
+};
+
+export async function submitExamAttempt(input: {
+  attemptId: number;
+  sessionToken?: string;
+  guestToken?: string;
+}): Promise<SubmitAttemptResult> {
+  return callAction<SubmitAttemptResult>('submitExamAttempt', { ...input });
+}
+
+export async function getExamAttemptResult(input: {
+  attemptId: number;
+  sessionToken?: string;
+  guestToken?: string;
+}): Promise<{
+  status: 'in_progress' | 'submitted' | 'auto_submitted';
+  submittedAt: number | null;
+  tabSwitchCount: number;
+  score: number | null;
+  total: number | null;
+  results: AttemptResultItem[];
+  scoreHidden: boolean;
+  visibleAfter: number | null;
+}> {
+  return callAction('getExamAttemptResult', { ...input }, { retryOnNetworkError: true });
+}
+
+export async function getPublicLibraryStats(signal?: AbortSignal): Promise<{
+  examCount: number;
+  questionCount: number;
+  bankQuestionCount: number;
+  fullyExplainedExamCount: number;
+  explainedQuestionCount: number;
+  byType: { examType: string; examCount: number }[];
+}> {
+  return callAction('getPublicLibraryStats', {}, { retryOnNetworkError: true, signal });
+}
+
+export async function listPublishedExams(
+  sessionToken?: string,
+  signal?: AbortSignal,
+): Promise<{
+  exams: {
+    id: number;
+    title: string;
+    grade: string;
+    durationMinutes: number;
+    versionCode: string;
+    questionCount: number;
+  }[];
+}> {
+  return callAction(
+    'listPublishedExams',
+    sessionToken ? { sessionToken } : {},
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+// ============================================================================
+// 8. GIÁO VIÊN — xác thực (chủ sở hữu qua cookie, GV ngoài qua teacherToken)
+// ============================================================================
+
+export type TeacherSummary = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  school: string;
+  status: 'pending' | 'approved' | 'suspended';
+  hasPassword: boolean;
+};
+
+export type TeacherLoginResult = { sessionToken: string; teacher: TeacherSummary };
+
+export async function getOwnerLoginEmail(signal?: AbortSignal): Promise<{ email: string | null }> {
+  return callAction('getOwnerLoginEmail', {}, { retryOnNetworkError: true, signal });
+}
+
+/** Đăng nhập chủ sở hữu: POST /owner/login, lấy token từ set-cookie. */
+export async function ownerLogin(password: string): Promise<string> {
+  const res = await fetch(`${API_BASE}/owner/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) {
+    throw new ApiError(body?.error ?? 'Đăng nhập chưa được. Hãy thử lại.', { status: res.status });
+  }
+  const setCookie = res.headers.get('set-cookie') ?? '';
+  const match = /ht-owner-session=([^;]+)/.exec(setCookie);
+  if (!match) {
+    throw new ApiError('Máy chủ không trả phiên đăng nhập. Hãy thử lại.', { status: res.status });
+  }
+  return match[1];
+}
+
+export async function ownerLogout(): Promise<void> {
+  await fetch(`${API_BASE}/owner/logout`, {
+    method: 'POST',
+    headers: ownerCookieToken ? { cookie: `ht-owner-session=${ownerCookieToken}` } : {},
+  }).catch(() => undefined);
+}
+
+export async function loginTeacherWithPassword(
+  email: string,
+  password: string,
+): Promise<TeacherLoginResult> {
+  return callAction<TeacherLoginResult>('loginTeacherWithPassword', { email, password });
+}
+
+export async function requestTeacherLoginCode(
+  email: string,
+): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
+  return callAction('requestTeacherLoginCode', { email });
+}
+
+export async function verifyTeacherLoginCode(
+  email: string,
+  code: string,
+): Promise<TeacherLoginResult> {
+  return callAction<TeacherLoginResult>('verifyTeacherLoginCode', { email, code });
+}
+
+export async function registerTeacher(input: {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+  subject?: string;
+  school?: string;
+}): Promise<{ teacherId: number; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
+  return callAction('registerTeacher', { ...input });
+}
+
+export async function getTeacherSession(
+  teacherToken: string,
+  signal?: AbortSignal,
+): Promise<{ teacher: (TeacherSummary & { rejectReason: string }) | null }> {
+  return callAction('getTeacherSession', { teacherToken }, { retryOnNetworkError: true, signal });
+}
+
+export async function teacherLogout(teacherToken: string): Promise<{ ok: boolean }> {
+  return callAction('teacherLogout', { teacherToken });
+}
+
+export async function setTeacherPassword(
+  teacherToken: string | undefined,
+  newPassword: string,
+): Promise<{ ok: boolean }> {
+  return callAction('setTeacherPassword', { teacherToken, newPassword });
+}
+
+export async function deleteTeacherAccount(teacherToken?: string): Promise<{
+  ok: boolean;
+  blocked: boolean;
+  courses: number;
+  libraryExams: number;
+  pendingOrders: number;
+}> {
+  return callAction('deleteTeacherAccount', teacherToken ? { teacherToken } : {});
+}
+
+// ============================================================================
+// 9. GIÁO VIÊN — khóa học, lớp, học sinh
+// ============================================================================
+
+export type TeacherCreds = { teacherToken?: string };
+
+export async function getWorkspaceTeacher(
+  teacherToken: string | undefined,
+  signal?: AbortSignal,
+): Promise<WorkspaceResponse> {
+  return callAction<WorkspaceResponse>(
+    'getWorkspace',
+    teacherToken ? { teacherToken } : {},
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function saveCourse(
+  creds: TeacherCreds,
+  input: {
+    id?: number;
+    title: string;
+    grade: string;
+    description?: string;
+    priceVnd: number;
+    status: 'draft' | 'published';
+  },
+): Promise<{ id: number }> {
+  return callAction('saveCourse', { ...creds, ...input });
+}
+
+export async function deleteCourse(creds: TeacherCreds, id: number): Promise<{ ok: boolean }> {
+  return callAction('deleteCourse', { ...creds, id });
+}
+
+export async function ensureClassCode(
+  creds: TeacherCreds,
+  courseId: number,
+): Promise<{ classCode: string }> {
+  return callAction('ensureClassCode', { ...creds, courseId });
+}
+
+export async function getCourseTeacher(
+  id: number,
+  teacherToken: string | undefined,
+  signal?: AbortSignal,
+): Promise<CourseDetailResponse> {
+  return callAction<CourseDetailResponse>(
+    'getCourse',
+    { id, ...(teacherToken ? { teacherToken } : {}) },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function addLesson(
+  creds: TeacherCreds,
+  input: {
+    courseId: number;
+    title: string;
+    summary?: string;
+    durationMinutes: number;
+    videoUrl?: string;
+  },
+): Promise<{ id: number }> {
+  return callAction('addLesson', { ...creds, ...input });
+}
+
+export async function deleteLesson(creds: TeacherCreds, id: number): Promise<{ ok: boolean }> {
+  return callAction('deleteLesson', { ...creds, id });
+}
+
+export async function addQuestion(
+  creds: TeacherCreds,
+  input: {
+    lessonId: number;
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+    topic: string;
+  },
+): Promise<{ id: number }> {
+  return callAction('addQuestion', { ...creds, ...input });
+}
+
+export type ClassMember = {
+  membershipId: number;
+  studentId: number;
+  name: string;
+  email: string | null;
+  className: string;
+  status: 'pending' | 'approved';
+  joinedAt: string;
+};
+
+export async function listClassMembers(
+  creds: TeacherCreds,
+  courseId: number,
+  signal?: AbortSignal,
+): Promise<{ members: ClassMember[] }> {
+  return callAction(
+    'listClassMembers',
+    { ...creds, courseId },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function setClassMemberStatus(
+  creds: TeacherCreds,
+  membershipId: number,
+  action: 'approve' | 'remove',
+): Promise<{ ok: boolean }> {
+  return callAction('setClassMemberStatus', { ...creds, membershipId, action });
+}
+
+export async function setClassAutoApprove(
+  creds: TeacherCreds,
+  courseId: number,
+  autoApprove: boolean,
+): Promise<{ ok: boolean }> {
+  return callAction('setClassAutoApprove', { ...creds, courseId, autoApprove });
+}
+
+export async function inviteStudentToClass(
+  creds: TeacherCreds,
+  input: { courseId: number; email: string; name: string },
+): Promise<{ ok: boolean; studentId: number; delivery: 'queued' | 'unavailable' }> {
+  return callAction('inviteStudentToClass', { ...creds, ...input });
+}
+
+export type StudentInsight = {
+  id: number;
+  name: string;
+  className: string;
+  email: string | null;
+  province: string;
+  schoolName: string;
+  grade: string;
+  latestMathScore: number | null;
+  scores: {
+    id: number;
+    testName: string;
+    score: number;
+    maxScore: number;
+    takenOn: string;
+    weakTopic: string;
+  }[];
+  attempts: {
+    id: number;
+    lessonTitle: string;
+    courseTitle: string;
+    score: number;
+    total: number;
+    createdAt: string;
+  }[];
+  weakTopics: { topic: string; wrong: number; total: number }[];
+  overallPercent: number | null;
+  weakTopicCount: number;
+  careNeeded: boolean;
+  loginCount: number;
+  lastLoginAt: string | null;
+  tasks: StudentTaskAssignment[];
+  videoProgress: {
+    videoId: number;
+    title: string;
+    watchCount: number;
+    completed: boolean;
+    lastWatchedAt: string;
+  }[];
+};
+
+export type StudentInsightsResponse = {
+  students: StudentInsight[];
+  taskTargets: {
+    videos: { id: number; title: string }[];
+    exams: { id: number; title: string }[];
+    lessonQuizzes: {
+      lessonId: number;
+      lessonTitle: string;
+      courseId: number;
+      courseTitle: string;
+    }[];
+  };
+  registeredClasses: string[];
+};
+
+export async function listStudentInsights(
+  creds: TeacherCreds,
+  signal?: AbortSignal,
+): Promise<StudentInsightsResponse> {
+  return callAction<StudentInsightsResponse>(
+    'listStudentInsights',
+    { ...creds },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function createStudent(
+  creds: TeacherCreds,
+  input: {
+    name: string;
+    className: string;
+    email?: string;
+    grade?: '10' | '11' | '12';
+    latestMathScore?: number | null;
+  },
+): Promise<{ id: number }> {
+  return callAction('createStudent', { ...creds, ...input });
+}
+
+export async function updateStudent(
+  creds: TeacherCreds,
+  input: {
+    id: number;
+    name?: string;
+    className?: string;
+    email?: string;
+    grade?: '10' | '11' | '12' | '';
+    latestMathScore?: number | null;
+  },
+): Promise<{ ok: boolean }> {
+  return callAction('updateStudent', { ...creds, ...input });
+}
+
+export async function deleteStudent(creds: TeacherCreds, id: number): Promise<{ ok: boolean }> {
+  return callAction('deleteStudent', { ...creds, id });
+}
+
+export async function recordExamScore(
+  creds: TeacherCreds,
+  input: {
+    studentId: number;
+    testName: string;
+    score: number;
+    maxScore: number;
+    weakTopic: string;
+    takenOn: string;
+  },
+): Promise<{ id: number }> {
+  return callAction('recordExamScore', { ...creds, ...input });
+}
+
+export async function announceToClass(
+  creds: TeacherCreds,
+  input: { courseId: number; title: string; body: string },
+): Promise<{ ok: boolean; fcmConfigured: boolean; sent: number; recipients: number }> {
+  return callAction('announceToClass', { ...creds, ...input });
+}
+
+export async function assignLearningTask(
+  creds: TeacherCreds,
+  input: {
+    title: string;
+    instructions?: string;
+    kind: 'video' | 'exam' | 'lesson_quiz' | 'custom';
+    videoId?: number | null;
+    examId?: number | null;
+    lessonId?: number | null;
+    dueOn?: string | null;
+    studentIds?: number[];
+    assignToAll?: boolean;
+  },
+): Promise<{ id: number; assigned: number }> {
+  return callAction('assignLearningTask', { ...creds, ...input });
+}
+
+// ============================================================================
+// 10. GIÁO VIÊN — đề, link thi, ngân hàng, thư viện
+// ============================================================================
+
+export type ExamShareLinkConfig = {
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
+  monitorTabSwitch?: boolean;
+  maxTabSwitches?: number | null;
+  openAt?: number | string | null;
+  closeAt?: number | string | null;
+  durationMinutes?: number | null;
+  password?: string;
+  resultVisibility?: 'immediate' | 'after_close' | 'never';
+  showAnswers?: boolean;
+  hideWrongAnswers?: boolean;
+  accessMode?: 'open' | 'registered';
+};
+
+export type ExamShareLink = {
+  linkId: number;
+  examId: number | null;
+  libraryExamId: number | null;
+  examTitle: string;
+  token: string;
+  enabled: boolean;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  monitorTabSwitch: boolean;
+  maxTabSwitches: number | null;
+  openAt: number | null;
+  closeAt: number | null;
+  durationMinutes: number | null;
+  hasPassword: boolean;
+  resultVisibility: 'immediate' | 'after_close' | 'never';
+  showAnswers: boolean;
+  hideWrongAnswers: boolean;
+  accessMode: 'open' | 'registered';
+  started: number;
+  submitted: number;
+  createdAt: number;
+};
+
+export async function createExamShareLink(
+  creds: TeacherCreds,
+  input: { examId?: number; libraryExamId?: number; config: ExamShareLinkConfig },
+): Promise<{ linkId: number; token: string }> {
+  return callAction('createExamShareLink', { ...creds, ...input });
+}
+
+export async function listExamShareLinks(
+  creds: TeacherCreds,
+  input: { examId?: number; libraryExamId?: number },
+  signal?: AbortSignal,
+): Promise<{ links: ExamShareLink[] }> {
+  return callAction(
+    'listExamShareLinks',
+    { ...creds, ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function updateExamShareLink(
+  creds: TeacherCreds,
+  linkId: number,
+  config: ExamShareLinkConfig,
+): Promise<{ ok: boolean }> {
+  return callAction('updateExamShareLink', { ...creds, linkId, config });
+}
+
+export async function setExamShareLinkEnabled(
+  creds: TeacherCreds,
+  linkId: number,
+  enabled: boolean,
+): Promise<{ ok: boolean }> {
+  return callAction('setExamShareLinkEnabled', { ...creds, linkId, enabled });
+}
+
+export async function deleteExamShareLink(
+  creds: TeacherCreds,
+  linkId: number,
+): Promise<{ ok: boolean }> {
+  return callAction('deleteExamShareLink', { ...creds, linkId });
+}
+
+export type ExamLinkResult = {
+  attemptId: number;
+  studentId: number | null;
+  studentName: string;
+  studentEmail: string | null;
+  studentClass: string | null;
+  isGuest: boolean;
+  status: 'in_progress' | 'submitted' | 'auto_submitted';
+  score: number | null;
+  total: number | null;
+  tabSwitchCount: number;
+  startedAt: number;
+  submittedAt: number | null;
+};
+
+export async function getExamLinkResults(
+  creds: TeacherCreds,
+  linkId: number,
+  signal?: AbortSignal,
+): Promise<{ results: ExamLinkResult[] }> {
+  return callAction(
+    'getExamLinkResults',
+    { ...creds, linkId },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type BankQuestion = {
+  id: number;
+  grade: string;
+  lesson: string;
+  questionType: ExamQuestionType;
+  level: number;
+  promptTex: string;
+  options: string[];
+  answerTex: string;
+  explanationTex: string;
+  tags: string;
+  status: 'approved' | 'draft';
+  visibility: 'public' | 'private';
+  sharedStemTex: string;
+  attempts: number;
+  correctRate: number | null;
+  updatedAt: string;
+};
+
+export type GeneratedExamSummary = {
+  id: number;
+  title: string;
+  grade: string;
+  durationMinutes: number;
+  versionCode: string;
+  published: boolean;
+  questionCount: number;
+  shareCode: string | null;
+  createdAt: string;
+};
+
+export type QuestionBankResponse = {
+  questions: BankQuestion[];
+  questionTotal: number;
+  limit: number;
+  offset: number;
+  summary: {
+    total: number;
+    approved: number;
+    draft: number;
+    byType: { questionType: ExamQuestionType; count: number }[];
+    byLevel: { level: number; count: number }[];
+    groups: {
+      grade: string;
+      chapter: string;
+      lesson: string;
+      count: number;
+      approvedCount: number;
+      draftCount: number;
+    }[];
+  };
+  exams: GeneratedExamSummary[];
+  lessons: { id: number; grade: string; chapter: string; title: string; questionCount: number }[];
+};
+
+export async function listQuestionBank(
+  creds: TeacherCreds,
+  input: {
+    search?: string;
+    questionType?: ExamQuestionType;
+    level?: number;
+    grade?: string;
+    lesson?: string;
+    status?: 'approved' | 'draft';
+    id?: number;
+    limit?: number;
+    offset?: number;
+  },
+  signal?: AbortSignal,
+): Promise<QuestionBankResponse> {
+  return callAction<QuestionBankResponse>(
+    'listQuestionBank',
+    { ...creds, ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function saveBankQuestion(
+  creds: TeacherCreds,
+  input: {
+    id?: number;
+    grade: string;
+    lesson: string;
+    questionType: ExamQuestionType;
+    level: number;
+    promptTex: string;
+    options: string[];
+    answerTex: string;
+    explanationTex: string;
+    tags: string;
+    status?: 'approved' | 'draft';
+    visibility?: 'public' | 'private';
+    sharedStemTex?: string;
+  },
+): Promise<{ id: number }> {
+  return callAction('saveBankQuestion', { ...creds, ...input });
+}
+
+export async function deleteBankQuestion(
+  creds: TeacherCreds,
+  id: number,
+): Promise<{ ok: boolean }> {
+  return callAction('deleteBankQuestion', { ...creds, id });
+}
+
+export async function setExamPublished(
+  creds: TeacherCreds,
+  id: number,
+  published: boolean,
+): Promise<{ ok: boolean }> {
+  return callAction('setExamPublished', { ...creds, id, published });
+}
+
+export async function deleteGeneratedExam(
+  creds: TeacherCreds,
+  id: number,
+): Promise<{ ok: boolean }> {
+  return callAction('deleteGeneratedExam', { ...creds, id });
+}
+
+export async function getExamAnswerKey(
+  creds: TeacherCreds,
+  id: number,
+  signal?: AbortSignal,
+): Promise<{
+  versionCode: string;
+  title: string;
+  answers: {
+    position: number;
+    questionType: ExamQuestionType;
+    level: number;
+    lesson: string;
+    answer: string;
+  }[];
+}> {
+  return callAction('getExamAnswerKey', { ...creds, id }, { retryOnNetworkError: true, signal });
+}
+
+export async function listExamLibraryTeacher(
+  teacherToken: string | undefined,
+  signal?: AbortSignal,
+): Promise<ExamLibraryListResponse> {
+  return callAction<ExamLibraryListResponse>(
+    'listExamLibrary',
+    teacherToken ? { teacherToken } : {},
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function getExamLibraryItemTeacher(
+  id: number,
+  teacherToken: string | undefined,
+  signal?: AbortSignal,
+): Promise<ExamLibraryItemResponse> {
+  return callAction<ExamLibraryItemResponse>(
+    'getExamLibraryItem',
+    { id, ...(teacherToken ? { teacherToken } : {}) },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function setExamLibraryPublished(
+  creds: TeacherCreds,
+  id: number,
+  published: boolean,
+): Promise<{ ok: boolean }> {
+  return callAction('setExamLibraryPublished', { ...creds, id, published });
+}
+
+export async function deleteExamLibraryItem(
+  creds: TeacherCreds,
+  id: number,
+): Promise<{ ok: boolean }> {
+  return callAction('deleteExamLibraryItem', { ...creds, id });
+}
+
+export async function updateExamLibraryMeta(
+  creds: TeacherCreds,
+  input: {
+    id: number;
+    title: string;
+    examType: string;
+    school?: string;
+    province?: string;
+    schoolYear: string;
+    lessonSummaryOverride?: string;
+  },
+): Promise<{ ok: boolean }> {
+  return callAction('updateExamLibraryMeta', { ...creds, ...input });
+}
+
+export async function previewExamByShareCode(
+  creds: TeacherCreds,
+  code: string,
+): Promise<{
+  kind: 'library' | 'generated';
+  examId: number;
+  title: string;
+  ownerName: string;
+  label: string;
+  questionCount: number;
+}> {
+  return callAction('previewExamByShareCode', { ...creds, code });
+}
+
+export async function forkExamByShareCode(
+  creds: TeacherCreds,
+  code: string,
+): Promise<{ libraryExamId: number; questionCount: number }> {
+  return callAction('forkExamByShareCode', { ...creds, code });
+}
+
+// ============================================================================
+// 11. GIÁO VIÊN — video, mã kích hoạt, đơn, gợi ý luyện, quản trị
+// ============================================================================
+
+export async function listSolutionVideosTeacher(
+  teacherToken: string | undefined,
+  signal?: AbortSignal,
+): Promise<{ videos: SolutionVideo[] }> {
+  return callAction(
+    'listSolutionVideos',
+    teacherToken ? { teacherToken } : {},
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function saveSolutionVideo(
+  creds: TeacherCreds,
+  input: {
+    id?: number;
+    title: string;
+    kind?: 'solution' | 'lesson' | 'exam_prep' | 'vact';
+    track?: string;
+    summary?: string;
+    questionTex?: string;
+    visibility?: 'public' | 'private';
+    bankQuestionId?: number | null;
+    bankLessonId?: number | null;
+    videoUrl?: string;
+  },
+): Promise<{ id: number }> {
+  return callAction('saveSolutionVideo', { ...creds, ...input });
+}
+
+export async function deleteSolutionVideo(
+  creds: TeacherCreds,
+  id: number,
+): Promise<{ ok: boolean }> {
+  return callAction('deleteSolutionVideo', { ...creds, id });
+}
+
+export async function createActivationCodes(
+  creds: TeacherCreds,
+  courseId: number,
+  count: number,
+): Promise<{ codes: string[] }> {
+  return callAction('createActivationCodes', { ...creds, courseId, count });
+}
+
+export async function listActivationCodes(
+  creds: TeacherCreds,
+  courseId: number,
+  signal?: AbortSignal,
+): Promise<{
+  codes: {
+    id: number;
+    code: string;
+    status: 'unused' | 'used' | 'disabled';
+    usedByName: string | null;
+    usedAt: string | null;
+    createdAt: string;
+  }[];
+  enrolledCount: number;
+}> {
+  return callAction(
+    'listActivationCodes',
+    { ...creds, courseId },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function setActivationCodeDisabled(
+  creds: TeacherCreds,
+  id: number,
+  disabled: boolean,
+): Promise<{ ok: boolean }> {
+  return callAction('setActivationCodeDisabled', { ...creds, id, disabled });
+}
+
+export type TeacherOrder = {
+  id: number;
+  courseId: number;
+  courseTitle: string;
+  learnerName: string;
+  learnerEmail: string;
+  amountVnd: number;
+  status: 'pending' | 'paid';
+  createdAt: string;
+  orderCode: string | null;
+  expiresAt: string | null;
+  claimedPaidAt: string | null;
+  paidVia: 'manual' | 'sepay';
+  activationCode: string | null;
+};
+
+export async function listOrders(
+  creds: TeacherCreds,
+  signal?: AbortSignal,
+): Promise<{ orders: TeacherOrder[] }> {
+  return callAction('listOrders', { ...creds }, { retryOnNetworkError: true, signal });
+}
+
+export async function markOrderPaid(
+  creds: TeacherCreds,
+  id: number,
+): Promise<{ ok: boolean; activationCode: string | null }> {
+  return callAction('markOrderPaid', { ...creds, id });
+}
+
+export async function listPracticeSuggestions(
+  creds: TeacherCreds,
+  signal?: AbortSignal,
+): Promise<{
+  suggestions: {
+    examId: number;
+    title: string;
+    studentId: number;
+    studentName: string;
+    className: string;
+    lesson: string;
+    wrongRate: number | null;
+    questionCount: number;
+    assigned: boolean;
+    createdAt: string;
+  }[];
+}> {
+  return callAction(
+    'listPracticeSuggestions',
+    { ...creds },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function buildPracticeExamForStudent(
+  creds: TeacherCreds,
+  studentId: number,
+): Promise<{ ok: boolean; reason?: string; examId: number | null; title: string; message: string }> {
+  return callAction('buildPracticeExamForStudent', { ...creds, studentId });
+}
+
+export async function analyzeStudentWeakness(
+  creds: TeacherCreds,
+  studentId: number,
+): Promise<{
+  band: string;
+  weakLessons: { lesson: string; wrong: number; total: number; wrongRate: number }[];
+  computedAt: number;
+}> {
+  return callAction('analyzeStudentWeakness', { ...creds, studentId });
+}
+
+export type TeacherAdminItem = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  school: string;
+  status: 'pending' | 'approved' | 'suspended';
+  rejectReason: string;
+  classCount: number;
+  studentCount: number;
+  createdAt: string;
+};
+
+export async function listTeachers(
+  status?: 'pending' | 'approved' | 'suspended',
+  signal?: AbortSignal,
+): Promise<{ teachers: TeacherAdminItem[] }> {
+  return callAction(
+    'listTeachers',
+    status ? { status } : {},
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function setTeacherStatus(input: {
+  teacherId: number;
+  action: 'approve' | 'reject' | 'suspend' | 'reopen';
+  reason?: string;
+}): Promise<{ ok: boolean; status: string }> {
+  return callAction('setTeacherStatus', { ...input });
+}
+
+export async function getBankSettings(
+  creds: TeacherCreds,
+  signal?: AbortSignal,
+): Promise<{
+  bankName: string;
+  bankBin: string;
+  accountNumber: string;
+  accountHolder: string;
+  paymentInstructions: string;
+  sepayConfigured: boolean;
+  webhookUrl: string;
+  banks: { bin: string; name: string }[];
+}> {
+  return callAction('getBankSettings', { ...creds }, { retryOnNetworkError: true, signal });
+}
+
+export async function savePaymentInstructions(
+  creds: TeacherCreds,
+  input: {
+    paymentInstructions: string;
+    bankName?: string;
+    bankBin?: string;
+    accountNumber?: string;
+    accountHolder?: string;
+  },
+): Promise<{ ok: boolean }> {
+  return callAction('savePaymentInstructions', { ...creds, ...input });
+}

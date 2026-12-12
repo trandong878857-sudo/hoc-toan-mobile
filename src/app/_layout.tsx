@@ -1,0 +1,115 @@
+import {
+  focusManager,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ACCENT } from '../components/PrimaryButton';
+import { ApiError } from '../lib/api';
+import { AuthProvider, useAuth } from '../lib/auth';
+
+// Callback đăng xuất tập trung khi bất kỳ query/mutation nào gặp 401 hết phiên.
+// Không tự đăng xuất trên 403 vì một số action (vd khóa chưa kích hoạt) có thể trả 403.
+let onUnauthorized: (() => void) | null = null;
+
+function handleAuthError(err: unknown) {
+  if (err instanceof ApiError && err.status === 401) {
+    onUnauthorized?.();
+  }
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: handleAuthError }),
+  mutationCache: new MutationCache({ onError: handleAuthError }),
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: false, // Retry đã được kiểm soát chặt trong callAction()
+    },
+  },
+});
+
+function useAppStateFocus() {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+}
+
+function RootNavigator() {
+  const { loading, logout, role, logoutTeacher } = useAuth();
+  const loggingOutRef = useRef(false);
+
+  useEffect(() => {
+    onUnauthorized = () => {
+      if (loggingOutRef.current) return;
+      loggingOutRef.current = true;
+      const fn = role === 'teacher' ? logoutTeacher : logout;
+      void fn().finally(() => {
+        loggingOutRef.current = false;
+      });
+    };
+    return () => {
+      onUnauthorized = null;
+    };
+  }, [logout, logoutTeacher, role]);
+
+  if (loading) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.loadingTitle}>Học Gì Học Đi</Text>
+        <ActivityIndicator color={ACCENT} size="large" />
+      </View>
+    );
+  }
+
+  return (
+    <Stack screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
+      <Stack.Protected guard={role === 'student'}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={role === 'teacher'}>
+        <Stack.Screen name="(teacher)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!role}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="teacher-login" />
+        <Stack.Screen name="teacher-register" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  useAppStateFocus();
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <StatusBar style="auto" />
+          <RootNavigator />
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    backgroundColor: '#F4F5F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+  },
+  loadingTitle: { fontSize: 28, fontWeight: '800', color: ACCENT },
+});
