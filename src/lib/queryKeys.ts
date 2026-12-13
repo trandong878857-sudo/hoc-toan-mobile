@@ -10,6 +10,8 @@ export const queryKeys = {
   myClasses: (studentId: number | undefined) => ['myClasses', studentId] as const,
   videoMarks: (studentId: number | undefined) => ['videoMarks', studentId] as const,
   pushSettings: (studentId: number | undefined) => ['pushSettings', studentId] as const,
+  adaptiveMastery: (studentId: number | undefined, targetScore?: number) =>
+    ['adaptiveMastery', studentId, targetScore ?? null] as const,
 
   workspace: () => ['workspace'] as const,
   course: (studentId: number | undefined, courseId: number) =>

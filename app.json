@@ -34,7 +34,14 @@
         }
       ],
       "expo-video",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép Học Gì Học Đi truy cập thư viện ảnh để chọn ảnh bài làm trên giấy.",
+          "cameraPermission": "Cho phép Học Gì Học Đi dùng máy ảnh để chụp bài làm trên giấy."
+        }
+      ]
     ]
   }
 }

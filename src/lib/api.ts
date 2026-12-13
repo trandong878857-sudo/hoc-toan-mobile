@@ -423,6 +423,25 @@ export async function getCourse(
   );
 }
 
+export type AdaptiveResultInfo = {
+  questionSource: 'bank' | 'library' | 'lesson';
+  selectedOption: string | null;
+  isRapidGuess: boolean;
+  knowledgeCodes: string[];
+  distractorReason: {
+    option: string;
+    reason: string;
+    misconception: string;
+  } | null;
+  formulaSummaryTex: string;
+  drill: {
+    questionId: number;
+    promptTex: string;
+    options: string[];
+    difficultyLevel: number;
+  }[];
+};
+
 export type SubmitQuizResult = {
   score: number;
   total: number;
@@ -433,6 +452,7 @@ export type SubmitQuizResult = {
     correctIndex: number;
     correct: boolean;
     explanation: string;
+    adaptive?: AdaptiveResultInfo;
   }[];
 };
 
@@ -440,8 +460,14 @@ export async function submitQuiz(
   sessionToken: string,
   lessonId: number,
   answers: number[],
+  timeSpentMsPerQuestion?: number[],
 ): Promise<SubmitQuizResult> {
-  return callAction<SubmitQuizResult>('submitQuiz', { sessionToken, lessonId, answers });
+  return callAction<SubmitQuizResult>('submitQuiz', {
+    sessionToken,
+    lessonId,
+    answers,
+    ...(timeSpentMsPerQuestion ? { timeSpentMsPerQuestion } : {}),
+  });
 }
 
 export async function listMyEnrollments(
@@ -877,6 +903,7 @@ export type AttemptResultItem = {
   maxPointsHundredths?: number;
   answerTex: string;
   explanationTex: string;
+  adaptive?: AdaptiveResultInfo;
 };
 
 export type SubmitAttemptResult = {
@@ -1851,4 +1878,118 @@ export async function savePaymentInstructions(
   },
 ): Promise<{ ok: boolean }> {
   return callAction('savePaymentInstructions', { ...creds, ...input });
+}
+
+// ---- Hệ học tập thích ứng (adaptive learning) ----
+
+export type AdaptiveMasteryResponse = {
+  studentId: number;
+  mastery: {
+    knowledgeCode: string;
+    title: string;
+    pMastery: number;
+    pEffective: number;
+    halfLifeDays: number;
+    streakCorrect: number;
+    streakWrong: number;
+    lastPracticedAt: number | null;
+  }[];
+  prediction: {
+    expected: number;
+    low: number;
+    high: number;
+    coverage: number;
+    topicCount: number;
+    priorities: {
+      code: string;
+      title: string;
+      pEffective: number;
+      potentialGain: number;
+    }[];
+    weeklyPlan: {
+      targetScore: number;
+      currentExpected: number;
+      gap: number;
+      weeks: number;
+      sessionsPerWeek: number;
+      focusByWeek: string[][];
+      note: string;
+    };
+  } | null;
+};
+
+export async function adaptiveGetMastery(
+  input: {
+    sessionToken: string;
+    targetScore?: number;
+    targetDateMs?: number;
+  },
+  signal?: AbortSignal,
+): Promise<AdaptiveMasteryResponse> {
+  return callAction<AdaptiveMasteryResponse>(
+    'adaptiveGetMastery',
+    input,
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type AdaptiveDrillResult = {
+  correct: boolean;
+  correctIndex: number;
+  answerTex: string;
+  explanationTex: string;
+  isRapidGuess: boolean;
+};
+
+export async function adaptiveSubmitDrill(input: {
+  sessionToken: string;
+  questionId: number;
+  selectedIndex: number;
+  timeSpentMs?: number;
+}): Promise<AdaptiveDrillResult> {
+  return callAction<AdaptiveDrillResult>('adaptiveSubmitDrill', input);
+}
+
+export type AdaptiveSocraticTurnResponse = {
+  sessionId: number;
+  reply: string;
+  turn: number;
+  maxTurns: number;
+  resolved: boolean;
+  canContinue: boolean;
+};
+
+export async function adaptiveSocraticTurn(input: {
+  sessionToken: string;
+  questionSource: 'bank' | 'library' | 'lesson';
+  questionId: number;
+  sessionId?: number;
+  selectedOption?: string;
+  studentReply?: string;
+}): Promise<AdaptiveSocraticTurnResponse> {
+  return callAction<AdaptiveSocraticTurnResponse>('adaptiveSocraticTurn', input);
+}
+
+export type AdaptivePaperScanResponse = {
+  summary: string;
+  questions: {
+    questionText: string;
+    selectedOption: string;
+    correctOption: string;
+    isCorrect: boolean;
+    knowledgeCode: string;
+    confidence: number;
+    errorType: string;
+    feedback: string;
+  }[];
+  masteryUpdated: number;
+};
+
+export async function adaptiveAnalyzePaperScan(input: {
+  sessionToken: string;
+  imageBase64: string;
+  mimeType: 'image/jpeg' | 'image/png';
+  knowledgeCodeHint?: string;
+}): Promise<AdaptivePaperScanResponse> {
+  return callAction<AdaptivePaperScanResponse>('adaptiveAnalyzePaperScan', input);
 }

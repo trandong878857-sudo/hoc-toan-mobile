@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ACCENT, PrimaryButton } from '../../../components/PrimaryButton';
+import { AdaptiveForecast } from '../../../components/AdaptiveForecast';
+import { PaperScanPanel } from '../../../components/PaperScanPanel';
 import TrangNguyenAvatar, { noteTrangNguyenActivity } from '../../../components/TrangNguyenAvatar';
 import { getStudentDashboardBySession } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -15,6 +17,7 @@ import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 // Các khối Làm tiếp / nhiệm vụ / gợi ý luyện sẽ bổ sung khi dựng đủ màn hình.
 export default function DashboardScreen() {
   const { token, student, syncStudent } = useAuth();
+  const queryClient = useQueryClient();
 
   const dashboard = useQuery({
     queryKey: queryKeys.dashboard(student?.id),
@@ -58,7 +61,7 @@ export default function DashboardScreen() {
         refreshControl={
           <RefreshControl
             refreshing={dashboard.isRefetching}
-            onRefresh={() => { noteTrangNguyenActivity(); void dashboard.refetch(); }}
+            onRefresh={() => { noteTrangNguyenActivity(); void dashboard.refetch(); void queryClient.invalidateQueries({ queryKey: ['adaptiveMastery', student?.id] }); }}
             colors={[ACCENT]}
             tintColor={ACCENT}
           />
@@ -116,6 +119,9 @@ export default function DashboardScreen() {
                 ))}
               </>
             ) : null}
+
+            <AdaptiveForecast />
+            <PaperScanPanel />
           </>
         )}
       </ScrollView>

@@ -20,6 +20,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AdaptiveWrongHelp } from '../../../../components/AdaptiveWrongHelp';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import {
@@ -45,6 +46,7 @@ import {
   type AttemptResultItem,
   type ExamQuestionType,
 } from '../../../../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../../lib/auth';
 import { formatHundredths } from '../../../../lib/formatters';
 
@@ -164,6 +166,7 @@ function resultBadge(index: number, item: AttemptResultItem | undefined): string
 export default function TakeExamScreen() {
   const { token: linkToken } = useLocalSearchParams<{ token: string }>();
   const { token: sessionToken, student } = useAuth();
+  const queryClient = useQueryClient();
   const storageKey = `examAttempt:${linkToken}`;
 
   const [phase, setPhase] = useState<Phase>('info');
@@ -285,6 +288,7 @@ export default function TakeExamScreen() {
         sessionToken: sessionTokenRef.current ?? undefined,
         guestToken,
       });
+      void queryClient.invalidateQueries({ queryKey: ['adaptiveMastery', student?.id] });
       setResult({
         score: r.score,
         total: r.total,
@@ -745,6 +749,19 @@ export default function TakeExamScreen() {
             <Card>
               <MathContent sections={resultSections} autoHeight />
             </Card>
+            {!result.scoreHidden
+              ? result.results
+                  .map((item, idx) => ({ item, idx }))
+                  .filter(({ item }) => item.correct === false && item.adaptive)
+                  .map(({ item, idx }) => (
+                    <AdaptiveWrongHelp
+                      key={item.questionId}
+                      questionId={item.questionId}
+                      questionLabel={`Câu ${idx + 1}`}
+                      adaptive={item.adaptive}
+                    />
+                  ))
+              : null}
           </>
         ) : null}
 

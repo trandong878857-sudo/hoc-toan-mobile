@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { AdaptiveWrongHelp } from '../../../components/AdaptiveWrongHelp';
 import { MathContent, type MathSection } from '../../../components/MathContent';
 import { VideoPlayer } from '../../../components/VideoPlayer';
 import {
@@ -45,6 +46,8 @@ export default function LessonScreen() {
   );
   const result = quizState.lessonId === lessonId ? quizState.result : null;
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const lastPickAt = useRef(Date.now());
+  const timePerQuestion = useRef<number[]>([]);
 
   const course = useQuery({
     queryKey: queryKeys.course(student?.id, courseId),
@@ -69,6 +72,7 @@ export default function LessonScreen() {
         token as string,
         lessonId,
         questions.map((_, index) => answers[index] ?? -1),
+        questions.map((_, index) => timePerQuestion.current[index] ?? 0),
       ),
     retry: false,
     onSuccess: (data) => {
@@ -95,6 +99,7 @@ export default function LessonScreen() {
             : prev,
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
+      void queryClient.invalidateQueries({ queryKey: ['adaptiveMastery', student?.id] });
     },
     onError: (err) => setSubmitError(errorMessage(err)),
   });
@@ -186,6 +191,9 @@ export default function LessonScreen() {
             onSelectOption={(sectionId, optionIndex) => {
               if (result || submit.isPending) return;
               const index = Number(sectionId);
+              const now = Date.now();
+              timePerQuestion.current[index] = now - lastPickAt.current;
+              lastPickAt.current = now;
               setQuizState((prev) => {
                 const next = [...(prev.lessonId === lessonId ? prev.answers : [])];
                 next[index] = optionIndex;
@@ -195,13 +203,28 @@ export default function LessonScreen() {
           />
           {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
           {result ? (
-            <PrimaryButton
-              title="Làm lại"
-              onPress={() => {
-                setQuizState({ lessonId, answers: [], result: null });
-                setSubmitError(null);
-              }}
-            />
+            <>
+              {result.results
+                .map((item, idx) => ({ item, idx }))
+                .filter(({ item }) => !item.correct && item.adaptive)
+                .map(({ item, idx }) => (
+                  <AdaptiveWrongHelp
+                    key={item.questionId}
+                    questionId={item.questionId}
+                    questionLabel={`Câu ${idx + 1}`}
+                    adaptive={item.adaptive}
+                  />
+                ))}
+              <PrimaryButton
+                title="Làm lại"
+                onPress={() => {
+                  setQuizState({ lessonId, answers: [], result: null });
+                  timePerQuestion.current = [];
+                  lastPickAt.current = Date.now();
+                  setSubmitError(null);
+                }}
+              />
+            </>
           ) : (
             <PrimaryButton
               title={
