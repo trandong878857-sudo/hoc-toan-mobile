@@ -1,1 +1,61 @@
+name: Build iOS IPA (Unsigned)
 
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_name:
+        description: "Tên tệp IPA xuất ra (không cần .ipa)"
+        required: true
+        default: "lan-thu-1-ios"
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cài thư viện
+        run: npm install
+
+      - name: Sinh thư mục iOS native
+        run: npx expo prebuild --platform ios --clean --non-interactive
+
+      - name: Cài CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Build ứng dụng iOS (không ký chứng chỉ)
+        working-directory: ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Đóng gói thành tệp IPA
+        run: |
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r "${{ inputs.ipa_name }}.ipa" Payload
+
+      - name: Xuất tệp IPA để tải về
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.ipa_name }}
+          path: ${{ inputs.ipa_name }}.ipa
+          retention-days: 14
