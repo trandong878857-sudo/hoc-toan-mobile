@@ -11,6 +11,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
     steps:
       - name: Lấy mã nguồn
         uses: actions/checkout@v4
@@ -26,6 +28,28 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Cấu hình kho Maven cho Gradle
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/repos.gradle
+          beforeSettings { settings ->
+            settings.pluginManagement {
+              repositories {
+                mavenCentral()
+                google()
+                gradlePluginPortal()
+              }
+            }
+          }
+          allprojects {
+            repositories {
+              mavenCentral()
+              google()
+              gradlePluginPortal()
+            }
+          }
+          EOF
+
       - name: Cài thư viện và kiểm tra TypeScript
         run: |
           npm install
@@ -38,7 +62,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon
 
       - name: Đổi tên tệp APK
         run: |
