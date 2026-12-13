@@ -19,7 +19,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Cài Java 17
         uses: actions/setup-java@v4
@@ -29,7 +28,7 @@ jobs:
 
       - name: Cài thư viện và kiểm tra TypeScript
         run: |
-          npm ci
+          npm install
           npx tsc --noEmit
 
       - name: Sinh thư mục Android native
