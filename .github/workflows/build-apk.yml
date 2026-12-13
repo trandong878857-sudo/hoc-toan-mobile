@@ -1,1 +1,53 @@
+name: Build Android APK
 
+on:
+  workflow_dispatch:
+    inputs:
+      apk_name:
+        description: "Tên tệp APK xuất ra (không cần .apk)"
+        required: true
+        default: "lan-thu-1"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cài thư viện và kiểm tra TypeScript
+        run: |
+          npm ci
+          npx tsc --noEmit
+
+      - name: Sinh thư mục Android native
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Build APK release
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Đổi tên tệp APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "${{ inputs.apk_name }}.apk"
+
+      - name: Xuất tệp APK để tải về
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.apk_name }}
+          path: ${{ inputs.apk_name }}.apk
+          retention-days: 14
