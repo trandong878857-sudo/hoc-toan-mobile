@@ -76,6 +76,7 @@ export default function LoginScreen() {
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={styles.logoWrap}><View style={styles.logoTile}><Text style={styles.logoSigma}>∑</Text></View></View>
           <View style={styles.avatarWrap}><TrangNguyenAvatar size={100} /></View>
           <Text style={styles.title}>Đăng nhập</Text>
           <Text style={styles.subtitle}>
@@ -265,6 +266,9 @@ const styles = StyleSheet.create({
   },
   avatarWrap: { alignItems: 'center', marginBottom: 8 },
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' },
+  logoWrap: { alignItems: 'center', marginBottom: 10 },
+  logoTile: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#EEF2EF', borderWidth: 1, borderColor: '#DCE3DE', alignItems: 'center', justifyContent: 'center' },
+  logoSigma: { fontSize: 32, fontWeight: '800', color: ACCENT },
   subtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 12 },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: {
@@ -276,7 +280,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ddd',
   },
-  tabActive: { borderColor: ACCENT, backgroundColor: '#E6F4FE' },
+  tabActive: { borderColor: ACCENT, backgroundColor: '#EEF2EF' },
   tabText: { color: '#33413a' },
   tabTextActive: { color: ACCENT, fontWeight: '700' },
   input: {
