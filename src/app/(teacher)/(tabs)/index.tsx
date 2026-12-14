@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACCENT, Card, EmptyState, ErrorState, LoadingState, Screen, SectionTitle, errorMessage } from '../../../components/ui';
-import { getWorkspaceTeacher, listStudentInsights } from '../../../lib/api';
+import { getWorkspaceTeacher, listQuestionBank, listStudentInsights } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 
 // Tab Tổng quan giáo viên: chào, số khóa/đơn chờ, học sinh cần quan tâm,
@@ -17,13 +17,20 @@ export default function TeacherOverviewScreen() {
   const workspace = useQuery({
     queryKey: ['teacherWorkspace', scope],
     queryFn: ({ signal }) => getWorkspaceTeacher(teacherToken, signal),
-    enabled: Boolean(teacherAuth),
+    enabled: isOwner,
     staleTime: 30_000,
   });
   const insights = useQuery({
     queryKey: ['teacherInsights', scope],
     queryFn: ({ signal }) => listStudentInsights(creds, signal),
-    enabled: Boolean(teacherAuth),
+    enabled: isOwner,
+    staleTime: 30_000,
+  });
+
+  const bankStats = useQuery({
+    queryKey: ['teacherBankStats', scope],
+    queryFn: ({ signal }) => listQuestionBank(creds, { limit: 1, offset: 0 }, signal),
+    enabled: Boolean(teacherAuth) && !isOwner,
     staleTime: 30_000,
   });
 
@@ -39,26 +46,46 @@ export default function TeacherOverviewScreen() {
   const careNeeded = students.filter((s) => s.careNeeded).length;
   const greeting = isOwner ? 'Chủ sở hữu' : (teacherAuth.teacher?.name ?? 'Giáo viên');
 
-  const links: { label: string; path: string; badge?: number }[] = [
-    { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
-    { label: 'Kho video', path: '/(teacher)/videos' },
-    { label: 'Đơn hàng', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },
-    { label: 'Gợi ý luyện', path: '/(teacher)/suggestions' },
-    { label: 'Ngân hàng nhận tiền', path: '/(teacher)/payment' },
-    ...(isOwner ? [{ label: 'Quản trị giáo viên', path: '/(teacher)/teachers' }] : []),
-  ];
+  const links: { label: string; path: string; badge?: number }[] = isOwner
+    ? [
+        { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
+        { label: 'Kho video', path: '/(teacher)/videos' },
+        { label: 'Đơn hàng', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },
+        { label: 'Gợi ý luyện', path: '/(teacher)/suggestions' },
+        { label: 'Ngân hàng nhận tiền', path: '/(teacher)/payment' },
+        { label: 'Quản trị giáo viên', path: '/(teacher)/teachers' },
+      ]
+    : [
+        { label: 'Đề của tôi', path: '/(teacher)/(tabs)/exams' },
+        { label: 'Ngân hàng câu hỏi', path: '/(teacher)/(tabs)/bank' },
+        { label: 'Kho video', path: '/(teacher)/videos' },
+      ];
 
   return (
     <Screen tab
-      refreshing={workspace.isRefetching || insights.isRefetching}
+      refreshing={workspace.isRefetching || insights.isRefetching || bankStats.isRefetching}
       onRefresh={() => {
         void workspace.refetch();
         void insights.refetch();
+        void bankStats.refetch();
       }}
     >
       <Text style={styles.greeting}>Xin chào, {greeting}.</Text>
 
-      {workspace.isPending || insights.isPending ? (
+      {!isOwner ? (
+        bankStats.isPending ? (
+          <LoadingState />
+        ) : bankStats.isError ? (
+          <ErrorState message={errorMessage(bankStats.error)} onRetry={() => void bankStats.refetch()} />
+        ) : (
+          <View style={styles.row}>
+            <View style={styles.statCard}><Text style={styles.statValue}>{bankStats.data?.exams.length ?? 0}</Text><Text style={styles.statLabel}>Đề đã tạo</Text></View>
+            <View style={styles.statCard}><Text style={styles.statValue}>{bankStats.data?.exams.filter((e) => e.shareCode).length ?? 0}</Text><Text style={styles.statLabel}>Đề có mã chia sẻ</Text></View>
+            <View style={styles.statCard}><Text style={styles.statValue}>{bankStats.data?.questionTotal ?? 0}</Text><Text style={styles.statLabel}>Câu ngân hàng</Text></View>
+            <View style={styles.statCard}><Text style={styles.statValue}>{bankStats.data?.summary.approved ?? 0}</Text><Text style={styles.statLabel}>Câu đã duyệt</Text></View>
+          </View>
+        )
+      ) : workspace.isPending || insights.isPending ? (
         <LoadingState />
       ) : workspace.isError ? (
         <ErrorState message={errorMessage(workspace.error)} onRetry={() => void workspace.refetch()} />
@@ -82,11 +109,11 @@ export default function TeacherOverviewScreen() {
           </View>
         </View>
       )}
-      {insights.isError ? (
+      {isOwner && insights.isError ? (
         <ErrorState message={errorMessage(insights.error)} onRetry={() => void insights.refetch()} />
       ) : null}
 
-      {careNeeded > 0 ? (
+      {isOwner && careNeeded > 0 ? (
         <Card onPress={() => router.push('/(teacher)/(tabs)/classes')}>
           <Text style={styles.cardTitle}>{careNeeded} học sinh cần quan tâm</Text>
           <Text style={styles.muted}>Mở tab Lớp học để xem chi tiết từng em.</Text>
