@@ -5,14 +5,18 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ACCENT } from '../components/PrimaryButton';
 import { ApiError } from '../lib/api';
 import { AuthProvider, useAuth } from '../lib/auth';
+
+// Giữ splash native tới khi auth đọc xong; lỗi splash không được chặn app.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 // Callback đăng xuất tập trung khi bất kỳ query/mutation nào gặp 401 hết phiên.
 // Không tự đăng xuất trên 403 vì một số action (vd khóa chưa kích hoạt) có thể trả 403.
@@ -47,6 +51,10 @@ function useAppStateFocus() {
 function RootNavigator() {
   const { loading, logout, role, logoutTeacher } = useAuth();
   const loggingOutRef = useRef(false);
+
+  useEffect(() => {
+    if (!loading) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [loading]);
 
   useEffect(() => {
     onUnauthorized = () => {
@@ -89,6 +97,22 @@ function RootNavigator() {
   );
 }
 
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+  return (
+    <View style={styles.loading}>
+      <Text style={styles.loadingTitle}>Học Gì Học Đi</Text>
+      <Text style={styles.errorText}>App gặp lỗi khi khởi động. Anh chụp màn hình này gửi lại nhé.</Text>
+      <Text style={styles.errorDetail}>{error.message}</Text>
+      <Pressable style={styles.retryButton} onPress={() => void retry()}>
+        <Text style={styles.retryText}>Thử lại</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   useAppStateFocus();
   return (
@@ -112,4 +136,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   loadingTitle: { fontSize: 28, fontWeight: '800', color: ACCENT },
+  errorText: { fontSize: 16, color: '#1c2420', textAlign: 'center', paddingHorizontal: 24 },
+  errorDetail: { fontSize: 13, color: '#8a2b2b', textAlign: 'center', paddingHorizontal: 24 },
+  retryButton: { backgroundColor: ACCENT, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
+  retryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
 });

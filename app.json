@@ -41,6 +41,14 @@
           "photosPermission": "Cho phép Học Gì Học Đi truy cập thư viện ảnh để chọn ảnh bài làm trên giấy.",
           "cameraPermission": "Cho phép Học Gì Học Đi dùng máy ảnh để chụp bài làm trên giấy."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F4F5F3",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
+        }
       ]
     ]
   }

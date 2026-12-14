@@ -76,6 +76,15 @@ function deviceInfo() {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+// SecureStore/Keychain trên iOS có thể treo lâu khi app ký lại bằng AltServer;
+// quá 4 giây coi như chưa có phiên để app không kẹt màn trắng khởi động.
+function withSessionTimeout<T>(promise: Promise<T>): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+  ]);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState(true);
@@ -94,12 +103,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       let saved: Awaited<ReturnType<typeof loadSession>> = null;
       try {
-        saved = await loadSession();
+        saved = await withSessionTimeout(loadSession());
       } catch {
         // SecureStore lỗi (dữ liệu khôi phục hỏng khóa...): coi như chưa đăng nhập.
         saved = null;
       }
-      const savedTeacher = await loadTeacherSession().catch(() => null);
+      const savedTeacher = await withSessionTimeout(loadTeacherSession()).catch(() => null);
       if (savedTeacher) {
         if (savedTeacher.kind === 'owner') setOwnerCookieToken(savedTeacher.token);
         setTeacherSession(savedTeacher);
