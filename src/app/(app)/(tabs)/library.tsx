@@ -134,6 +134,29 @@ export default function LibraryScreen() {
             data={filtered}
             keyExtractor={(exam) => String(exam.id)}
             contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              !search && !examType && (library.data?.dailyRecommendations?.length ?? 0) > 0 ? (
+                <View style={styles.recommendWrap}>
+                  <Text style={styles.recommendTitle}>Gợi ý hôm nay</Text>
+                  {library.data!.dailyRecommendations!.map((card) => (
+                    <Pressable
+                      key={`${card.slot}-${card.examId}`}
+                      accessibilityRole="button"
+                      onPress={() => router.push(`/(app)/exam/${card.examId}`)}
+                      style={({ pressed }) => [styles.recommendCard, pressed && styles.cardPressed]}
+                    >
+                      <Text style={styles.recommendSlot}>{card.title}</Text>
+                      <Text style={styles.cardTitle} numberOfLines={2}>{card.examTitle}</Text>
+                      <Text style={styles.cardMeta} numberOfLines={2}>
+                        {[card.reason, `${card.questionCount} câu`, card.difficultyLabel, card.lengthLabel, card.statusLabel]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : undefined
+            }
             initialNumToRender={15}
             windowSize={7}
             ListEmptyComponent={
@@ -179,6 +202,13 @@ function ExamCard({ exam }: { exam: ExamLibrarySummary }) {
     exam.examType,
     exam.grade ? `Lớp ${exam.grade}` : null,
     `${exam.questionCount} câu`,
+    exam.difficultyLabel && exam.lengthLabel
+      ? `${exam.difficultyLabel} · ${exam.lengthLabel}`
+      : null,
+    exam.statusLabel,
+    exam.group === 'outline' && exam.outlineProgress
+      ? `Đề cương ${exam.outlineProgress.completedCount}/${exam.outlineProgress.totalCount}`
+      : null,
     exam.attemptCount > 0 ? `Đã làm ${exam.attemptCount} lần` : null,
     exam.lessonSummary,
   ]
@@ -244,6 +274,18 @@ const styles = StyleSheet.create({
   block: { gap: 12, marginTop: 16 },
   errorText: { fontSize: 15, color: '#b00020' },
   list: { gap: 8, paddingBottom: 24 },
+  recommendWrap: { gap: 8, marginBottom: 4 },
+  recommendTitle: { fontSize: 17, fontWeight: '800', color: '#1c2420' },
+  recommendCard: {
+    backgroundColor: '#EEF2EF',
+    borderWidth: 1,
+    borderColor: '#cfe0d6',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 2,
+  },
+  recommendSlot: { fontSize: 12.5, fontWeight: '800', color: ACCENT },
   empty: { fontSize: 15, color: '#666', textAlign: 'center', marginTop: 32 },
   card: {
     flexDirection: 'row',

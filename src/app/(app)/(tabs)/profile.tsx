@@ -27,6 +27,7 @@ import {
   updatePushSettings,
   type PushSettings,
 } from '../../../lib/api';
+import { IntakeSurvey } from '../../../components/IntakeSurvey';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
 import { useAuth } from '../../../lib/auth';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
@@ -212,6 +213,16 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
+      {dashboard.data?.profile.grade === '10' ||
+      dashboard.data?.profile.grade === '11' ||
+      dashboard.data?.profile.grade === '12' ? (
+        <Card>
+          <IntakeSurvey
+            grade={dashboard.data.profile.grade}
+            doneLabel="Lưu khảo sát đầu vào"
+          />
+        </Card>
+      ) : null}
       <SectionTitle>Lớp của tôi</SectionTitle>
       {myClasses.isPending ? (
         <LoadingState />

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { IntakeSurvey } from '../../components/IntakeSurvey';
 import {
   Chip,
   Field,
@@ -76,6 +77,7 @@ function OnboardingForm({ profile }: { profile: StudentProfile | null }) {
     ),
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
 
   const save = useMutation({
     mutationFn: (input: {
@@ -100,7 +102,8 @@ function OnboardingForm({ profile }: { profile: StudentProfile | null }) {
       );
       await AsyncStorage.removeItem(ONBOARDING_SKIPPED_KEY).catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
-      router.replace('/(app)/(tabs)');
+      // Step 1 xong -> Step 2 khảo sát đầu vào (bỏ qua được).
+      setStep(2);
     },
     onError: (err) => setFormError(errorMessage(err)),
   });
@@ -136,9 +139,25 @@ function OnboardingForm({ profile }: { profile: StudentProfile | null }) {
     router.replace('/(app)/(tabs)');
   };
 
+  if (step === 2 && grade) {
+    return (
+      <Screen header keyboard>
+        <IntakeSurvey grade={grade} onDone={() => router.replace('/(app)/(tabs)')} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.replace('/(app)/(tabs)')}
+          style={styles.skip}
+        >
+          <Text style={styles.skipText}>Bỏ qua, làm sau</Text>
+        </Pressable>
+        <View style={styles.bottomPad} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen header keyboard>
-      <Text style={styles.intro}>Cho thầy/cô biết thêm để gợi ý bài đúng mức của em.</Text>
+      <Text style={styles.intro}>Bước 1/2 · Cho thầy/cô biết thêm để gợi ý bài đúng mức của em.</Text>
 
       <SectionTitle>Em học lớp mấy?</SectionTitle>
       <View style={styles.chips}>

@@ -272,6 +272,15 @@ export type StudentProfile = {
   purpose: string;
   examInterests: string[];
   profileCompleted: boolean;
+  // Khảo sát đầu vào Step 2 (migration 0059) — server cũ có thể thiếu.
+  recentMathScore?: number | null;
+  recentMathScoreLabel?: string;
+  academicTier?: string;
+  academicTierLabel?: string;
+  strongDomains?: string[];
+  weakDomains?: string[];
+  intakeCompleted?: boolean;
+  intakeAiNote?: string;
 };
 
 export type StudentDashboardResponse = {
@@ -510,11 +519,53 @@ export type ExamLibrarySummary = {
   // Lưu ý: bestScore đã là thang 10 (dùng formatTenScale, KHÔNG chia 100).
   bestScore: number | null;
   lessonSummary: string | null;
+  // Xếp hạng đề (examRanking) + gợi ý/mở khóa mềm — server cũ có thể thiếu.
+  difficulty?: number;
+  difficultyLabel?: string;
+  lengthLabel?: string;
+  rankScore?: number;
+  group?: 'standard' | 'outline' | 'specialized';
+  statusLabel?: 'Đã đạt' | 'Nên làm lại' | null;
+  alreadyPassed?: boolean;
+  needsRetry?: boolean;
+  recommendedForYou?: boolean;
+  readinessCheck?: { suggestWarmup: boolean; warmupHint: string; locked: false };
+  allowJumpToAdvanced?: boolean;
+  outlineProgress?: {
+    completedCount: number;
+    totalCount: number;
+    attemptedCount: number;
+    progress: number;
+    chunkSize: number;
+    totalChunks: number;
+    nextChunkIndex: number;
+    unlockedChunkIndex: number;
+    allowJumpToAdvanced: true;
+  } | null;
+};
+
+export type DailyRecommendationCard = {
+  slot: 'warmup' | 'level' | 'standard';
+  kind: string;
+  title: string;
+  reason: string;
+  examId: number;
+  examTitle: string;
+  chunkSize: 5 | 10 | null;
+  questionCount: number;
+  difficultyLabel: string;
+  lengthLabel: string;
+  rankScore: number;
+  statusLabel: 'Đã đạt' | 'Nên làm lại' | null;
 };
 
 export type ExamLibraryListResponse = {
   canManage: boolean;
   exams: ExamLibrarySummary[];
+  dailyRecommendations?: DailyRecommendationCard[];
+  targetDifficultyTier?: string | null;
+  totalExams?: number;
+  hasMore?: boolean;
   facets: {
     provinces: string[];
     schools: { province: string; school: string }[];
@@ -539,10 +590,11 @@ export async function listExamLibrary(
   sessionToken: string,
   signal?: AbortSignal,
 ): Promise<ExamLibraryListResponse> {
-  // Tải 1 lần không kèm filter để lọc/phân trang cục bộ ở client (tránh gọi lặp).
+  // Tải 1 lần để lọc cục bộ ở client. limit lớn vì server mặc định
+  // phân trang học sinh 12 đề/trang (không gửi limit chỉ nhận 12 đề).
   return callAction<ExamLibraryListResponse>(
     'listExamLibrary',
-    { sessionToken },
+    { sessionToken, limit: 1000, offset: 0 },
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1992,4 +2044,52 @@ export async function adaptiveAnalyzePaperScan(input: {
   knowledgeCodeHint?: string;
 }): Promise<AdaptivePaperScanResponse> {
   return callAction<AdaptivePaperScanResponse>('adaptiveAnalyzePaperScan', input);
+}
+
+// ---- Khảo sát năng lực đầu vào Step 2 (intake, migration 0059) ----
+
+export type IntakeDomain = { code: string; label: string; knowledgeCodes: string[] };
+
+export type StudentIntakeConfigResponse = {
+  grade: string;
+  domains: IntakeDomain[];
+  domainsByGrade: Record<string, IntakeDomain[]>;
+  profile: StudentProfile;
+};
+
+export async function getStudentIntakeConfig(
+  sessionToken: string,
+  grade?: StudentGrade,
+  signal?: AbortSignal,
+): Promise<StudentIntakeConfigResponse> {
+  return callAction<StudentIntakeConfigResponse>(
+    'getStudentIntakeConfig',
+    { sessionToken, ...(grade ? { grade } : {}) },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type SaveStudentIntakeResponse = {
+  ok: boolean;
+  academicTier: string;
+  academicTierLabel: string;
+  baseP: number;
+  insertedPriors: number;
+  skippedPriors: number;
+  intakeAiNote: string;
+  profile: StudentProfile;
+};
+
+export async function saveStudentIntake(input: {
+  sessionToken: string;
+  grade: StudentGrade;
+  recentMathScore: number | null;
+  recentMathScoreLabel?: string;
+  strongDomains: string[];
+  weakDomains: string[];
+  province?: string;
+  schoolName?: string;
+  purpose?: StudentPurpose;
+}): Promise<SaveStudentIntakeResponse> {
+  return callAction<SaveStudentIntakeResponse>('saveStudentIntake', input);
 }
