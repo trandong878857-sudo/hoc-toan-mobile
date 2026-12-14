@@ -30,6 +30,9 @@ jobs:
       - name: Cài thư viện
         run: npm install
 
+      - name: Xem mã ExpoModulesJSI quanh dòng lỗi
+        run: sed -n '900,970p' node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift || true
+
       - name: Sinh thư mục iOS native
         run: npx expo prebuild --platform ios --clean --non-interactive
 
