@@ -51,7 +51,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            SWIFT_STRICT_CONCURRENCY=minimal \
+            SWIFT_STRICT_CONCURRENCY=minimal SWIFT_VERSION=5.0 \
             build
 
       - name: Đóng gói thành tệp IPA
