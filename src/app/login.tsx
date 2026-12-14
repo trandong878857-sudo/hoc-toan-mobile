@@ -30,6 +30,7 @@ export default function LoginScreen() {
   const [codeSent, setCodeSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  const [registering, setRegistering] = useState(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -77,7 +78,11 @@ export default function LoginScreen() {
         >
           <View style={styles.avatarWrap}><TrangNguyenAvatar size={100} /></View>
           <Text style={styles.title}>Đăng nhập</Text>
-          <Text style={styles.subtitle}>Cổng học sinh — Học Gì Học Đi</Text>
+          <Text style={styles.subtitle}>
+            {registering
+              ? 'Học sinh mới nhập email để nhận mã 6 số tạo tài khoản và điền thông tin lớp học.'
+              : 'Cổng học sinh — Học Gì Học Đi'}
+          </Text>
           <View style={styles.tabs} accessibilityRole="tablist">
             <Pressable
               accessibilityRole="tab"
@@ -85,11 +90,12 @@ export default function LoginScreen() {
               disabled={busy}
               onPress={() => {
                 setMode('password');
+                setRegistering(false);
                 setError(null);
               }}
               style={[styles.tab, mode === 'password' && styles.tabActive]}
             >
-              <Text style={mode === 'password' ? styles.tabTextActive : undefined}>Mật khẩu</Text>
+              <Text style={mode === 'password' ? styles.tabTextActive : styles.tabText}>Mật khẩu</Text>
             </Pressable>
             <Pressable
               accessibilityRole="tab"
@@ -97,11 +103,12 @@ export default function LoginScreen() {
               disabled={busy}
               onPress={() => {
                 setMode('code');
+                setRegistering(false);
                 setError(null);
               }}
               style={[styles.tab, mode === 'code' && styles.tabActive]}
             >
-              <Text style={mode === 'code' ? styles.tabTextActive : undefined}>Mã qua email</Text>
+              <Text style={mode === 'code' ? styles.tabTextActive : styles.tabText}>Mã qua email</Text>
             </Pressable>
           </View>
           <Text style={styles.label}>
@@ -137,6 +144,8 @@ export default function LoginScreen() {
                   placeholder="Nhập mật khẩu"
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   autoComplete="current-password"
                   textContentType="password"
                   value={password}
@@ -203,6 +212,17 @@ export default function LoginScreen() {
               else codeMutation.mutate();
             }}
           />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => {
+              setMode('code');
+              setRegistering(true);
+              setError(null);
+            }}
+          >
+            <Text style={styles.link}>Chưa có tài khoản? Đăng ký học sinh mới</Text>
+          </Pressable>
           <Link href="/forgot-password" style={styles.link}>
             Quên mật khẩu?
           </Link>
@@ -257,6 +277,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
   },
   tabActive: { borderColor: ACCENT, backgroundColor: '#E6F4FE' },
+  tabText: { color: '#33413a' },
   tabTextActive: { color: ACCENT, fontWeight: '700' },
   input: {
     backgroundColor: '#fff',
@@ -266,6 +287,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
+    color: '#1c2420',
   },
   error: { color: '#B3261E', fontSize: 14 },
   link: { color: ACCENT, textAlign: 'center', marginTop: 8 },
