@@ -158,34 +158,35 @@ export default function ProfileScreen() {
   };
 
   // --- Xóa tài khoản ---
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteAccount = useMutation({
-    mutationFn: () => deleteStudentAccount(token as string),
+    mutationFn: () => deleteStudentAccount(token as string, deletePassword),
     retry: false,
     onSuccess: async () => {
+      setDeletePassword('');
       await logout();
     },
-    onError: (err) => Alert.alert('Chưa xóa được tài khoản', errorMessage(err)),
+    onError: (err) => setDeleteError(errorMessage(err)),
   });
   const confirmDelete = () => {
+    if (info?.hasPassword && !deletePassword) {
+      setDeleteError('Hãy nhập mật khẩu hiện tại để xác nhận xóa tài khoản.');
+      return;
+    }
+    setDeleteError(null);
     Alert.alert(
       'Xóa tài khoản?',
       'Toàn bộ hồ sơ và bài làm của em sẽ bị xóa và không khôi phục được.',
       [
         { text: 'Hủy', style: 'cancel' },
         {
-          text: 'Tiếp tục',
+          text: 'Xóa hẳn',
           style: 'destructive',
-          onPress: () =>
-            Alert.alert('Em chắc chắn chứ?', 'Bấm "Xóa hẳn" để xóa tài khoản ngay.', [
-              { text: 'Hủy', style: 'cancel' },
-              {
-                text: 'Xóa hẳn',
-                style: 'destructive',
-                onPress: () => {
-                  if (!deleteAccount.isPending) deleteAccount.mutate();
-                },
-              },
-            ]),
+          onPress: () => {
+            if (!deleteAccount.isPending) deleteAccount.mutate();
+          },
         },
       ],
     );
@@ -382,13 +383,63 @@ export default function ProfileScreen() {
       <Pressable
         accessibilityRole="button"
         disabled={deleteAccount.isPending}
-        onPress={confirmDelete}
+        onPress={() => {
+          setDeleteOpen((open) => !open);
+          setDeleteError(null);
+        }}
         style={styles.deleteButton}
       >
-        <Text style={styles.deleteText}>
-          {deleteAccount.isPending ? 'Đang xóa…' : 'Xóa tài khoản'}
-        </Text>
+        <Text style={styles.deleteText}>Xóa tài khoản</Text>
       </Pressable>
+      {deleteOpen ? (
+        <Card>
+          <Text style={styles.meta}>
+            Toàn bộ hồ sơ và bài làm của em sẽ bị xóa và không khôi phục được.
+          </Text>
+          {info?.hasPassword ? (
+            <PasswordField
+              label="Mật khẩu hiện tại để xác nhận"
+              required
+              placeholder="Nhập mật khẩu đang dùng"
+              value={deletePassword}
+              onChangeText={(value) => {
+                setDeletePassword(value);
+                setDeleteError(null);
+              }}
+              editable={!deleteAccount.isPending}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              textContentType="password"
+              error={deleteError ?? undefined}
+            />
+          ) : deleteError ? (
+            <Text style={styles.deleteError}>{deleteError}</Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={deleteAccount.isPending}
+            onPress={confirmDelete}
+            style={styles.deleteButton}
+          >
+            <Text style={styles.deleteText}>
+              {deleteAccount.isPending ? 'Đang xóa…' : 'Xóa tài khoản của em'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={deleteAccount.isPending}
+            onPress={() => {
+              setDeleteOpen(false);
+              setDeletePassword('');
+              setDeleteError(null);
+            }}
+            style={styles.deleteButton}
+          >
+            <Text style={styles.meta}>Hủy</Text>
+          </Pressable>
+        </Card>
+      ) : null}
       <View style={styles.bottomPad} />
     </Screen>
   );
@@ -435,5 +486,6 @@ const styles = StyleSheet.create({
   toggleLabel: { flex: 1, fontSize: 15, color: '#1c2420' },
   deleteButton: { alignItems: 'center', paddingVertical: 12 },
   deleteText: { fontSize: 15, fontWeight: '700', color: '#c0392b' },
+  deleteError: { fontSize: 14, color: '#c0392b' },
   bottomPad: { height: 12 },
 });

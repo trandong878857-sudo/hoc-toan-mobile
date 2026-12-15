@@ -202,8 +202,14 @@ export async function studentLogout(sessionToken: string): Promise<{ ok: boolean
   return callAction<{ ok: boolean }>('studentLogout', { sessionToken });
 }
 
-export async function deleteStudentAccount(sessionToken: string): Promise<{ ok: boolean }> {
-  return callAction<{ ok: boolean }>('deleteStudentAccount', { sessionToken });
+export async function deleteStudentAccount(
+  sessionToken: string,
+  currentPassword?: string,
+): Promise<{ ok: boolean }> {
+  return callAction<{ ok: boolean }>('deleteStudentAccount', {
+    sessionToken,
+    currentPassword: currentPassword || undefined,
+  });
 }
 
 export async function logStudentLogin(
@@ -1120,14 +1126,20 @@ export async function setTeacherPassword(
   return callAction('setTeacherPassword', { teacherToken, newPassword });
 }
 
-export async function deleteTeacherAccount(teacherToken?: string): Promise<{
+export async function deleteTeacherAccount(
+  teacherToken?: string,
+  currentPassword?: string,
+): Promise<{
   ok: boolean;
   blocked: boolean;
   courses: number;
   libraryExams: number;
   pendingOrders: number;
 }> {
-  return callAction('deleteTeacherAccount', teacherToken ? { teacherToken } : {});
+  return callAction('deleteTeacherAccount', {
+    ...(teacherToken ? { teacherToken } : {}),
+    currentPassword: currentPassword || undefined,
+  });
 }
 
 // ============================================================================

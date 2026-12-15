@@ -20,6 +20,9 @@ export default function TeacherProfileScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [notice, setNotice] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const isTeacher = teacherAuth?.kind === 'teacher';
   const teacherToken = isTeacher ? teacherAuth.token : undefined;
@@ -35,7 +38,7 @@ export default function TeacherProfileScreen() {
   });
 
   const deleteAccount = useMutation({
-    mutationFn: () => deleteTeacherAccount(teacherToken),
+    mutationFn: () => deleteTeacherAccount(teacherToken, deletePassword),
     onSuccess: async (res) => {
       if (res.blocked) {
         Alert.alert(
@@ -44,10 +47,11 @@ export default function TeacherProfileScreen() {
         );
         return;
       }
+      setDeletePassword('');
       queryClient.clear();
       await logoutTeacher();
     },
-    onError: (err) => Alert.alert('Chưa xóa được tài khoản', errorMessage(err)),
+    onError: (err) => setDeleteError(errorMessage(err)),
   });
 
   if (!teacherAuth) {
@@ -60,6 +64,23 @@ export default function TeacherProfileScreen() {
 
   const teacher = teacherAuth.teacher;
   const passwordValid = password.length >= 6 && password === confirmPassword;
+  const confirmDelete = () => {
+    if (teacher?.hasPassword && !deletePassword) {
+      setDeleteError('Hãy nhập mật khẩu hiện tại để xác nhận xóa tài khoản.');
+      return;
+    }
+    setDeleteError(null);
+    Alert.alert('Xóa tài khoản?', 'Không khôi phục được sau khi xóa.', [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa tài khoản',
+        style: 'destructive',
+        onPress: () => {
+          if (!deleteAccount.isPending) deleteAccount.mutate();
+        },
+      },
+    ]);
+  };
 
   return (
     <Screen tab keyboard>
@@ -121,23 +142,60 @@ export default function TeacherProfileScreen() {
             </Text>
             <Pressable
               disabled={deleteAccount.isPending}
-              onPress={() =>
-                Alert.alert('Xóa tài khoản?', 'Không khôi phục được sau khi xóa.', [
-                  { text: 'Hủy', style: 'cancel' },
-                  {
-                    text: 'Xóa tài khoản',
-                    style: 'destructive',
-                    onPress: () => deleteAccount.mutate(),
-                  },
-                ])
-              }
+              onPress={() => {
+                setDeleteOpen((open) => !open);
+                setDeleteError(null);
+              }}
               style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
               accessibilityRole="button"
             >
-              <Text style={styles.dangerText}>
-                {deleteAccount.isPending ? 'Đang xóa…' : 'Xóa tài khoản'}
-              </Text>
+              <Text style={styles.dangerText}>Xóa tài khoản</Text>
             </Pressable>
+            {deleteOpen ? (
+              <>
+                {teacher?.hasPassword ? (
+                  <PasswordField
+                    label="Mật khẩu hiện tại để xác nhận"
+                    required
+                    placeholder="Nhập mật khẩu đang dùng"
+                    value={deletePassword}
+                    onChangeText={(value) => {
+                      setDeletePassword(value);
+                      setDeleteError(null);
+                    }}
+                    editable={!deleteAccount.isPending}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="current-password"
+                    textContentType="password"
+                    error={deleteError ?? undefined}
+                  />
+                ) : deleteError ? (
+                  <Text style={styles.deleteError}>{deleteError}</Text>
+                ) : null}
+                <Pressable
+                  disabled={deleteAccount.isPending}
+                  onPress={confirmDelete}
+                  style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.dangerText}>
+                    {deleteAccount.isPending ? 'Đang xóa…' : 'Xóa tài khoản của tôi'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  disabled={deleteAccount.isPending}
+                  onPress={() => {
+                    setDeleteOpen(false);
+                    setDeletePassword('');
+                    setDeleteError(null);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.muted}>Hủy</Text>
+                </Pressable>
+              </>
+            ) : null}
           </Card>
         </>
       ) : null}
@@ -159,5 +217,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' },
+  deleteError: { color: '#c0392b', fontSize: 14 },
   pressed: { opacity: 0.85 },
 });
