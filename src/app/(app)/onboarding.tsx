@@ -145,7 +145,7 @@ function OnboardingForm({ profile }: { profile: StudentProfile | null }) {
         <IntakeSurvey grade={grade} onDone={() => router.replace('/(app)/(tabs)')} />
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.replace('/(app)/(tabs)')}
+          onPress={() => void onSkip()}
           style={styles.skip}
         >
           <Text style={styles.skipText}>Bỏ qua, làm sau</Text>
