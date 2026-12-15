@@ -16,6 +16,14 @@ import { Chip, Field, PrimaryButton, SectionTitle, errorMessage } from './ui';
 
 const SCORE_LABELS = ['Thi HK1', 'Thi HK2 lớp trước', 'Kiểm tra gần nhất'];
 
+type DomainLevel = 'weak' | 'average' | 'strong';
+
+const DOMAIN_LEVEL_OPTIONS: readonly { key: DomainLevel; label: string }[] = [
+  { key: 'weak', label: 'Yếu' },
+  { key: 'average', label: 'Khá' },
+  { key: 'strong', label: 'Giỏi' },
+];
+
 function tierLabel(score: number | null): string | null {
   if (score === null) return null;
   if (score >= 8) return 'Giỏi';
@@ -116,12 +124,21 @@ export function IntakeSurvey({
     onError: (err) => setError(errorMessage(err)),
   });
 
-  const toggle = (code: string, kind: 'strong' | 'weak') => {
-    if (kind === 'strong') {
-      setStrong((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  const getDomainLevel = (code: string): DomainLevel => {
+    if (weak.includes(code)) return 'weak';
+    if (strong.includes(code)) return 'strong';
+    return 'average';
+  };
+
+  const setDomainLevel = (code: string, level: DomainLevel) => {
+    if (level === 'weak') {
+      setWeak((prev) => (prev.includes(code) ? prev : [...prev, code]));
+      setStrong((prev) => prev.filter((c) => c !== code));
+    } else if (level === 'strong') {
+      setStrong((prev) => (prev.includes(code) ? prev : [...prev, code]));
       setWeak((prev) => prev.filter((c) => c !== code));
     } else {
-      setWeak((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+      setWeak((prev) => prev.filter((c) => c !== code));
       setStrong((prev) => prev.filter((c) => c !== code));
     }
   };
@@ -144,7 +161,7 @@ export function IntakeSurvey({
     <View style={styles.wrap}>
       <SectionTitle>Bước 2/2 · Khảo sát năng lực đầu vào</SectionTitle>
       <Text style={styles.intro}>
-        Điểm và phần mạnh/yếu giúp app gợi ý đúng trình độ ngay từ đầu.
+        Điểm và đánh giá từng mảng kiến thức giúp app gợi ý đúng trình độ ngay từ đầu.
       </Text>
       <Field
         label="Điểm kiểm tra / thi Toán gần nhất (0–10, không bắt buộc)"
@@ -171,27 +188,45 @@ export function IntakeSurvey({
         <Text style={styles.error}>Chưa tải được danh mục khảo sát, em thử lại sau nhé.</Text>
       ) : (
         <>
-          <SectionTitle>Phần em thấy tự tin / mạnh</SectionTitle>
-          <View style={styles.chips}>
-            {domains.map((domain) => (
-              <Chip
-                key={`s-${domain.code}`}
-                label={domain.label}
-                active={strong.includes(domain.code)}
-                onPress={() => toggle(domain.code, 'strong')}
-              />
-            ))}
-          </View>
-          <SectionTitle>Phần em thấy còn yếu / hay sai</SectionTitle>
-          <View style={styles.chips}>
-            {domains.map((domain) => (
-              <Chip
-                key={`w-${domain.code}`}
-                label={domain.label}
-                active={weak.includes(domain.code)}
-                onPress={() => toggle(domain.code, 'weak')}
-              />
-            ))}
+          <SectionTitle>Mức độ tự tin theo mảng kiến thức lớp {grade}</SectionTitle>
+          <View style={styles.domainList}>
+            {domains.map((domain) => {
+              const level = getDomainLevel(domain.code);
+              return (
+                <View key={domain.code} style={styles.domainRow}>
+                  <Text style={styles.domainLabel}>{domain.label}</Text>
+                  <View style={styles.levelGroup}>
+                    {DOMAIN_LEVEL_OPTIONS.map((option) => {
+                      const active = level === option.key;
+                      return (
+                        <Pressable
+                          key={option.key}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          disabled={save.isPending}
+                          onPress={() => setDomainLevel(domain.code, option.key)}
+                          style={[
+                            styles.levelButton,
+                            active && option.key === 'weak' && styles.levelWeakActive,
+                            active && option.key === 'average' && styles.levelAverageActive,
+                            active && option.key === 'strong' && styles.levelStrongActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.levelButtonText,
+                              active && styles.levelButtonTextActive,
+                            ]}
+                          >
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
           </View>
         </>
       )}
@@ -246,6 +281,31 @@ const styles = StyleSheet.create({
   wrap: { gap: 10 },
   intro: { fontSize: 14, color: '#5a665e' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  domainList: { gap: 8 },
+  domainRow: {
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#dce4df',
+    backgroundColor: '#f7faf8',
+  },
+  domainLabel: { fontSize: 14, fontWeight: '600', color: '#33413a' },
+  levelGroup: { flexDirection: 'row', gap: 8 },
+  levelButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#d5ddd8',
+    backgroundColor: '#ffffff',
+  },
+  levelWeakActive: { backgroundColor: '#c0392b', borderColor: '#c0392b' },
+  levelAverageActive: { backgroundColor: '#5a665e', borderColor: '#5a665e' },
+  levelStrongActive: { backgroundColor: '#0B6B4F', borderColor: '#0B6B4F' },
+  levelButtonText: { fontSize: 13, fontWeight: '600', color: '#33413a' },
+  levelButtonTextActive: { color: '#ffffff' },
   tier: { fontSize: 15, fontWeight: '700', color: '#0B6B4F' },
   note: { fontSize: 14, color: '#33413a', lineHeight: 20 },
   error: { fontSize: 14, color: '#c0392b' },
