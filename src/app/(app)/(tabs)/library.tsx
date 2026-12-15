@@ -200,7 +200,7 @@ function ExamCard({ exam }: { exam: ExamLibrarySummary }) {
   // Gộp meta + bài học thành đúng 1 dòng, dài thì cắt ellipsis.
   const meta = [
     exam.examType,
-    exam.grade ? `Lớp ${exam.grade}` : null,
+    exam.grade ? (['10', '11', '12'].includes(exam.grade) ? `Lớp ${exam.grade}` : exam.grade) : null,
     `${exam.questionCount} câu`,
     exam.difficultyLabel && exam.lengthLabel
       ? `${exam.difficultyLabel} · ${exam.lengthLabel}`

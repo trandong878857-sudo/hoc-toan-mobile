@@ -210,7 +210,32 @@ export function AdaptiveWrongHelp({ questionId, questionLabel, adaptive }: Props
     <View style={styles.container}>
       {questionLabel ? <Text style={styles.qLabel}>{questionLabel} · Gợi ý ôn lại</Text> : null}
 
-      {adaptive.distractorReason ? (
+      {adaptive.diagnosis ? (
+        <View style={styles.reasonBox}>
+          <Text style={styles.reasonTitle}>{adaptive.diagnosis.title}</Text>
+          {adaptive.diagnosis.reason ? (
+            <Text style={styles.reasonText}>{adaptive.diagnosis.reason}</Text>
+          ) : null}
+          {adaptive.diagnosis.wrongStatements.length > 0
+            ? adaptive.diagnosis.wrongStatements.map((ws) => (
+                <View key={ws.index} style={styles.wrongStatement}>
+                  <Text style={styles.wrongStatementTitle}>
+                    Ý {ws.letter}: em chọn {ws.submitted}, đúng là {ws.expected}
+                  </Text>
+                  {ws.reason ? <Text style={styles.reasonText}>{ws.reason}</Text> : null}
+                </View>
+              ))
+            : null}
+          {adaptive.diagnosis.misconception ? (
+            <Text style={styles.misconception}>
+              Lỗi dễ nhầm: {adaptive.diagnosis.misconception}
+            </Text>
+          ) : null}
+          {adaptive.diagnosis.hint ? (
+            <Text style={styles.misconception}>Gợi ý: {adaptive.diagnosis.hint}</Text>
+          ) : null}
+        </View>
+      ) : adaptive.distractorReason ? (
         <View style={styles.reasonBox}>
           <Text style={styles.reasonTitle}>
             Vì sao phương án {adaptive.distractorReason.option} chưa đúng
@@ -283,6 +308,8 @@ const styles = StyleSheet.create({
   reasonTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' },
   reasonText: { fontSize: 13, color: '#333', lineHeight: 19 },
   misconception: { fontSize: 12, color: '#7a2e2e', fontStyle: 'italic' },
+  wrongStatement: { gap: 2, paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: '#e2a4a4' },
+  wrongStatementTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' },
   formulaBox: { backgroundColor: '#f3f8f5', borderRadius: 10, padding: 10, gap: 4 },
   formulaTitle: { fontSize: 13, fontWeight: '700', color: ACCENT },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

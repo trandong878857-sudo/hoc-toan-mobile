@@ -120,7 +120,7 @@ function katexHtml(tex,display){
   // trắng). Khoảng trắng sau \\lim được giữ nguyên: \\lim \\limits không đổi,
   // \\lim _{x} thành \\lim\\limits _{x} (KaTeX vẫn hiểu).
   var t=tex.replace(/\\lim(?![a-zA-Z])(?:\s*\\nolimits(?![a-zA-Z]))?(?!\s*\\limits(?![a-zA-Z]))/g,'\\lim\\limits');
-  try{return katex.renderToString(t,{displayMode:!!display,throwOnError:true,strict:'warn',trust:false});}
+  try{return katex.renderToString(t,{displayMode:!!display,throwOnError:false,strict:'ignore',trust:false});}
   catch(e){return '<code class="raw">'+esc(tex)+'</code>';}
 }
 var NAKED=/\\(d?frac|tfrac|sqrt|sin|cos|tan|cot|log|ln|lim|sum|prod|int|vec|overline|underline|mathbb|mathcal|mathrm|mathbf|operatorname|infty|alpha|beta|gamma|delta|Delta|theta|lambda|mu|pi|rho|sigma|Sigma|phi|varphi|omega|Omega|leq|geq|neq|approx|times|cdot|pm|mp|in|notin|subset|subseteq|cup|cap|Rightarrow|Leftrightarrow|begin)\b/;

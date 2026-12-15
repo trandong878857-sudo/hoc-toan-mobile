@@ -448,6 +448,21 @@ export type AdaptiveResultInfo = {
     reason: string;
     misconception: string;
   } | null;
+  diagnosis?: {
+    questionType: 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
+    title: string;
+    reason: string;
+    misconception: string;
+    hint: string;
+    errorCode: string;
+    wrongStatements: Array<{
+      index: number;
+      letter: string;
+      submitted: string;
+      expected: string;
+      reason: string;
+    }>;
+  } | null;
   formulaSummaryTex: string;
   drill: {
     questionId: number;
