@@ -78,7 +78,7 @@ export default function LoginScreen() {
         >
           <View style={styles.logoWrap}><View style={styles.logoTile}><Text style={styles.logoSigma}>∑</Text></View></View>
           <View style={styles.avatarWrap}><TrangNguyenAvatar size={100} /></View>
-          <Text style={styles.title}>Đăng nhập</Text>
+          <Text style={styles.title}>{registering ? 'Đăng ký học sinh' : 'Đăng nhập'}</Text>
           <Text style={styles.subtitle}>
             {registering
               ? 'Học sinh mới nhập email để nhận mã 6 số tạo tài khoản và điền thông tin lớp học.'
@@ -104,7 +104,6 @@ export default function LoginScreen() {
               disabled={busy}
               onPress={() => {
                 setMode('code');
-                setRegistering(false);
                 setError(null);
               }}
               style={[styles.tab, mode === 'code' && styles.tabActive]}
@@ -198,7 +197,7 @@ export default function LoginScreen() {
           )}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <PrimaryButton
-            title="Đăng nhập"
+            title={registering ? 'Đăng ký' : 'Đăng nhập'}
             loading={
               mode === 'password' ? passwordMutation.isPending : codeMutation.isPending
             }
@@ -217,12 +216,17 @@ export default function LoginScreen() {
             accessibilityRole="button"
             disabled={busy}
             onPress={() => {
-              setMode('code');
-              setRegistering(true);
+              if (registering) {
+                setMode('password');
+                setRegistering(false);
+              } else {
+                setMode('code');
+                setRegistering(true);
+              }
               setError(null);
             }}
           >
-            <Text style={styles.link}>Chưa có tài khoản? Đăng ký học sinh mới</Text>
+            <Text style={styles.link}>{registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký học sinh mới'}</Text>
           </Pressable>
           <Link href="/forgot-password" style={styles.link}>
             Quên mật khẩu?
@@ -264,9 +268,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ddd',
   },
-  avatarWrap: { alignItems: 'center', marginBottom: 8 },
+  avatarWrap: { width: '100%', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' },
-  logoWrap: { alignItems: 'center', marginBottom: 10 },
+  logoWrap: { width: '100%', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   logoTile: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#EEF2EF', borderWidth: 1, borderColor: '#DCE3DE', alignItems: 'center', justifyContent: 'center' },
   logoSigma: { fontSize: 32, fontWeight: '800', color: ACCENT },
   subtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 12 },
