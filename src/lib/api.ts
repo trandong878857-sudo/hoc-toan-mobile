@@ -36,6 +36,7 @@ function newActionCallId(): string {
 const NO_RETRY_STATUS = new Set([400, 401, 403, 404, 409, 413, 415, 422]);
 const RETRYABLE_PROXY_STATUS = new Set([502, 503, 504]);
 const REQUEST_TIMEOUT_MS = 15_000;
+const AI_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_RETRY_DELAY_MS = 10_000;
 
 function sleep(ms: number): Promise<void> {
@@ -72,7 +73,7 @@ export async function callAction<T>(
   const canRetryNetwork = opts?.retryOnNetworkError ?? false;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), /scan|paper|socratic|ai|diagnos|hint/i.test(action) ? AI_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     const onExternalAbort = () => controller.abort();
     opts?.signal?.addEventListener('abort', onExternalAbort);
     if (opts?.signal?.aborted) controller.abort();
@@ -993,6 +994,7 @@ export async function submitExamAttempt(input: {
   attemptId: number;
   sessionToken?: string;
   guestToken?: string;
+  questionTimesMs?: Record<string, number>;
 }): Promise<SubmitAttemptResult> {
   return callAction<SubmitAttemptResult>('submitExamAttempt', { ...input });
 }
