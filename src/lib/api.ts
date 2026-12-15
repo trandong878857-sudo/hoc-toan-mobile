@@ -2090,6 +2090,7 @@ export async function saveStudentIntake(input: {
   province?: string;
   schoolName?: string;
   purpose?: StudentPurpose;
+  examInterests?: ExamInterest[];
 }): Promise<SaveStudentIntakeResponse> {
   return callAction<SaveStudentIntakeResponse>('saveStudentIntake', input);
 }

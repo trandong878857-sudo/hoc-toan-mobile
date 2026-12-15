@@ -4,10 +4,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   getStudentIntakeConfig,
   saveStudentIntake,
+  type ExamInterest,
   type StudentGrade,
   type StudentProfile,
+  type StudentPurpose,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { EXAM_INTEREST_LABELS, PURPOSE_LABELS } from '../lib/formatters';
+import { queryKeys } from '../lib/queryKeys';
 import { Chip, Field, PrimaryButton, SectionTitle, errorMessage } from './ui';
 
 const SCORE_LABELS = ['Thi HK1', 'Thi HK2 lớp trước', 'Kiểm tra gần nhất'];
@@ -21,8 +25,9 @@ function tierLabel(score: number | null): string | null {
 }
 
 // Khảo sát năng lực đầu vào Step 2: điểm gần nhất + mảng mạnh/yếu theo
-// lớp, lưu qua saveStudentIntake để server chèn p_init BKT (không ghi đè
-// dữ liệu làm bài thật) và Gợi ý hôm nay nhắm đúng điểm yếu.
+// lớp + mục đích học tập (bắt buộc) + kỳ thi hướng tới (lớp 12), khớp
+// Bước 2 trên web; lưu qua saveStudentIntake để server chèn p_init BKT
+// (không ghi đè dữ liệu làm bài thật) và Gợi ý hôm nay nhắm đúng điểm yếu.
 export function IntakeSurvey({
   grade,
   onDone,
@@ -44,6 +49,8 @@ export function IntakeSurvey({
   const [scoreLabel, setScoreLabel] = useState('');
   const [strong, setStrong] = useState<string[]>([]);
   const [weak, setWeak] = useState<string[]>([]);
+  const [purpose, setPurpose] = useState<StudentPurpose | null>(null);
+  const [examInterests, setExamInterests] = useState<ExamInterest[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +64,18 @@ export function IntakeSurvey({
     setScoreLabel(profile.recentMathScoreLabel ?? '');
     setStrong(profile.strongDomains ?? []);
     setWeak(profile.weakDomains ?? []);
+    // Điền sẵn mục đích/kỳ thi đã chọn ở Bước 1 hoặc trong hồ sơ (nếu có)
+    // để học sinh không phải chọn lại từ đầu, vẫn đổi được tại đây.
+    setPurpose(
+      profile.purpose && profile.purpose in PURPOSE_LABELS
+        ? (profile.purpose as StudentPurpose)
+        : null,
+    );
+    setExamInterests(
+      (profile.examInterests ?? []).filter(
+        (value): value is ExamInterest => value in EXAM_INTEREST_LABELS,
+      ),
+    );
   }, [profile, hydrated]);
 
   const parsedScore = (() => {
@@ -78,6 +97,8 @@ export function IntakeSurvey({
         recentMathScoreLabel: scoreLabel,
         strongDomains: strong,
         weakDomains: weak,
+        purpose: purpose ?? undefined,
+        examInterests: grade === '12' ? examInterests : [],
       }),
     retry: false,
     onSuccess: (data) => {
@@ -89,6 +110,7 @@ export function IntakeSurvey({
       void queryClient.invalidateQueries({ queryKey: ['adaptiveMastery', student?.id] });
       void queryClient.invalidateQueries({ queryKey: ['studentIntakeConfig', student?.id] });
       void queryClient.invalidateQueries({ queryKey: ['examLibrary', student?.id] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
       onDone?.();
     },
     onError: (err) => setError(errorMessage(err)),
@@ -107,6 +129,10 @@ export function IntakeSurvey({
   const onSave = () => {
     if (typeof parsedScore === 'number' && Number.isNaN(parsedScore)) {
       setError('Điểm Toán gần nhất từ 0 đến 10 nhé.');
+      return;
+    }
+    if (!purpose) {
+      setError('Em chọn mục đích học tập trước nhé.');
       return;
     }
     setError(null);
@@ -169,6 +195,41 @@ export function IntakeSurvey({
           </View>
         </>
       )}
+      <SectionTitle>
+        Mục đích học tập <Text style={styles.requiredMark}>*</Text>
+      </SectionTitle>
+      <View style={styles.chips}>
+        {(Object.keys(PURPOSE_LABELS) as StudentPurpose[]).map((value) => (
+          <Chip
+            key={value}
+            label={PURPOSE_LABELS[value]}
+            active={purpose === value}
+            onPress={() => setPurpose(value)}
+          />
+        ))}
+      </View>
+      {grade === '12' ? (
+        <>
+          <SectionTitle>Kỳ thi em đang hướng tới</SectionTitle>
+          <View style={styles.chips}>
+            {(Object.keys(EXAM_INTEREST_LABELS) as ExamInterest[]).map((value) => (
+              <Chip
+                key={value}
+                label={EXAM_INTEREST_LABELS[value]}
+                active={examInterests.includes(value)}
+                onPress={() =>
+                  setExamInterests((prev) =>
+                    prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value],
+                  )
+                }
+              />
+            ))}
+          </View>
+          <Text style={styles.intro}>
+            Chọn một hoặc nhiều kỳ thi — thư viện sẽ ưu tiên đề của kỳ thi đó.
+          </Text>
+        </>
+      ) : null}
       {profile?.intakeAiNote ? <Text style={styles.note}>{profile.intakeAiNote}</Text> : null}
       {message ? <Text style={styles.note}>{message}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -188,4 +249,5 @@ const styles = StyleSheet.create({
   tier: { fontSize: 15, fontWeight: '700', color: '#0B6B4F' },
   note: { fontSize: 14, color: '#33413a', lineHeight: 20 },
   error: { fontSize: 14, color: '#c0392b' },
+  requiredMark: { color: '#c0392b' },
 });
