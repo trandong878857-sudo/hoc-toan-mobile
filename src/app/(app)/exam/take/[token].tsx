@@ -62,6 +62,7 @@ type StoredAttempt = {
   deadlineAt?: number | null;
   draft?: Record<string, string>;
   currentIndex?: number;
+  unsyncedIds?: string[];
 };
 
 type ResultData = {
@@ -207,6 +208,10 @@ export default function TakeExamScreen() {
   const autoSubmitFiredRef = useRef(false);
   const pendingSavesRef = useRef(new Map<number, { value: string; timer: ReturnType<typeof setTimeout> }>());
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unsyncedIdsRef = useRef<Set<string>>(new Set());
+  const prevAppStateRef = useRef(AppState.currentState);
+  const questionTimesRef = useRef<Record<string, number>>({});
+  const activeQuestionIdRef = useRef<number | null>(null);
   const navScrollRef = useRef<ScrollViewInstance | null>(null);
   const leaveAllowedRef = useRef(false);
   const leaveDialogOpenRef = useRef(false);
@@ -237,6 +242,7 @@ export default function TakeExamScreen() {
           try {
             const parsed = JSON.parse(raw) as StoredAttempt;
             storedRef.current = parsed;
+            unsyncedIdsRef.current = new Set(parsed.unsyncedIds ?? []);
             setHasStoredAttempt(Boolean(parsed.attemptId));
           } catch {
             storedRef.current = {};
@@ -264,6 +270,7 @@ export default function TakeExamScreen() {
 
   const clearStored = useCallback(() => {
     storedRef.current = {};
+    unsyncedIdsRef.current.clear();
     setHasStoredAttempt(false);
     void AsyncStorage.removeItem(storageKey).catch(() => undefined);
   }, [storageKey]);
@@ -318,6 +325,11 @@ export default function TakeExamScreen() {
           sessionToken: sessionTokenRef.current ?? undefined,
           guestToken,
         });
+        const qKey = String(questionId);
+        if (draftRef.current[qKey] === value && unsyncedIdsRef.current.has(qKey)) {
+          unsyncedIdsRef.current.delete(qKey);
+          persist({ unsyncedIds: [...unsyncedIdsRef.current] });
+        }
         if (res.finalized) {
           void showResultFromServer();
           return true;
@@ -328,7 +340,7 @@ export default function TakeExamScreen() {
       }
       return false;
     },
-    [showResultFromServer],
+    [persist, showResultFromServer],
   );
 
   const scheduleSave = useCallback(
@@ -360,11 +372,14 @@ export default function TakeExamScreen() {
 
   const updateAnswer = useCallback(
     (questionId: number, value: string) => {
-      const next = { ...draftRef.current, [String(questionId)]: value };
+      const qKey = String(questionId);
+      activeQuestionIdRef.current = questionId;
+      unsyncedIdsRef.current.add(qKey);
+      const next = { ...draftRef.current, [qKey]: value };
       draftRef.current = next;
       setDraft(next);
       if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = setTimeout(() => persist({ draft: draftRef.current }), 400);
+      persistTimerRef.current = setTimeout(() => persist({ draft: draftRef.current, unsyncedIds: [...unsyncedIdsRef.current] }), 400);
       scheduleSave(questionId, value);
     },
     [persist, scheduleSave],
@@ -378,11 +393,24 @@ export default function TakeExamScreen() {
     setSubmitError(null);
     try {
       await flushSaves();
+      if (finishedRef.current) return;
+      const remainingUnsynced = [...unsyncedIdsRef.current].filter(
+        (qid) => qid in draftRef.current && Number.isFinite(Number(qid)),
+      );
+      if (remainingUnsynced.length > 0) {
+        await Promise.race([
+          Promise.allSettled(
+            remainingUnsynced.map((qid) => sendSave(Number(qid), draftRef.current[qid])),
+          ),
+          new Promise((resolve) => setTimeout(resolve, 4000)),
+        ]);
+      }
       if (finishedRef.current) return; // bài đã chốt trong lúc lưu nháp
       const r = await submitExamAttempt({
         attemptId,
         sessionToken: sessionTokenRef.current ?? undefined,
         guestToken,
+        questionTimesMs: Object.keys(questionTimesRef.current).length > 0 ? { ...questionTimesRef.current } : undefined,
       });
       // Hết giờ / bài đã được máy chủ nộp tự động: submitted=false nhưng
       // autoSubmitted=true kèm điểm và kết quả — vẫn sang màn kết quả.
@@ -409,7 +437,7 @@ export default function TakeExamScreen() {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [clearPendingSaves, clearStored, flushSaves]);
+  }, [clearPendingSaves, clearStored, flushSaves, sendSave]);
 
   const hasPassword = info.data?.hasPassword ?? false;
 
@@ -449,11 +477,29 @@ export default function TakeExamScreen() {
 
       // Nháp cục bộ chỉ dùng lại khi đúng lượt làm cũ; đáp án máy chủ đã lưu
       // là nền, nháp cục bộ (có thể mới hơn do chưa kịp lưu) ghi đè lên.
-      const sameAttempt = storedRef.current.attemptId === attemptId;
-      const merged = {
-        ...res.savedAnswers,
-        ...(sameAttempt ? (storedRef.current.draft ?? {}) : {}),
-      };
+      const sameAttempt = Boolean(res.attemptId && storedRef.current?.attemptId === res.attemptId);
+      const merged: Record<string, string> = { ...res.savedAnswers };
+      const nextUnsynced = new Set<string>();
+      if (sameAttempt) {
+        const localDraft = storedRef.current?.draft ?? {};
+        if (storedRef.current?.unsyncedIds) {
+          for (const qId of storedRef.current.unsyncedIds) {
+            if (qId in localDraft) {
+              merged[qId] = localDraft[qId];
+              nextUnsynced.add(qId);
+            }
+          }
+        } else {
+          for (const [qId, val] of Object.entries(localDraft)) {
+            if (!(qId in res.savedAnswers)) {
+              merged[qId] = val;
+              nextUnsynced.add(qId);
+            }
+          }
+        }
+      }
+      questionTimesRef.current = {};
+      unsyncedIdsRef.current = nextUnsynced;
       const startIndex = sameAttempt
         ? Math.min(Math.max(storedRef.current.currentIndex ?? 0, 0), Math.max(res.questions.length - 1, 0))
         : 0;
@@ -474,6 +520,7 @@ export default function TakeExamScreen() {
         deadlineAt: toMs(res.deadlineAt),
         draft: merged,
         currentIndex: startIndex,
+        unsyncedIds: Array.from(nextUnsynced),
       });
       setHasStoredAttempt(true);
       setPhase('taking');
@@ -483,6 +530,11 @@ export default function TakeExamScreen() {
       setStarting(false);
     }
   }, [clearStored, hasPassword, linkToken, password, persist, sessionToken, showResultFromServer, starting, student]);
+
+  useEffect(() => {
+    if (phase !== 'taking' || unsyncedIdsRef.current.size === 0) return;
+    void sendSave(Array.from(unsyncedIdsRef.current));
+  }, [phase, sendSave]);
 
   // Đếm ngược theo deadlineAt của máy chủ; hết giờ tự nộp đúng một lần.
   useEffect(() => {
@@ -500,9 +552,28 @@ export default function TakeExamScreen() {
     return () => clearInterval(timer);
   }, [deadlineAt, doSubmit, phase]);
 
+  useEffect(() => {
+    activeQuestionIdRef.current = questions[current]?.questionId ?? null;
+  }, [current, questions]);
+
+  useEffect(() => {
+    if (phase !== 'taking') return;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      const qId = activeQuestionIdRef.current;
+      if (!qId) return;
+      const key = String(qId);
+      questionTimesRef.current[key] = (questionTimesRef.current[key] ?? 0) + 1000;
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [phase]);
+
   // Rời app giữa chừng: báo máy chủ đếm lượt chuyển tab.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
+      const prev = prevAppStateRef.current;
+      prevAppStateRef.current = state;
+      if (prev !== 'active' && prev !== 'inactive' && state === 'background') return;
       if (state === 'active' && phaseRef.current === 'taking') setNowMs(Date.now());
       if (
         state !== 'background' ||
@@ -1068,8 +1139,20 @@ export default function TakeExamScreen() {
 const SHORT_ANSWER_CELLS = 4;
 const SHORT_ANSWER_ALLOWED = /[^0-9.,-]/g;
 
+function normalizeShortAnswer(raw: string): string {
+  let clean = raw.replace(SHORT_ANSWER_ALLOWED, '');
+  if (clean.length > SHORT_ANSWER_CELLS) {
+    if (/^-0[.,]/.test(clean)) {
+      clean = '-' + clean.slice(2);
+    } else if (/^0[.,]/.test(clean)) {
+      clean = clean.slice(1);
+    }
+  }
+  return clean.slice(0, SHORT_ANSWER_CELLS);
+}
+
 function shortAnswerCells(value: string): string[] {
-  const chars = value.replace(SHORT_ANSWER_ALLOWED, '').slice(0, SHORT_ANSWER_CELLS).split('');
+  const chars = normalizeShortAnswer(value).split('');
   while (chars.length < SHORT_ANSWER_CELLS) chars.push('');
   return chars;
 }
@@ -1127,7 +1210,16 @@ function ShortAnswerInput({
     // - Ở ô trước đó: nếu ô kế đang trống thì điền sang ô kế, ngược lại thay chính ô hiện tại.
     if (chars.length === 2 && cells[index] !== '' && chars[0] === cells[index]) {
       const added = chars[1];
-      if (index === SHORT_ANSWER_CELLS - 1) return;
+      if (index === SHORT_ANSWER_CELLS - 1) {
+        if (/^[0-9]$/.test(added)) {
+          if (cells[0] === '-' && cells[1] === '0' && (cells[2] === ',' || cells[2] === '.')) {
+            commit(['-', cells[2], cells[3], added]);
+          } else if (cells[0] === '0' && (cells[1] === ',' || cells[1] === '.')) {
+            commit([cells[1], cells[2], cells[3], added]);
+          }
+        }
+        return;
+      }
       const next = [...cells];
       if (cells[index + 1] === '') {
         next[index + 1] = added;
@@ -1143,8 +1235,9 @@ function ShortAnswerInput({
     // Dán nhiều ký tự: rải từ ô hiện tại, cắt bỏ phần vượt quá ô thứ 4.
     const next = [...cells];
     let lastFilled = index;
-    for (let i = 0; i < chars.length && index + i < SHORT_ANSWER_CELLS; i++) {
-      next[index + i] = chars[i];
+    const source = index === 0 && chars.length > SHORT_ANSWER_CELLS ? normalizeShortAnswer(chars) : chars;
+    for (let i = 0; i < source.length && index + i < SHORT_ANSWER_CELLS; i++) {
+      next[index + i] = source[i];
       lastFilled = index + i;
     }
     commit(next);
