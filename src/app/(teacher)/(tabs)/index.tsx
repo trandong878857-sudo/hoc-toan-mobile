@@ -48,14 +48,16 @@ export default function TeacherOverviewScreen() {
 
   const links: { label: string; path: string; badge?: number }[] = isOwner
     ? [
+        { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
         { label: 'Kho video', path: '/(teacher)/videos' },
-        { label: 'Đơn hàng', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },
+        { label: 'Đơn hàng & Thu phí', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },
         { label: 'Gợi ý luyện', path: '/(teacher)/suggestions' },
-        { label: 'Ngân hàng nhận tiền', path: '/(teacher)/payment' },
+        { label: 'Ngân hàng & Thu phí', path: '/(teacher)/payment' },
         { label: 'Quản trị giáo viên', path: '/(teacher)/teachers' },
       ]
     : [
+        { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
         { label: 'Đề của tôi', path: '/(teacher)/(tabs)/exams' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/(tabs)/bank' },
         { label: 'Kho video', path: '/(teacher)/videos' },
