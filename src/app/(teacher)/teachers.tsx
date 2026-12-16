@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ACCENT,
@@ -13,7 +13,13 @@ import {
   SectionTitle,
   errorMessage,
 } from '../../components/ui';
-import { listTeachers, setTeacherStatus, type TeacherAdminItem } from '../../lib/api';
+import {
+  adminGrantShuffleCredits,
+  getShuffleAdminOverview,
+  listTeachers,
+  setTeacherStatus,
+  type TeacherAdminItem,
+} from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
 type StatusFilter = 'pending' | 'approved' | 'suspended' | '';
@@ -25,10 +31,11 @@ const STATUS_LABELS: Record<string, string> = {
   suspended: 'Tạm khóa',
 };
 
-// Quản trị giáo viên (chỉ chủ sở hữu): duyệt / từ chối / tạm khóa / mở lại.
+// Quản trị giáo viên (chỉ chủ sở hữu): duyệt / từ chối / tạm khóa / mở lại + ví lượt trộn đề.
 export default function TeacherAdminScreen() {
   const { teacherAuth } = useAuth();
   const queryClient = useQueryClient();
+  const creds = teacherAuth?.creds ?? {};
   const isOwner = teacherAuth?.kind === 'owner';
 
   const [filter, setFilter] = useState<StatusFilter>('pending');
@@ -41,6 +48,21 @@ export default function TeacherAdminScreen() {
     staleTime: 15_000,
   });
 
+  const shuffleAdmin = useQuery({
+    queryKey: ['shuffleAdminOverview', 'teachers'],
+    queryFn: ({ signal }) => getShuffleAdminOverview(creds, signal),
+    enabled: isOwner,
+    staleTime: 15_000,
+  });
+
+  const walletByTeacherId = useMemo(() => {
+    const map = new Map<number, { credits: number; totalPurchased: number }>();
+    for (const item of shuffleAdmin.data?.teachers ?? []) {
+      map.set(item.id, { credits: item.credits, totalPurchased: item.totalPurchased });
+    }
+    return map;
+  }, [shuffleAdmin.data]);
+
   const setStatus = useMutation({
     mutationFn: (input: { teacherId: number; action: TeacherAction; reason?: string }) =>
       setTeacherStatus(input),
@@ -49,6 +71,16 @@ export default function TeacherAdminScreen() {
       await queryClient.invalidateQueries({ queryKey: ['teacherAdminList'] });
     },
     onError: (err) => Alert.alert('Chưa cập nhật được giáo viên', errorMessage(err)),
+  });
+
+  const grantCredits = useMutation({
+    mutationFn: (input: { teacherId: number; email: string; delta: number }) =>
+      adminGrantShuffleCredits(creds, input),
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ['shuffleAdminOverview'] });
+      Alert.alert('Đã cộng lượt trộn đề', `${res.email} hiện có ${res.credits} lượt.`);
+    },
+    onError: (err) => Alert.alert('Không cộng được lượt', errorMessage(err)),
   });
 
   if (!teacherAuth) {
@@ -85,7 +117,15 @@ export default function TeacherAdminScreen() {
   const list = teachers.data?.teachers ?? [];
 
   return (
-    <Screen header keyboard>
+    <Screen
+      header
+      keyboard
+      refreshing={teachers.isRefetching || shuffleAdmin.isRefetching}
+      onRefresh={() => {
+        void teachers.refetch();
+        void shuffleAdmin.refetch();
+      }}
+    >
       <View style={styles.chipRow}>
         <Chip label="Chờ duyệt" active={filter === 'pending'} onPress={() => setFilter('pending')} />
         <Chip label="Đã duyệt" active={filter === 'approved'} onPress={() => setFilter('approved')} />
@@ -101,54 +141,70 @@ export default function TeacherAdminScreen() {
       ) : list.length === 0 ? (
         <EmptyState message="Không có giáo viên nào ở trạng thái này." />
       ) : (
-        list.map((teacher) => (
-          <Card key={teacher.id}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>{teacher.name}</Text>
-              <Text style={styles.statusBadge}>{STATUS_LABELS[teacher.status] ?? teacher.status}</Text>
-            </View>
-            <Text style={styles.muted}>{teacher.email}</Text>
-            <Text style={styles.muted}>
-              {[teacher.subject, teacher.school, teacher.phone].filter(Boolean).join(' · ') || 'Chưa ghi thêm thông tin'}
-            </Text>
-            <Text style={styles.muted}>
-              {teacher.classCount} lớp · {teacher.studentCount} học sinh
-            </Text>
-            {teacher.rejectReason ? <Text style={styles.muted}>Lý do: {teacher.rejectReason}</Text> : null}
-            <View style={styles.btnRow}>
-              {teacher.status === 'pending' ? (
-                <>
+        list.map((teacher) => {
+          const wallet = walletByTeacherId.get(teacher.id);
+          return (
+            <Card key={teacher.id}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>{teacher.name}</Text>
+                <Text style={styles.statusBadge}>{STATUS_LABELS[teacher.status] ?? teacher.status}</Text>
+              </View>
+              <Text style={styles.muted}>{teacher.email}</Text>
+              <Text style={styles.muted}>
+                {[teacher.subject, teacher.school, teacher.phone].filter(Boolean).join(' · ') || 'Chưa ghi thêm thông tin'}
+              </Text>
+              <Text style={styles.muted}>
+                {teacher.classCount} lớp · {teacher.studentCount} học sinh · 🎟 {wallet?.credits ?? 0} lượt trộn (đã nạp {wallet?.totalPurchased ?? 0})
+              </Text>
+              {teacher.rejectReason ? <Text style={styles.muted}>Lý do: {teacher.rejectReason}</Text> : null}
+              <View style={styles.btnRow}>
+                {teacher.status === 'pending' ? (
+                  <>
+                    <SmallButton
+                      label="Duyệt"
+                      disabled={setStatus.isPending}
+                      onPress={() => confirmAction(teacher, 'approve', 'Duyệt')}
+                    />
+                    <SmallButton
+                      label="Từ chối"
+                      danger
+                      disabled={setStatus.isPending}
+                      onPress={() => confirmAction(teacher, 'reject', 'Từ chối')}
+                    />
+                  </>
+                ) : null}
+                {teacher.status === 'approved' ? (
                   <SmallButton
-                    label="Duyệt"
-                    disabled={setStatus.isPending}
-                    onPress={() => confirmAction(teacher, 'approve', 'Duyệt')}
-                  />
-                  <SmallButton
-                    label="Từ chối"
+                    label="Tạm khóa"
                     danger
                     disabled={setStatus.isPending}
-                    onPress={() => confirmAction(teacher, 'reject', 'Từ chối')}
+                    onPress={() => confirmAction(teacher, 'suspend', 'Tạm khóa')}
                   />
-                </>
-              ) : null}
-              {teacher.status === 'approved' ? (
+                ) : null}
+                {teacher.status === 'suspended' ? (
+                  <SmallButton
+                    label="Mở lại"
+                    disabled={setStatus.isPending}
+                    onPress={() => confirmAction(teacher, 'reopen', 'Mở lại')}
+                  />
+                ) : null}
                 <SmallButton
-                  label="Tạm khóa"
-                  danger
-                  disabled={setStatus.isPending}
-                  onPress={() => confirmAction(teacher, 'suspend', 'Tạm khóa')}
+                  label="+10 lượt trộn"
+                  disabled={grantCredits.isPending}
+                  onPress={() =>
+                    Alert.alert('Cộng +10 lượt trộn đề?', `Cộng thêm 10 lượt trộn cho ${teacher.name} (${teacher.email})?`, [
+                      { text: 'Hủy', style: 'cancel' },
+                      {
+                        text: 'Cộng +10 lượt',
+                        onPress: () => grantCredits.mutate({ teacherId: teacher.id, email: teacher.email, delta: 10 }),
+                      },
+                    ])
+                  }
                 />
-              ) : null}
-              {teacher.status === 'suspended' ? (
-                <SmallButton
-                  label="Mở lại"
-                  disabled={setStatus.isPending}
-                  onPress={() => confirmAction(teacher, 'reopen', 'Mở lại')}
-                />
-              ) : null}
-            </View>
-          </Card>
-        ))
+              </View>
+            </Card>
+          );
+        })
       )}
 
       <Card>
