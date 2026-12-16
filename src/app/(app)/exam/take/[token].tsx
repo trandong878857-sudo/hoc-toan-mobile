@@ -533,7 +533,7 @@ export default function TakeExamScreen() {
 
   useEffect(() => {
     if (phase !== 'taking' || unsyncedIdsRef.current.size === 0) return;
-    void sendSave(Array.from(unsyncedIdsRef.current));
+    for (const id of unsyncedIdsRef.current) { const qId = Number(id); const val = draftRef.current[id]; if (Number.isFinite(qId) && val !== undefined) void sendSave(qId, val); }
   }, [phase, sendSave]);
 
   // Đếm ngược theo deadlineAt của máy chủ; hết giờ tự nộp đúng một lần.
