@@ -1,4 +1,5 @@
 // Client gọi API server Học Toán Online: một endpoint duy nhất POST /actions.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 // Body {action, args, actionCallId}, header x-request-id. Retry tối đa 3 lần
 // chỉ khi retrySafe; không retry 400/401/403/404/409/413/415/422; backoff cấp
 // số nhân nền 1s, trần tổng delay 10s (kể cả retryAfterMs); mỗi attempt
@@ -2123,3 +2124,296 @@ export async function saveStudentIntake(input: {
 }): Promise<SaveStudentIntakeResponse> {
   return callAction<SaveStudentIntakeResponse>('saveStudentIntake', input);
 }
+
+// ===== Đồng bộ Trộn đề Word (.docx) & LaTeX (.tex) + Ví lượt VietQR SePay + Quản trị Admin =====
+export interface ShuffleCreditPackage {
+  id: string;
+  label: string;
+  credits: number;
+  amountVnd: number;
+}
+
+export interface ShuffleStatusInfo {
+  available: boolean;
+  texAvailable: boolean;
+  isOwner: boolean;
+  billingEnabled: boolean;
+  sepayConfigured: boolean;
+  sepayAutoEnabled?: boolean;
+  courseSalesEnabled?: boolean;
+  bankConfigured: boolean;
+  credits: number;
+  totalPurchased: number;
+  maxVersionsAllowed: number;
+  freeCreditsOnSignup: number;
+  packages: ShuffleCreditPackage[];
+}
+
+export interface ShuffleAnalyzeQuestion {
+  index: number;
+  stem: string;
+  options: string[];
+  statements: string[];
+  answer: string | null;
+}
+
+export interface ShuffleAnalyzePart {
+  part: string;
+  kind: string;
+  title?: string;
+  count: number;
+  questions: ShuffleAnalyzeQuestion[];
+}
+
+export interface ShuffleAnalyzeResponse {
+  source: string;
+  size: number;
+  source_format?: 'docx' | 'tex';
+  detected_exam_code?: string | null;
+  total_questions: number;
+  total_formulas?: number;
+  total_images?: number;
+  warnings?: string[];
+  parts: ShuffleAnalyzePart[];
+}
+
+export interface ShuffleVersionResult {
+  exam_code: string | null;
+  seed: number;
+  total_questions: number;
+  files: {
+    exam?: string;
+    answer_key?: string | null;
+    exam_tex?: string;
+    exam_docx?: string;
+    answer_key_tex?: string;
+    answer_key_docx?: string;
+    mapping_csv: string;
+  };
+  parts: {
+    part: string;
+    kind: string;
+    title?: string;
+    count: number;
+    questions: {
+      index: number;
+      orig_index: number;
+      stem?: string;
+      answer: string;
+      perm: number[];
+    }[];
+  }[];
+}
+
+export interface ShuffleRunResponse {
+  job_id: string;
+  source_format?: 'docx' | 'tex';
+  status: string;
+  seed: number;
+  count: number;
+  unlocked?: boolean;
+  creditsRemaining?: number;
+  zip: string | null;
+  results: ShuffleVersionResult[];
+}
+
+export interface ShuffleActiveOrder {
+  orderCode: string;
+  packageId: string;
+  packageLabel: string;
+  credits: number;
+  amountVnd: number;
+  qrPayload: string | null;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  sepayConfigured: boolean;
+}
+
+export interface ShuffleAdminOverview {
+  settings: {
+    billingEnabled: boolean;
+    sepayAutoEnabled: boolean;
+    courseSalesEnabled: boolean;
+    freeCreditsOnSignup: number;
+    freeMaxVersions: number;
+    paidMaxVersions: number;
+    maxFreeAccountsPerIp30d: number;
+    packages: ShuffleCreditPackage[];
+  };
+  orders: {
+    id: number;
+    orderCode: string;
+    teacherEmail: string;
+    credits: number;
+    amountVnd: number;
+    status: string;
+    paidVia: string | null;
+    createdAt: number;
+  }[];
+  sepayLogs?: {
+    id: number;
+    sepayTransactionId: string;
+    receivedAt: number;
+    status: string;
+    note: string;
+  }[];
+  teachers: {
+    id: number;
+    name: string;
+    email: string;
+    status: string;
+    credits: number;
+    totalPurchased: number;
+  }[];
+}
+
+let cachedDeviceFp: string | null = null;
+async function getMobileDeviceFp(): Promise<string> {
+  if (cachedDeviceFp) return cachedDeviceFp;
+  try {
+    const saved = await AsyncStorage.getItem('ht-shuffle-dfp');
+    if (saved) {
+      cachedDeviceFp = saved;
+      return saved;
+    }
+    const gen = Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    await AsyncStorage.setItem('ht-shuffle-dfp', gen);
+    cachedDeviceFp = gen;
+    return gen;
+  } catch {
+    return 'mobile-client';
+  }
+}
+
+async function callShuffleEndpoint<T>(
+  path: string,
+  creds: TeacherCreds,
+  opts: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'x-device-fp': await getMobileDeviceFp(),
+  };
+  if (ownerCookieToken) {
+    headers.cookie = `ht-owner-session=${ownerCookieToken}`;
+    headers['x-owner-token'] = ownerCookieToken;
+  } else if (creds.teacherToken) {
+    headers['x-teacher-token'] = creds.teacherToken;
+  }
+  if (opts.body !== undefined) {
+    headers['content-type'] = 'application/json';
+  }
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: opts.method ?? 'GET',
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    signal: opts.signal,
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok && res.status !== 402) {
+    throw new Error(typeof data.error === 'string' ? data.error : `Lỗi kết nối máy trộn (${res.status})`);
+  }
+  return data as T;
+}
+
+export function buildShuffleFileUrl(rawPath: string, creds: TeacherCreds, docxJobId?: string): string {
+  let path = rawPath;
+  if (docxJobId && !rawPath.startsWith('/api/docx-shuffle/')) {
+    const segs = rawPath.split('/');
+    const fName = segs[segs.length - 1] || rawPath;
+    path = `/api/docx-shuffle/jobs/${encodeURIComponent(docxJobId)}/files/${encodeURIComponent(fName)}`;
+  }
+  const sep = path.includes('?') ? '&' : '?';
+  if (ownerCookieToken) {
+    return `${API_BASE}${path}${sep}ownerToken=${encodeURIComponent(ownerCookieToken)}`;
+  }
+  if (creds.teacherToken) {
+    return `${API_BASE}${path}${sep}teacherToken=${encodeURIComponent(creds.teacherToken)}`;
+  }
+  return `${API_BASE}${path}`;
+}
+
+export function getShuffleStatus(creds: TeacherCreds, signal?: AbortSignal): Promise<ShuffleStatusInfo> {
+  return callShuffleEndpoint<ShuffleStatusInfo>('/api/docx-shuffle/status', creds, { signal });
+}
+
+export function analyzeTexShuffle(
+  creds: TeacherCreds,
+  input: { texSource: string; fileName: string },
+): Promise<ShuffleAnalyzeResponse> {
+  return callShuffleEndpoint<ShuffleAnalyzeResponse>('/api/docx-shuffle/tex/analyze', creds, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function runTexShuffle(creds: TeacherCreds, input: Record<string, unknown>): Promise<ShuffleRunResponse> {
+  return callShuffleEndpoint<ShuffleRunResponse>('/api/docx-shuffle/tex/shuffle', creds, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function analyzeDocxBase64Shuffle(
+  creds: TeacherCreds,
+  input: { fileName: string; fileBase64: string },
+): Promise<ShuffleAnalyzeResponse> {
+  return callShuffleEndpoint<ShuffleAnalyzeResponse>('/api/docx-shuffle/analyze-base64', creds, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function runDocxBase64Shuffle(creds: TeacherCreds, input: Record<string, unknown>): Promise<ShuffleRunResponse> {
+  return callShuffleEndpoint<ShuffleRunResponse>('/api/docx-shuffle/shuffle-base64', creds, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function unlockShuffleJob(
+  creds: TeacherCreds,
+  kind: 'docx' | 'tex',
+  jobId: string,
+): Promise<{ unlocked: boolean; needPayment?: boolean; creditsRemaining?: number }> {
+  return callShuffleEndpoint(`/api/docx-shuffle/jobs/${kind}/${encodeURIComponent(jobId)}/unlock`, creds, {
+    method: 'POST',
+  });
+}
+
+export function createShuffleOrder(creds: TeacherCreds, packageId: string): Promise<ShuffleActiveOrder> {
+  return callShuffleEndpoint<ShuffleActiveOrder>('/api/docx-shuffle/orders/create', creds, {
+    method: 'POST',
+    body: { packageId },
+  });
+}
+
+export function getShuffleOrderStatus(
+  creds: TeacherCreds,
+  orderCode: string,
+): Promise<{ found: boolean; status?: string; walletCredits?: number }> {
+  return callShuffleEndpoint(`/api/docx-shuffle/orders/${encodeURIComponent(orderCode)}`, creds);
+}
+
+export function getShuffleAdminOverview(creds: TeacherCreds, signal?: AbortSignal): Promise<ShuffleAdminOverview> {
+  return callShuffleEndpoint<ShuffleAdminOverview>('/api/docx-shuffle/admin/overview', creds, { signal });
+}
+
+export function saveShuffleAdminSettings(creds: TeacherCreds, settings: Record<string, unknown>): Promise<unknown> {
+  return callShuffleEndpoint('/api/docx-shuffle/admin/settings', creds, { method: 'POST', body: settings });
+}
+
+export function adminGrantShuffleCredits(
+  creds: TeacherCreds,
+  input: { email?: string; teacherId?: number; delta: number },
+): Promise<{ teacherId: number; email: string; credits: number }> {
+  return callShuffleEndpoint('/api/docx-shuffle/admin/grant-credits', creds, { method: 'POST', body: input });
+}
+
+export function adminMarkShuffleOrderPaid(
+  creds: TeacherCreds,
+  orderCode: string,
+): Promise<{ ok: boolean; creditsAdded: number }> {
+  return callShuffleEndpoint('/api/docx-shuffle/admin/mark-paid', creds, { method: 'POST', body: { orderCode } });
+}
+
