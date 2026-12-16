@@ -15,13 +15,14 @@ export default function TeacherMoreScreen() {
   }
   const isOwner = teacherAuth.kind === 'owner';
   const links: { label: string; hint: string; path: string }[] = [
+    { label: 'Trộn đề Word & LaTeX', hint: 'Trộn .docx & .tex, giữ công thức', path: '/(teacher)/shuffle' },
     { label: 'Ngân hàng câu hỏi', hint: 'Tìm, sửa, thêm câu hỏi', path: '/(teacher)/bank' },
     { label: 'Kho video', hint: 'Video chữa bài, bài giảng', path: '/(teacher)/videos' },
     ...(isOwner
       ? [
-          { label: 'Đơn hàng', hint: 'Đơn mua khóa, xác nhận đã nhận tiền', path: '/(teacher)/orders' },
+          { label: 'Đơn hàng & Thu phí', hint: 'Đơn khóa học, nạp lượt trộn & log SePay', path: '/(teacher)/orders' },
           { label: 'Gợi ý luyện', hint: 'Đề luyện theo chỗ yếu của học sinh', path: '/(teacher)/suggestions' },
-          { label: 'Ngân hàng nhận tiền', hint: 'Tài khoản nhận tiền khóa học', path: '/(teacher)/payment' },
+          { label: 'Ngân hàng & Thu phí', hint: 'VietQR, SePay & công tắc thu phí', path: '/(teacher)/payment' },
           { label: 'Quản trị giáo viên', hint: 'Duyệt, tạm khóa tài khoản giáo viên', path: '/(teacher)/teachers' },
         ]
       : []),
