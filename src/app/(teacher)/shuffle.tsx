@@ -99,14 +99,21 @@ const FILE_PICKER_HTML = `<!DOCTYPE html><html><head><meta name="viewport" conte
 <body style="margin:0;padding:0;background:transparent;overflow:hidden;">
 <label style="display:flex;align-items:center;justify-content:center;height:46px;border-radius:10px;border:1.5px dashed #0B6B4F;background:#eef6f2;color:#0B6B4F;font-family:-apple-system,Roboto,sans-serif;font-size:14px;font-weight:700;cursor:pointer;">
   📂 Chọn tệp đề (.docx hoặc .tex) từ máy
-  <input id="f" type="file" accept=".docx,.tex,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none"/>
+  <input id="f" type="file" style="display:none"/>
 </label>
 <script>
 document.getElementById('f').addEventListener('change', function(ev) {
   var file = ev.target.files && ev.target.files[0];
   if (!file) return;
   var name = file.name || 'de-goc';
-  var isTex = name.toLowerCase().endsWith('.tex') || name.toLowerCase().endsWith('.txt');
+  var lower = name.toLowerCase();
+  var isTex = lower.endsWith('.tex') || lower.endsWith('.txt');
+  var isDocx = lower.endsWith('.docx');
+  if (!isTex && !isDocx) {
+    window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'error', name: name, size: file.size, message: '"' + name + '" — chỉ nhận tệp đề Word (.docx), LaTeX (.tex) hoặc văn bản (.txt).' }));
+    ev.target.value = '';
+    return;
+  }
   var reader = new FileReader();
   if (isTex) {
     reader.onload = function() {
@@ -279,13 +286,16 @@ export default function TeacherShuffleScreen() {
   const onPickerMessage = (ev: WebViewMessageEvent) => {
     try {
       const msg = JSON.parse(ev.nativeEvent.data) as {
-        kind: 'tex' | 'docx';
+        kind: 'tex' | 'docx' | 'error';
         name: string;
         size: number;
         text?: string;
         base64?: string;
+        message?: string;
       };
-      if (msg.kind === 'tex') {
+      if (msg.kind === 'error') {
+        Alert.alert('Tệp không đúng định dạng', msg.message ?? 'Chỉ nhận tệp .docx, .tex hoặc .txt.');
+      } else if (msg.kind === 'tex') {
         setMode('tex');
         const txt = msg.text ?? '';
         setTexName(msg.name);
