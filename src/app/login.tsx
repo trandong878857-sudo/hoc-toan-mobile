@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ACCENT, PrimaryButton } from '../components/PrimaryButton';
+import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
 import TrangNguyenAvatar from '../components/TrangNguyenAvatar';
 import { requestEmailLoginCode } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -44,7 +45,7 @@ export default function LoginScreen() {
     onError: (e) => setError(e instanceof Error ? e.message : 'Đăng nhập thất bại. Hãy thử lại.'),
   });
   const codeMutation = useMutation({
-    mutationFn: () => loginWithCode(email.trim(), code),
+    mutationFn: (...args: [otpCode?: string]) => loginWithCode(email.trim(), args[0] ?? code),
     onError: (e) => setError(e instanceof Error ? e.message : 'Mã chưa đúng. Hãy thử lại.'),
   });
   const requestCodeMutation = useMutation({
@@ -170,16 +171,13 @@ export default function LoginScreen() {
               <Text style={styles.label}>
                 Mã xác thực<Text style={styles.requiredStar}> *</Text>
               </Text>
-              <TextInput
-                editable={!busy}
-                style={styles.input}
-                placeholder="Nhập mã 6 số trong email"
-                placeholderTextColor="#999"
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                textContentType="oneTimeCode"
+              <OtpSixDigitsInput
                 value={code}
-                onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+                onChange={(next) => { setCode(next); setError(null); }}
+                onComplete={codeSent ? (otpCode) => { setError(null); codeMutation.mutate(otpCode); } : undefined}
+                disabled={busy}
+                hasError={codeMutation.isError}
+                ariaLabel={codeSent ? `Mã 6 số đã gửi tới ${email.trim()}` : 'Mã xác thực 6 số'}
               />
               <PrimaryButton
                 title={

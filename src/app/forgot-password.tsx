@@ -9,6 +9,7 @@ import {
   Text,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
 import { ACCENT, Field, PasswordField, PrimaryButton } from '../components/ui';
 import { requestPasswordReset, resetPasswordWithCode } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -42,7 +43,7 @@ export default function ForgotPasswordScreen() {
     onError: (e) => setError(e instanceof Error ? e.message : 'Không gửi được mã. Hãy thử lại.'),
   });
   const resetMutation = useMutation({
-    mutationFn: () => resetPasswordWithCode(email.trim(), code, newPassword),
+    mutationFn: (...args: [otpCode?: string]) => resetPasswordWithCode(email.trim(), args[0] ?? code, newPassword),
     onSuccess: async (res) => {
       // Stack.Protected tự chuyển sang màn hình chính khi có phiên.
       // className chưa có trong phản hồi đặt lại mật khẩu; GĐ 1 sẽ tải hồ sơ
@@ -104,16 +105,15 @@ export default function ForgotPasswordScreen() {
           />
           {codeSent ? (
             <>
-              <Field
-                label="Mã xác thực"
-                required
-                editable={!busy}
-                placeholder="Mã 6 số trong email"
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                textContentType="oneTimeCode"
+              <Text style={styles.otpLabel}>Mã xác thực<Text style={styles.requiredStar}> *</Text></Text>
+              <OtpSixDigitsInput
                 value={code}
-                onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+                onChange={(next) => { setCode(next); setError(null); }}
+                onComplete={passwordValid ? (otpCode) => { setError(null); resetMutation.mutate(otpCode); } : undefined}
+                disabled={busy}
+                hasError={resetMutation.isError}
+                autoFocus
+                ariaLabel={`Mã 6 số đã gửi tới ${email.trim()}`}
               />
               <PasswordField
                 label="Mật khẩu mới"
@@ -163,5 +163,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' },
   note: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 8 },
   error: { color: '#B3261E', fontSize: 14 },
+  otpLabel: { fontWeight: '700', color: '#33413a' },
+  requiredStar: { color: '#B3261E' },
   link: { color: ACCENT, textAlign: 'center', marginTop: 8 },
 });
