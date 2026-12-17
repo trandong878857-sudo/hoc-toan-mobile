@@ -895,6 +895,9 @@ export async function unregisterPushToken(
 // 7. THI QUA LINK (rn-api-inventory.md §4.2) — điểm hundredths, server chấm
 // ============================================================================
 
+export type ExamFormulaGateMode = 'off' | 'recommended' | 'required';
+export type FormulaCardTier = 'core' | 'fast_trick' | 'param_m';
+
 export type PublicExamInfo = {
   found: boolean;
   enabled: boolean;
@@ -908,6 +911,7 @@ export type PublicExamInfo = {
   hideWrongAnswers: boolean;
   maxTabSwitches: number | null;
   accessMode: 'open' | 'registered';
+  formulaGateMode?: ExamFormulaGateMode;
   openAt: number | null;
   closeAt: number | null;
   windowOpen: boolean;
@@ -918,6 +922,98 @@ export async function getPublicExamByToken(
   signal?: AbortSignal,
 ): Promise<PublicExamInfo> {
   return callAction('getPublicExamByToken', { token }, { retryOnNetworkError: true, signal });
+}
+
+export type PreExamFormulaDrillCard = {
+  slug: string;
+  knowledgeCode: string;
+  grade: string;
+  tier: FormulaCardTier;
+  title: string;
+  quizPromptTex: string;
+  shuffledOptions: string[];
+};
+
+export type PreExamFormulaDrillResponse = {
+  mode: string;
+  formulaGateMode: ExamFormulaGateMode;
+  cards: PreExamFormulaDrillCard[];
+};
+
+export type SubmitFormulaDrillAnswerResponse = {
+  correct: boolean;
+  correctOptionTex: string;
+  title: string;
+  formulaTex: string;
+  tipTex: string;
+  tier: FormulaCardTier;
+  halfLifeDays: number;
+};
+
+export type FormulaHandbookCard = {
+  slug: string;
+  knowledgeCode: string;
+  grade: string;
+  tier: FormulaCardTier;
+  sourceBook: 'LD' | 'TTY' | 'BOTH';
+  title: string;
+  formulaTex: string;
+  tipTex: string;
+  quizPromptTex: string;
+  shuffledOptions: string[];
+  pEffective: number;
+  halfLifeDays: number;
+  lastPracticedAt: number | null;
+  status: 'mastered' | 'fading' | 'need_review';
+};
+
+export type FormulaHandbookResponse = {
+  cards: FormulaHandbookCard[];
+};
+
+export async function getPreExamFormulaDrill(
+  input: {
+    token?: string;
+    examId?: number;
+    libraryExamId?: number;
+    limit?: number;
+    sessionToken?: string;
+    accessCode?: string;
+  },
+  signal?: AbortSignal,
+): Promise<PreExamFormulaDrillResponse> {
+  return callAction<PreExamFormulaDrillResponse>(
+    'getPreExamFormulaDrill',
+    { ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function submitFormulaDrillAnswer(input: {
+  slug: string;
+  selectedOptionTex: string;
+  timeSpentMs?: number;
+  sessionToken?: string;
+  accessCode?: string;
+}): Promise<SubmitFormulaDrillAnswerResponse> {
+  return callAction<SubmitFormulaDrillAnswerResponse>('submitFormulaDrillAnswer', { ...input });
+}
+
+export async function listFormulaHandbook(
+  input: {
+    grade?: string;
+    tier?: FormulaCardTier;
+    search?: string;
+    sessionToken?: string;
+    accessCode?: string;
+  },
+  signal?: AbortSignal,
+): Promise<FormulaHandbookResponse> {
+  return callAction<FormulaHandbookResponse>(
+    'listFormulaHandbook',
+    { ...input },
+    { retryOnNetworkError: true, signal },
+  );
 }
 
 export type AttemptQuestion = {

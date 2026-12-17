@@ -249,12 +249,24 @@ export function AdaptiveWrongHelp({ questionId, questionLabel, adaptive }: Props
         </View>
       ) : null}
 
-      {adaptive.formulaSummaryTex ? (
-        <View style={styles.formulaBox}>
-          <Text style={styles.formulaTitle}>Công thức cần nhớ</Text>
-          <MathContent tex={adaptive.formulaSummaryTex} autoHeight />
-        </View>
-      ) : null}
+      {adaptive.formulaSummaryTex ? (() => {
+        const raw = adaptive.formulaSummaryTex.trim();
+        const tipMatch = raw.match(/\nMẹo:\s*([\s\S]+)$/i);
+        const mainFormula = tipMatch ? raw.slice(0, tipMatch.index).trim() : raw;
+        const tipText = (tipMatch?.[1] ?? '').trim();
+        return (
+          <View style={styles.formulaBox}>
+            <Text style={styles.formulaTitle}>Công thức cần nhớ</Text>
+            <MathContent tex={mainFormula} autoHeight />
+            {tipText ? (
+              <View style={styles.formulaTipBox}>
+                <Text style={styles.formulaTipTitle}>💡 Mẹo tránh bẫy</Text>
+                <MathContent tex={tipText} autoHeight />
+              </View>
+            ) : null}
+          </View>
+        );
+      })() : null}
 
       <View style={styles.actionsRow}>
         {adaptive.drill.length > 0 ? (
@@ -308,6 +320,16 @@ const styles = StyleSheet.create({
   reasonTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' },
   reasonText: { fontSize: 13, color: '#333', lineHeight: 19 },
   misconception: { fontSize: 12, color: '#7a2e2e', fontStyle: 'italic' },
+  formulaTipBox: {
+    marginTop: 6,
+    backgroundColor: '#fef9c3',
+    borderWidth: 1,
+    borderColor: '#fde047',
+    borderRadius: 8,
+    padding: 8,
+    gap: 2,
+  },
+  formulaTipTitle: { fontSize: 12.5, fontWeight: '800', color: '#713f12' },
   wrongStatement: { gap: 2, paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: '#e2a4a4' },
   wrongStatementTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' },
   formulaBox: { backgroundColor: '#f3f8f5', borderRadius: 10, padding: 10, gap: 4 },

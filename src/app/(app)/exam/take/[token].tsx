@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdaptiveWrongHelp } from '../../../../components/AdaptiveWrongHelp';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
+import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import {
   ACCENT,
@@ -60,7 +61,7 @@ import { formatHundredths } from '../../../../lib/formatters';
 // chấm, app không tự tính. Nháp + guestToken/attemptId/deadline lưu
 // AsyncStorage theo token để tiếp tục được khi app bị đóng giữa chừng.
 
-type Phase = 'info' | 'taking' | 'result';
+type Phase = 'info' | 'formula_gate' | 'taking' | 'result';
 
 type StoredAttempt = {
   guestToken?: string;
@@ -741,6 +742,9 @@ export default function TakeExamScreen() {
       setPhase('taking');
     } catch (err) {
       setStartError(errorMessage(err));
+      if (phaseRef.current === 'formula_gate') {
+        setPhase('info');
+      }
     } finally {
       setStarting(false);
     }
@@ -1073,6 +1077,26 @@ export default function TakeExamScreen() {
     );
   }
 
+  // ---- Màn khảo công thức 90 giây trước khi tính giờ ----
+  if (phase === 'formula_gate') {
+    const gateMode = info.data?.formulaGateMode ?? 'recommended';
+    return (
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
+        <View style={styles.content}>
+          <PreExamFormulaGate
+            token={linkToken}
+            formulaGateMode={gateMode}
+            sessionToken={sessionToken ?? undefined}
+            mode="pre-exam"
+            startingExam={starting}
+            onComplete={() => void start()}
+            onSkip={() => void start()}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   // ---- Màn làm bài ----
   if (phase === 'taking') {
     if (!question) {
@@ -1344,7 +1368,19 @@ export default function TakeExamScreen() {
             starting ? 'Đang mở…' : hasStoredAttempt ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'
           }
           loading={starting}
-          onPress={() => void start()}
+          onPress={() => {
+            if (examInfo.hasPassword && !password.trim()) {
+              setStartError('Hãy nhập mật khẩu đề.');
+              return;
+            }
+            const gateMode = examInfo.formulaGateMode ?? 'recommended';
+            if (!hasStoredAttempt && gateMode !== 'off') {
+              setStartError(null);
+              setPhase('formula_gate');
+              return;
+            }
+            void start();
+          }}
           disabled={starting}
         />
       ) : (

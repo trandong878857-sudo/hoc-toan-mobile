@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -15,12 +15,66 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MathContent, type MathSection } from '../../../components/MathContent';
+import { PreExamFormulaGate, formulaTierMeta } from '../../../components/PreExamFormulaGate';
 import { ACCENT, PrimaryButton } from '../../../components/PrimaryButton';
 import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
-import { listExamLibrary, type ExamLibrarySummary } from '../../../lib/api';
+import {
+  listExamLibrary,
+  listFormulaHandbook,
+  type ExamLibrarySummary,
+  type FormulaHandbookCard,
+  type PreExamFormulaDrillCard,
+} from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { formatTenScale, normalizeVietnamese } from '../../../lib/formatters';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
+
+type LibrarySegment = 'exams' | 'formulas';
+type FormulaChipKey = 'all' | '10' | '11' | '12' | 'fast_trick' | 'param_m';
+
+const FORMULA_CHUNK_SIZE = 5;
+
+const FORMULA_CHIPS: { key: FormulaChipKey; label: string }[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: '10', label: 'Lớp 10' },
+  { key: '11', label: 'Lớp 11' },
+  { key: '12', label: 'Lớp 12' },
+  { key: 'fast_trick', label: '⚡ Giải nhanh' },
+  { key: 'param_m', label: '🎯 Tham số m' },
+];
+
+function formulaStatusBadge(status: FormulaHandbookCard['status']): string {
+  if (status === 'mastered') return '🟢 Nhớ vững';
+  if (status === 'fading') return '🟠 Sắp quên';
+  return '⚪ Cần ôn';
+}
+
+function toFormulaDrillCard(card: FormulaHandbookCard): PreExamFormulaDrillCard {
+  return {
+    slug: card.slug,
+    knowledgeCode: card.knowledgeCode,
+    grade: card.grade,
+    tier: card.tier,
+    title: card.title,
+    quizPromptTex: card.quizPromptTex,
+    shuffledOptions: card.shuffledOptions,
+  };
+}
+
+function buildFormulaSections(cards: FormulaHandbookCard[]): MathSection[] {
+  return cards.map((card) => {
+    const tier = formulaTierMeta(card.tier);
+    const gradeLabel = card.grade === 'V-ACT' ? 'V-ACT' : `Lớp ${card.grade}`;
+    const badge = `${tier.label} · ${gradeLabel} · ${formulaStatusBadge(card.status)}`;
+    const tipLine = card.tipTex ? `\n\n**💡 Mẹo nhớ:** ${card.tipTex}` : '';
+    return {
+      id: card.slug,
+      badge,
+      tex: `**${card.title}**\n\n${card.formulaTex}${tipLine}`,
+    };
+  });
+}
 
 // Tab Thư viện đề (GĐ 1): tải toàn bộ danh sách 1 lần rồi tìm/lọc cục bộ.
 // Danh sách 100% native (FlatList), không WebView. Bấm vào đề mở màn hình
@@ -29,6 +83,7 @@ import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 // được nhiều đề hơn trên một màn hình.
 export default function LibraryScreen() {
   const { token, student } = useAuth();
+  const [segment, setSegment] = useState<LibrarySegment>('exams');
   const [search, setSearch] = useState('');
   const [examType, setExamType] = useState<string | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -69,9 +124,278 @@ export default function LibraryScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.content}>
+        <View style={styles.segmentBar} accessibilityRole="tablist">
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: segment === 'exams' }}
+            onPress={() => setSegment('exams')}
+            style={[styles.segmentBtn, segment === 'exams' && styles.segmentBtnActive]}
+          >
+            <Text style={[styles.segmentText, segment === 'exams' && styles.segmentTextActive]}>
+              Đề luyện
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: segment === 'formulas' }}
+            onPress={() => setSegment('formulas')}
+            style={[styles.segmentBtn, segment === 'formulas' && styles.segmentBtnActive]}
+          >
+            <Text
+              style={[styles.segmentText, segment === 'formulas' && styles.segmentTextActive]}
+            >
+              Sổ tay công thức
+            </Text>
+          </Pressable>
+        </View>
+
+        {segment === 'formulas' ? (
+          <FormulaHandbookSegment sessionToken={token ?? undefined} studentId={student?.id} />
+        ) : (
+          <>
+            <TextInput
+              style={styles.search}
+              placeholder="Tìm đề…"
+              placeholderTextColor="#999"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={search}
+              onChangeText={setSearch}
+            />
+
+            {examTypes.length > 0 || loaded ? (
+              <View style={styles.filterRow}>
+                {examTypes.length > 0 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.chipsScroll}
+                    contentContainerStyle={styles.chips}
+                  >
+                    <FilterChip
+                      label="Tất cả"
+                      active={examType === null}
+                      onPress={() => setExamType(null)}
+                    />
+                    {examTypes.map((type) => (
+                      <FilterChip
+                        key={type}
+                        label={type}
+                        active={examType === type}
+                        onPress={() => setExamType(examType === type ? null : type)}
+                      />
+                    ))}
+                  </ScrollView>
+                ) : (
+                  <View style={styles.chipsScroll} />
+                )}
+                {loaded ? <Text style={styles.count}>{filtered.length} đề</Text> : null}
+              </View>
+            ) : null}
+
+            {library.isPending ? (
+              <ActivityIndicator color={ACCENT} size="large" style={styles.spinner} />
+            ) : library.isError ? (
+              <View style={styles.block}>
+                <Text style={styles.errorText}>
+                  Chưa tải được thư viện đề. Kiểm tra mạng rồi thử lại nhé.
+                </Text>
+                <PrimaryButton title="Thử lại" onPress={() => void library.refetch()} />
+              </View>
+            ) : (
+              <FlatList
+                ref={listRef}
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={library.isRefetching}
+                    onRefresh={() => void library.refetch()}
+                    colors={[ACCENT]}
+                    tintColor={ACCENT}
+                  />
+                }
+                data={filtered}
+                keyExtractor={(exam) => String(exam.id)}
+                contentContainerStyle={styles.list}
+                ListHeaderComponent={
+                  !search && !examType && (library.data?.dailyRecommendations?.length ?? 0) > 0 ? (
+                    <View style={styles.recommendWrap}>
+                      <Text style={styles.recommendTitle}>Gợi ý hôm nay</Text>
+                      {library.data!.dailyRecommendations!.map((card) => (
+                        <Pressable
+                          key={`${card.slot}-${card.examId}`}
+                          accessibilityRole="button"
+                          onPress={() => router.push(`/(app)/exam/${card.examId}`)}
+                          style={({ pressed }) => [
+                            styles.recommendCard,
+                            pressed && styles.cardPressed,
+                          ]}
+                        >
+                          <Text style={styles.recommendSlot}>{card.title}</Text>
+                          <Text style={styles.cardTitle} numberOfLines={2}>
+                            {card.examTitle}
+                          </Text>
+                          <Text style={styles.cardMeta} numberOfLines={2}>
+                            {[
+                              card.reason,
+                              `${card.questionCount} câu`,
+                              card.difficultyLabel,
+                              card.lengthLabel,
+                              card.statusLabel,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : undefined
+                }
+                initialNumToRender={15}
+                windowSize={7}
+                ListEmptyComponent={
+                  <Text style={styles.empty}>Không tìm thấy đề nào khớp.</Text>
+                }
+                renderItem={({ item }) => <ExamCard exam={item} />}
+              />
+            )}
+
+            <ScrollToTopButton
+              visible={showScrollTop}
+              onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+            />
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function FormulaHandbookSegment({
+  sessionToken,
+  studentId,
+}: {
+  sessionToken?: string;
+  studentId?: number;
+}) {
+  const queryClient = useQueryClient();
+  const [chip, setChip] = useState<FormulaChipKey>('all');
+  const [search, setSearch] = useState('');
+  const [practiceCards, setPracticeCards] = useState<PreExamFormulaDrillCard[] | null>(null);
+  const [showTop, setShowTop] = useState(false);
+  const chunkListRef = useRef<FlatList<{ key: string; sections: MathSection[] }>>(null);
+
+  const handbook = useQuery({
+    queryKey: ['formulaHandbook', studentId ?? 'guest', sessionToken ?? ''],
+    queryFn: ({ signal }) => listFormulaHandbook({ sessionToken }, signal),
+    enabled: Boolean(sessionToken),
+    retry: false,
+  });
+
+  const allCards = useMemo(() => handbook.data?.cards ?? [], [handbook.data]);
+
+  const counts = useMemo(() => {
+    let mastered = 0;
+    let fading = 0;
+    let review = 0;
+    for (const c of allCards) {
+      if (c.status === 'mastered') mastered++;
+      else if (c.status === 'fading') fading++;
+      else review++;
+    }
+    return { mastered, fading, review };
+  }, [allCards]);
+
+  const filtered = useMemo(() => {
+    const needle = normalizeVietnamese(search);
+    return allCards.filter((card) => {
+      if (chip === '10' || chip === '11' || chip === '12') {
+        if (card.grade !== chip) return false;
+      } else if (chip === 'fast_trick') {
+        if (card.tier !== 'fast_trick') return false;
+      } else if (chip === 'param_m') {
+        if (card.tier !== 'param_m' && card.grade !== 'V-ACT') return false;
+      }
+      if (!needle) return true;
+      const hay = normalizeVietnamese(
+        [card.title, card.knowledgeCode, card.formulaTex, card.tipTex, `lop ${card.grade}`].join(
+          ' ',
+        ),
+      );
+      return hay.includes(needle);
+    });
+  }, [allCards, chip, search]);
+
+  const chunks = useMemo(() => {
+    const sections = buildFormulaSections(filtered);
+    const out: { key: string; sections: MathSection[] }[] = [];
+    for (let i = 0; i < sections.length; i += FORMULA_CHUNK_SIZE) {
+      const slice = sections.slice(i, i + FORMULA_CHUNK_SIZE);
+      out.push({
+        key: slice.map((s) => s.id).join('|'),
+        sections: slice,
+      });
+    }
+    return out;
+  }, [filtered]);
+
+  const startQuickDrill = () => {
+    const pool = filtered.length > 0 ? filtered : allCards;
+    if (pool.length === 0) return;
+    const sorted = [...pool].sort((a, b) => {
+      const rank = (s: FormulaHandbookCard['status']) =>
+        s === 'fading' ? 0 : s === 'need_review' ? 1 : 2;
+      const diff = rank(a.status) - rank(b.status);
+      if (diff !== 0) return diff;
+      return a.pEffective - b.pEffective;
+    });
+    setPracticeCards(sorted.slice(0, 6).map(toFormulaDrillCard));
+  };
+
+  const closePractice = () => {
+    setPracticeCards(null);
+    void queryClient.invalidateQueries({ queryKey: ['formulaHandbook'] });
+  };
+
+  if (practiceCards) {
+    return (
+      <View style={styles.flex}>
+        <PreExamFormulaGate
+          mode="self-practice"
+          cardsOverride={practiceCards}
+          sessionToken={sessionToken}
+          onComplete={closePractice}
+          onSkip={closePractice}
+        />
+      </View>
+    );
+  }
+
+  const onChunkScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = event.nativeEvent.contentOffset.y > 600;
+    setShowTop((prev) => (prev === next ? prev : next));
+  };
+
+  return (
+    <View style={styles.flex}>
+      <View style={styles.formulaTop}>
+        <PrimaryButton
+          title="⚡ Khảo nhanh 6 công thức sắp quên"
+          disabled={allCards.length === 0}
+          onPress={startQuickDrill}
+        />
+
+        {allCards.length > 0 ? (
+          <Text style={styles.formulaStats}>
+            🟢 Nhớ vững: {counts.mastered} · 🟠 Sắp quên: {counts.fading} · ⚪ Cần ôn:{' '}
+            {counts.review}
+          </Text>
+        ) : null}
+
         <TextInput
           style={styles.search}
-          placeholder="Tìm đề…"
+          placeholder="Tìm công thức, chương, mẹo nhớ…"
           placeholderTextColor="#999"
           autoCapitalize="none"
           autoCorrect={false}
@@ -79,99 +403,71 @@ export default function LibraryScreen() {
           onChangeText={setSearch}
         />
 
-        {examTypes.length > 0 || loaded ? (
-          <View style={styles.filterRow}>
-            {examTypes.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.chipsScroll}
-                contentContainerStyle={styles.chips}
-              >
-                <FilterChip
-                  label="Tất cả"
-                  active={examType === null}
-                  onPress={() => setExamType(null)}
-                />
-                {examTypes.map((type) => (
-                  <FilterChip
-                    key={type}
-                    label={type}
-                    active={examType === type}
-                    onPress={() => setExamType(examType === type ? null : type)}
-                  />
-                ))}
-              </ScrollView>
-            ) : (
-              <View style={styles.chipsScroll} />
-            )}
-            {loaded ? <Text style={styles.count}>{filtered.length} đề</Text> : null}
-          </View>
-        ) : null}
-
-        {library.isPending ? (
-          <ActivityIndicator color={ACCENT} size="large" style={styles.spinner} />
-        ) : library.isError ? (
-          <View style={styles.block}>
-            <Text style={styles.errorText}>
-              Chưa tải được thư viện đề. Kiểm tra mạng rồi thử lại nhé.
-            </Text>
-            <PrimaryButton title="Thử lại" onPress={() => void library.refetch()} />
-          </View>
-        ) : (
-          <FlatList
-            ref={listRef}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            refreshControl={
-              <RefreshControl
-                refreshing={library.isRefetching}
-                onRefresh={() => void library.refetch()}
-                colors={[ACCENT]}
-                tintColor={ACCENT}
+        <View style={styles.filterRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipsScroll}
+            contentContainerStyle={styles.chips}
+          >
+            {FORMULA_CHIPS.map((item) => (
+              <FilterChip
+                key={item.key}
+                label={item.label}
+                active={chip === item.key}
+                onPress={() => setChip(item.key)}
               />
-            }
-            data={filtered}
-            keyExtractor={(exam) => String(exam.id)}
-            contentContainerStyle={styles.list}
-            ListHeaderComponent={
-              !search && !examType && (library.data?.dailyRecommendations?.length ?? 0) > 0 ? (
-                <View style={styles.recommendWrap}>
-                  <Text style={styles.recommendTitle}>Gợi ý hôm nay</Text>
-                  {library.data!.dailyRecommendations!.map((card) => (
-                    <Pressable
-                      key={`${card.slot}-${card.examId}`}
-                      accessibilityRole="button"
-                      onPress={() => router.push(`/(app)/exam/${card.examId}`)}
-                      style={({ pressed }) => [styles.recommendCard, pressed && styles.cardPressed]}
-                    >
-                      <Text style={styles.recommendSlot}>{card.title}</Text>
-                      <Text style={styles.cardTitle} numberOfLines={2}>{card.examTitle}</Text>
-                      <Text style={styles.cardMeta} numberOfLines={2}>
-                        {[card.reason, `${card.questionCount} câu`, card.difficultyLabel, card.lengthLabel, card.statusLabel]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : undefined
-            }
-            initialNumToRender={15}
-            windowSize={7}
-            ListEmptyComponent={
-              <Text style={styles.empty}>Không tìm thấy đề nào khớp.</Text>
-            }
-            renderItem={({ item }) => <ExamCard exam={item} />}
-          />
-        )}
-
-        <ScrollToTopButton
-          visible={showScrollTop}
-          onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
-        />
+            ))}
+          </ScrollView>
+          {!handbook.isPending && !handbook.isError ? (
+            <Text style={styles.count}>{filtered.length} thẻ</Text>
+          ) : null}
+        </View>
       </View>
-    </SafeAreaView>
+
+      {handbook.isPending ? (
+        <ActivityIndicator color={ACCENT} size="large" style={styles.spinner} />
+      ) : handbook.isError ? (
+        <View style={styles.block}>
+          <Text style={styles.errorText}>
+            Chưa tải được sổ tay công thức. Kiểm tra mạng rồi thử lại nhé.
+          </Text>
+          <PrimaryButton title="Thử lại" onPress={() => void handbook.refetch()} />
+        </View>
+      ) : (
+        <FlatList
+          ref={chunkListRef}
+          onScroll={onChunkScroll}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl
+              refreshing={handbook.isRefetching}
+              onRefresh={() => void handbook.refetch()}
+              colors={[ACCENT]}
+              tintColor={ACCENT}
+            />
+          }
+          data={chunks}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.list}
+          initialNumToRender={3}
+          windowSize={5}
+          ListEmptyComponent={
+            <Text style={styles.empty}>Không tìm thấy công thức nào khớp.</Text>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.formulaChunkCard}>
+              <MathContent sections={item.sections} autoHeight />
+            </View>
+          )}
+        />
+      )}
+
+      <ScrollToTopButton
+        visible={showTop}
+        onPress={() => chunkListRef.current?.scrollToOffset({ offset: 0, animated: true })}
+      />
+    </View>
   );
 }
 
@@ -310,4 +606,38 @@ const styles = StyleSheet.create({
   },
   scoreValue: { fontSize: 17, fontWeight: '800', color: ACCENT, lineHeight: 20 },
   scoreLabel: { fontSize: 10, color: '#666' },
+  flex: { flex: 1, gap: 8 },
+  segmentBar: {
+    flexDirection: 'row',
+    backgroundColor: '#e4ebe7',
+    borderRadius: 11,
+    padding: 3,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segmentText: { fontSize: 14, fontWeight: '700', color: '#55635a' },
+  segmentTextActive: { color: ACCENT, fontWeight: '800' },
+  formulaTop: { gap: 8 },
+  formulaStats: { fontSize: 12.5, fontWeight: '600', color: '#4d5b52', textAlign: 'center' },
+  formulaChunkCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8e4',
+  },
 });
