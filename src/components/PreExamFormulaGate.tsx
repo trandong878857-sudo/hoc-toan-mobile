@@ -317,7 +317,16 @@ export function PreExamFormulaGate({
         {feedback && !feedback.correct ? (
           <View style={styles.rescueBox}>
             <Text style={styles.rescueTitle}>Công thức chuẩn · {feedback.title}</Text>
-            <MathContent tex={feedback.formulaTex} autoHeight />
+            <MathContent
+              tex={
+                feedback.formulaRows && feedback.formulaRows.length > 0
+                  ? feedback.formulaRows
+                      .map((r) => (r.label ? `**${r.label}**\n${r.tex}` : r.tex))
+                      .join('\n\n──────────────────\n\n')
+                  : feedback.formulaTex
+              }
+              autoHeight
+            />
             {feedback.tipTex ? (
               <View style={styles.tipBox}>
                 <Text style={styles.tipTitle}>💡 Mẹo nhớ</Text>

@@ -19,8 +19,17 @@ import {
   getOrCreateSelfServiceExamLink,
   getStudentReviewHub,
   setVideoMark,
+  startChapterFocusedPractice,
+  type FormulaRow,
   type StudentReviewHubResponse,
 } from '../../../lib/api';
+
+function formatFormulaRowsTex(rows: FormulaRow[] | undefined, fallbackTex: string): string {
+  const list = rows && rows.length > 0 ? rows : fallbackTex ? [{ label: '', tex: fallbackTex }] : [];
+  return list
+    .map((r) => (r.label ? `**${r.label}**\n${r.tex}` : r.tex))
+    .join('\n\n──────────────────\n\n');
+}
 import { useAuth } from '../../../lib/auth';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
@@ -70,6 +79,19 @@ export default function ReviewHubScreen() {
       router.push(`/(app)/exam/take/${res.token}`);
     },
     onError: (err) => Alert.alert('Chưa mở được đề', errorMessage(err)),
+  });
+
+  const startChapterPracticeMut = useMutation({
+    mutationFn: (input: { grade: '10' | '11' | '12'; chapterNo: number; count: 5 | 15 }) =>
+      startChapterFocusedPractice({
+        sessionToken: token as string,
+        ...input,
+      }),
+    retry: false,
+    onSuccess: (res) => {
+      router.push(`/(app)/exam/take/${res.shareToken}`);
+    },
+    onError: (err) => Alert.alert('Chưa tạo được bài luyện chương', errorMessage(err)),
   });
 
   const markVideoMut = useMutation({
@@ -402,10 +424,11 @@ export default function ReviewHubScreen() {
                         <MathContent
                           sections={unlockedFormulas.map((f) => {
                             const tier = formulaTierMeta(f.tier);
+                            const bodyTex = formatFormulaRowsTex(f.formulaRows, f.formulaTex);
                             return {
                               id: `cf-${f.slug}`,
                               badge: tier.label,
-                              tex: `**${f.title}**\n\n${f.formulaTex}${f.tipTex ? `\n\n💡 Mẹo: ${f.tipTex}` : ''}`,
+                              tex: `**${f.title}**\n\n${bodyTex}${f.tipTex ? `\n\n💡 Mẹo nhớ: ${f.tipTex}` : ''}`,
                             };
                           })}
                         />
@@ -500,12 +523,53 @@ export default function ReviewHubScreen() {
                     </View>
                   ) : null}
 
-                  {/* C. Đề rèn chương */}
-                  {ch.practiceExams.length > 0 ? (
+                  {/* C. Luyện tập Chương: rút trực tiếp từ ngân hàng chương + Đề chuyên đề chương */}
+                  {(ch.bankQuestionCount ?? 0) > 0 || ch.practiceExams.length > 0 ? (
                     <View style={styles.subBlock}>
                       <Text style={styles.subBlockTitle}>
-                        📝 Đề rèn chương ({ch.practiceExams.length})
+                        📝 Luyện tập Chương {ch.chapterNumber}
                       </Text>
+                      {(ch.bankQuestionCount ?? 0) > 0 ? (
+                        <View style={styles.chapterQuickBox}>
+                          <Text style={styles.metaSmall}>
+                            100% câu Toán {hub.studentGrade} · Chương {ch.chapterNumber} ({ch.bankQuestionCount} câu sẵn có)
+                          </Text>
+                          <View style={styles.chapterQuickBtns}>
+                            <Pressable
+                              style={styles.doBtn}
+                              disabled={startChapterPracticeMut.isPending}
+                              onPress={() =>
+                                startChapterPracticeMut.mutate({
+                                  grade: hub.studentGrade,
+                                  chapterNo: ch.chapterNumber,
+                                  count: 5,
+                                })
+                              }
+                            >
+                              <Text style={styles.doBtnText}>
+                                {startChapterPracticeMut.isPending
+                                  ? 'Đang tạo…'
+                                  : '⚡ Luyện nhanh 5 câu'}
+                              </Text>
+                            </Pressable>
+                            {(ch.bankQuestionCount ?? 0) >= 10 ? (
+                              <Pressable
+                                style={styles.viewBtn}
+                                disabled={startChapterPracticeMut.isPending}
+                                onPress={() =>
+                                  startChapterPracticeMut.mutate({
+                                    grade: hub.studentGrade,
+                                    chapterNo: ch.chapterNumber,
+                                    count: 15,
+                                  })
+                                }
+                              >
+                                <Text style={styles.viewBtnText}>🎯 Đề 15 câu</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                        </View>
+                      ) : null}
                       {ch.practiceExams.map((ex) => (
                         <View key={ex.libraryExamId} style={styles.examRow}>
                           <View style={{ flex: 1, gap: 2 }}>
@@ -540,7 +604,8 @@ export default function ReviewHubScreen() {
 
                   {ch.formulas.length === 0 &&
                   ch.videos.length === 0 &&
-                  ch.practiceExams.length === 0 ? (
+                  ch.practiceExams.length === 0 &&
+                  (ch.bankQuestionCount ?? 0) === 0 ? (
                     <Text style={styles.metaSmall}>
                       Đang cập nhật thêm học liệu cho chương này.
                     </Text>
@@ -696,4 +761,18 @@ const styles = StyleSheet.create({
   iconPillLiked: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
   iconPillSaved: { backgroundColor: '#E8F3EE', borderColor: '#BBD9CA' },
   iconPillText: { fontSize: 12, fontWeight: '700', color: '#4B5550' },
+  chapterQuickBox: {
+    backgroundColor: '#EDF6F1',
+    borderWidth: 1,
+    borderColor: '#C5DDD1',
+    borderRadius: 11,
+    padding: 10,
+    gap: 8,
+  },
+  chapterQuickBtns: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center',
+  },
 });

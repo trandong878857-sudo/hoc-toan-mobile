@@ -949,11 +949,17 @@ export type PreExamFormulaDrillResponse = {
   cards: PreExamFormulaDrillCard[];
 };
 
+export type FormulaRow = {
+  label: string;
+  tex: string;
+};
+
 export type SubmitFormulaDrillAnswerResponse = {
   correct: boolean;
   correctOptionTex: string;
   title: string;
   formulaTex: string;
+  formulaRows?: FormulaRow[];
   tipTex: string;
   tier: FormulaCardTier;
   halfLifeDays: number;
@@ -967,6 +973,7 @@ export type FormulaHandbookCard = {
   sourceBook: 'LD' | 'TTY' | 'BOTH';
   title: string;
   formulaTex: string;
+  formulaRows?: FormulaRow[];
   tipTex: string;
   quizPromptTex: string;
   shuffledOptions: string[];
@@ -1162,6 +1169,7 @@ export type StudentTodayHubResponse = {
     tier: FormulaCardTier;
     title: string;
     formulaTex: string;
+    formulaRows?: FormulaRow[];
     tipTex: string;
     pEffective: number;
     status: 'mastered' | 'fading' | 'need_review';
@@ -1249,6 +1257,7 @@ export type StudentReviewHubResponse = {
       tier: FormulaCardTier;
       title: string;
       formulaTex: string;
+      formulaRows?: FormulaRow[];
       tipTex: string;
       pEffective: number;
       locked: boolean;
@@ -1274,6 +1283,7 @@ export type StudentReviewHubResponse = {
       questionCount: number;
       difficultyLabel: string;
     }[];
+    bankQuestionCount?: number;
   }[];
 };
 
@@ -1286,6 +1296,31 @@ export async function getStudentReviewHub(
     { ...input },
     { retryOnNetworkError: true, signal },
   );
+}
+
+export type StartChapterFocusedPracticeResult = {
+  shareToken: string;
+  examId: number;
+  title: string;
+  grade: '10' | '11' | '12';
+  chapterNumber: number;
+  chapterTitle: string;
+  questionCount: number;
+  durationMinutes: number;
+  lessonCodes: string[];
+};
+
+export async function startChapterFocusedPractice(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  grade: '10' | '11' | '12';
+  chapterNo: number;
+  count?: 5 | 15;
+}): Promise<StartChapterFocusedPracticeResult> {
+  return callAction<StartChapterFocusedPracticeResult>('startChapterFocusedPractice', {
+    ...input,
+    count: input.count ?? 5,
+  });
 }
 
 // ===== Thu phí Học sinh Plus =====
