@@ -28,6 +28,7 @@ import { AdaptiveWrongHelp } from '../../../../components/AdaptiveWrongHelp';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
+import { StudentPlusModal, useStudentPlusStatus } from '../../../../components/StudentPlusModal';
 import {
   ACCENT,
   Card,
@@ -48,6 +49,7 @@ import {
   saveExamAnswer,
   startExamAttempt,
   submitExamAttempt,
+  unlockQuestionExplanation,
   uploadAttemptEssayPhoto,
   type AttemptQuestion,
   type AttemptResultItem,
@@ -399,6 +401,11 @@ export default function TakeExamScreen() {
   const [result, setResult] = useState<ResultData | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
   const [showResultTop, setShowResultTop] = useState(false);
+  const [unlockedExplanations, setUnlockedExplanations] = useState<Record<string, string>>({});
+  const [unlockingKey, setUnlockingKey] = useState<string | null>(null);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [plusReason, setPlusReason] = useState('');
+  const plusStatus = useStudentPlusStatus(phase === 'result');
   const resultScrollRef = useRef<ScrollViewInstance | null>(null);
 
   // Ref cho các callback chạy ngoài vòng render (đếm ngược, AppState, debounce).
@@ -980,7 +987,9 @@ export default function TakeExamScreen() {
         if (item?.answerTex) lines.push(`Đáp án đúng: ${item.answerTex}`);
         if (mine && mine.replace(/,/g, '').trim()) lines.push(`Em đã trả lời: ${mine}`);
       }
-      if (item?.explanationTex) lines.push(item.explanationTex);
+      const unlockedTex = item?.questionKey ? unlockedExplanations[item.questionKey] : undefined;
+      const effectiveExplanation = item?.explanationTex || unlockedTex || '';
+      if (effectiveExplanation) lines.push(effectiveExplanation);
       return {
         id: String(q.questionId),
         tex: questionTex(q, showStem ? stem : ''),
@@ -991,7 +1000,27 @@ export default function TakeExamScreen() {
         explanationTex: lines.length > 0 ? lines.join('\n\n') : undefined,
       };
     });
-  }, [draft, questions, result]);
+  }, [draft, questions, result, unlockedExplanations]);
+
+  const handleUnlockExplanation = async (questionKey: string) => {
+    if (!sessionToken || unlockingKey) return;
+    setUnlockingKey(questionKey);
+    try {
+      const res = await unlockQuestionExplanation({ sessionToken, questionKey });
+      setUnlockedExplanations((prev) => ({ ...prev, [res.questionKey]: res.explanationTex }));
+      void queryClient.invalidateQueries({ queryKey: ['studentPlusStatus'] });
+    } catch (err) {
+      const msg = errorMessage(err);
+      if (/hết .* lượt|Plus/i.test(msg)) {
+        setPlusReason(msg);
+        setPlusOpen(true);
+      } else {
+        Alert.alert('Chưa mở được lời giải', msg);
+      }
+    } finally {
+      setUnlockingKey(null);
+    }
+  };
 
   // ---- Màn kết quả ----
   if (phase === 'result') {
@@ -1049,6 +1078,74 @@ export default function TakeExamScreen() {
               <MathContent sections={resultSections} autoHeight />
             </Card>
             {!result.scoreHidden
+              ? (() => {
+                  const lockedItems = result.results
+                    .map((item, idx) => ({ item, idx }))
+                    .filter(
+                      ({ item }) =>
+                        item.explanationLocked &&
+                        item.questionKey &&
+                        !unlockedExplanations[item.questionKey],
+                    );
+                  if (lockedItems.length === 0) return null;
+                  const limit = plusStatus.data?.limits.freeExplanationsPerDay ?? 3;
+                  const used = plusStatus.data?.quotasToday.unlockedExplanationsCount ?? 0;
+                  const remaining = Math.max(0, limit - used);
+                  return (
+                    <Card>
+                      <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#1c2420' }}>
+                        Lời giải chi tiết ({lockedItems.length} câu đang khóa)
+                      </Text>
+                      {plusStatus.data?.isPlus || remaining > 0 ? (
+                        <View style={{ gap: 8 }}>
+                          <Text style={styles.meta}>
+                            Còn {remaining}/{limit} lượt xem lời giải miễn phí hôm nay. Bấm vào câu muốn xem:
+                          </Text>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                            {lockedItems.map(({ item, idx }) => (
+                              <Pressable
+                                key={item.questionKey}
+                                disabled={Boolean(unlockingKey)}
+                                onPress={() => void handleUnlockExplanation(item.questionKey!)}
+                                style={{
+                                  paddingHorizontal: 12,
+                                  paddingVertical: 8,
+                                  borderRadius: 999,
+                                  backgroundColor: '#e3efe9',
+                                  borderWidth: 1,
+                                  borderColor: ACCENT,
+                                }}
+                              >
+                                <Text style={{ fontSize: 13, fontWeight: '700', color: ACCENT }}>
+                                  {unlockingKey === item.questionKey
+                                    ? 'Đang mở…'
+                                    : `Xem lời giải Câu ${idx + 1}`}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      ) : (
+                        <View style={{ gap: 8 }}>
+                          <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#9a3412' }}>
+                            ⚡ Mở toàn bộ lời giải chi tiết &amp; Gia sư AI với Học Tốt Plus
+                          </Text>
+                          <PrimaryButton
+                            title="Nâng cấp Học Tốt Plus"
+                            onPress={() => {
+                              setPlusReason(
+                                `Hôm nay em đã dùng hết ${limit} lượt xem lời giải chi tiết miễn phí. Nâng cấp Học Tốt Plus để mở toàn bộ lời giải ngay tại đây!`,
+                              );
+                              setPlusOpen(true);
+                            }}
+                          />
+                        </View>
+                      )}
+                    </Card>
+                  );
+                })()
+              : null}
+            {!result.scoreHidden
               ? result.results
                   .map((item, idx) => ({ item, idx }))
                   .filter(({ item }) => item.correct === false && item.adaptive)
@@ -1072,6 +1169,15 @@ export default function TakeExamScreen() {
       <ScrollToTopButton
         visible={showResultTop}
         onPress={() => resultScrollRef.current?.scrollTo({ y: 0, animated: true })}
+      />
+      <StudentPlusModal
+        visible={plusOpen}
+        reason={plusReason}
+        onClose={() => setPlusOpen(false)}
+        onUpgraded={() => {
+          setPlusOpen(false);
+          void showResultFromServer();
+        }}
       />
       </View>
     );

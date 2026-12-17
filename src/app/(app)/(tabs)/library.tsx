@@ -17,6 +17,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MathContent, type MathSection } from '../../../components/MathContent';
 import { PreExamFormulaGate, formulaTierMeta } from '../../../components/PreExamFormulaGate';
+import {
+  StudentPlusModal,
+  studentPlusBadgeInfo,
+  useStudentPlusStatus,
+} from '../../../components/StudentPlusModal';
 import { ACCENT, PrimaryButton } from '../../../components/PrimaryButton';
 import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
 import {
@@ -67,6 +72,13 @@ function buildFormulaSections(cards: FormulaHandbookCard[]): MathSection[] {
     const tier = formulaTierMeta(card.tier);
     const gradeLabel = card.grade === 'V-ACT' ? 'V-ACT' : `Lớp ${card.grade}`;
     const badge = `${tier.label} · ${gradeLabel} · ${formulaStatusBadge(card.status)}`;
+    if (card.locked) {
+      return {
+        id: card.slug,
+        badge,
+        tex: `**${card.title}**\n\n🔒 Công thức nâng cao dành cho **Học Tốt Plus** — bấm nút **⚡ Nâng cấp Plus** ở đầu trang để mở khóa.`,
+      };
+    }
     const tipLine = card.tipTex ? `\n\n**💡 Mẹo nhớ:** ${card.tipTex}` : '';
     return {
       id: card.slug,
@@ -84,6 +96,10 @@ function buildFormulaSections(cards: FormulaHandbookCard[]): MathSection[] {
 export default function LibraryScreen() {
   const { token, student } = useAuth();
   const [segment, setSegment] = useState<LibrarySegment>('exams');
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [plusReason, setPlusReason] = useState('');
+  const plusStatus = useStudentPlusStatus(Boolean(token));
+  const plusBadge = studentPlusBadgeInfo(plusStatus.data);
   const [search, setSearch] = useState('');
   const [examType, setExamType] = useState<string | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -124,33 +140,57 @@ export default function LibraryScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.content}>
-        <View style={styles.segmentBar} accessibilityRole="tablist">
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: segment === 'exams' }}
-            onPress={() => setSegment('exams')}
-            style={[styles.segmentBtn, segment === 'exams' && styles.segmentBtnActive]}
-          >
-            <Text style={[styles.segmentText, segment === 'exams' && styles.segmentTextActive]}>
-              Đề luyện
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: segment === 'formulas' }}
-            onPress={() => setSegment('formulas')}
-            style={[styles.segmentBtn, segment === 'formulas' && styles.segmentBtnActive]}
-          >
-            <Text
-              style={[styles.segmentText, segment === 'formulas' && styles.segmentTextActive]}
+        <View style={styles.topRow}>
+          <View style={[styles.segmentBar, { flex: 1 }]} accessibilityRole="tablist">
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: segment === 'exams' }}
+              onPress={() => setSegment('exams')}
+              style={[styles.segmentBtn, segment === 'exams' && styles.segmentBtnActive]}
             >
-              Sổ tay công thức
-            </Text>
-          </Pressable>
+              <Text style={[styles.segmentText, segment === 'exams' && styles.segmentTextActive]}>
+                Đề luyện
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: segment === 'formulas' }}
+              onPress={() => setSegment('formulas')}
+              style={[styles.segmentBtn, segment === 'formulas' && styles.segmentBtnActive]}
+            >
+              <Text
+                style={[styles.segmentText, segment === 'formulas' && styles.segmentTextActive]}
+              >
+                Sổ tay công thức
+              </Text>
+            </Pressable>
+          </View>
+          {plusBadge.kind === 'plus' ? (
+            <View style={styles.plusPill}>
+              <Text style={styles.plusPillText}>{plusBadge.text}</Text>
+            </View>
+          ) : plusBadge.kind === 'upgrade' ? (
+            <Pressable
+              onPress={() => {
+                setPlusReason('');
+                setPlusOpen(true);
+              }}
+              style={styles.plusUpgradeBtn}
+            >
+              <Text style={styles.plusUpgradeText}>{plusBadge.text}</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {segment === 'formulas' ? (
-          <FormulaHandbookSegment sessionToken={token ?? undefined} studentId={student?.id} />
+          <FormulaHandbookSegment
+            sessionToken={token ?? undefined}
+            studentId={student?.id}
+            onOpenPlus={(msg) => {
+              setPlusReason(msg);
+              setPlusOpen(true);
+            }}
+          />
         ) : (
           <>
             <TextInput
@@ -268,6 +308,11 @@ export default function LibraryScreen() {
           </>
         )}
       </View>
+      <StudentPlusModal
+        visible={plusOpen}
+        reason={plusReason}
+        onClose={() => setPlusOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -275,9 +320,11 @@ export default function LibraryScreen() {
 function FormulaHandbookSegment({
   sessionToken,
   studentId,
+  onOpenPlus,
 }: {
   sessionToken?: string;
   studentId?: number;
+  onOpenPlus: (msg: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [chip, setChip] = useState<FormulaChipKey>('all');
@@ -341,8 +388,12 @@ function FormulaHandbookSegment({
   }, [filtered]);
 
   const startQuickDrill = () => {
-    const pool = filtered.length > 0 ? filtered : allCards;
-    if (pool.length === 0) return;
+    const unlockedFiltered = filtered.filter((c) => !c.locked);
+    const pool = unlockedFiltered.length > 0 ? unlockedFiltered : allCards.filter((c) => !c.locked);
+    if (pool.length === 0) {
+      onOpenPlus('Các công thức Giải nhanh 9+ & Tham số m nằm trong gói Học Tốt Plus.');
+      return;
+    }
     const sorted = [...pool].sort((a, b) => {
       const rank = (s: FormulaHandbookCard['status']) =>
         s === 'fading' ? 0 : s === 'need_review' ? 1 : 2;
@@ -607,6 +658,25 @@ const styles = StyleSheet.create({
   scoreValue: { fontSize: 17, fontWeight: '800', color: ACCENT, lineHeight: 20 },
   scoreLabel: { fontSize: 10, color: '#666' },
   flex: { flex: 1, gap: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  plusPill: {
+    backgroundColor: '#fef3c7',
+    borderWidth: 1,
+    borderColor: '#fcd34d',
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  plusPillText: { fontSize: 12, fontWeight: '800', color: '#b45309' },
+  plusUpgradeBtn: {
+    backgroundColor: '#e3efe9',
+    borderWidth: 1,
+    borderColor: ACCENT,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  plusUpgradeText: { fontSize: 12, fontWeight: '800', color: ACCENT },
   segmentBar: {
     flexDirection: 'row',
     backgroundColor: '#e4ebe7',

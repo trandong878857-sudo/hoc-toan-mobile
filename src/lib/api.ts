@@ -965,6 +965,7 @@ export type FormulaHandbookCard = {
   halfLifeDays: number;
   lastPracticedAt: number | null;
   status: 'mastered' | 'fading' | 'need_review';
+  locked?: boolean;
 };
 
 export type FormulaHandbookResponse = {
@@ -1014,6 +1015,208 @@ export async function listFormulaHandbook(
     { ...input },
     { retryOnNetworkError: true, signal },
   );
+}
+
+// ===== Thu phí Học sinh Plus =====
+export type StudentPlusPackage = {
+  id: string;
+  label: string;
+  days: number;
+  amountVnd: number;
+  badge: string;
+  enabled: boolean;
+};
+
+export type StudentPlusStatus = {
+  billingEnabled: boolean;
+  isPlus: boolean;
+  source: 'free_global' | 'enrolled_class' | 'subscription' | 'none';
+  expiresAt: number | null;
+  quotasToday: {
+    dateVn: string;
+    selfExamsStarted: number;
+    unlockedExplanationsCount: number;
+    unlockedExplanationKeys: string[];
+    aiTurnsUsed: number;
+    essayAiGradesUsed: number;
+  };
+  limits: {
+    freeExamsPerDay: number;
+    freeExplanationsPerDay: number;
+    freeAiTurnsPerDay: number;
+    lockAdvancedFormulas: boolean;
+    plusAiTurnsPerDay: number;
+    plusEssayAiGradesPerDay: number;
+  };
+  packages: StudentPlusPackage[];
+};
+
+export type CreateStudentPlusOrderResult = {
+  orderCode: string;
+  packageId: string;
+  packageLabel: string;
+  durationDays: number;
+  amountVnd: number;
+  status: 'pending' | 'paid' | 'expired';
+  qrPayload: string | null;
+  sepayPgCheckout: {
+    checkoutUrl: string;
+    fields: Record<string, string | number>;
+    env: 'sandbox' | 'production';
+  } | null;
+  bankName: string;
+  bankBin: string;
+  accountNumber: string;
+  accountHolder: string;
+  sepayConfigured: boolean;
+  expiresAt: string;
+};
+
+export type StudentPlusOrderStatusResult = {
+  found: boolean;
+  status?: 'pending' | 'paid' | 'expired';
+  packageLabel?: string;
+  durationDays?: number;
+  amountVnd?: number;
+  paidAt?: number | null;
+  expiresAt?: number | null;
+  subscriptionExpiresAt?: number | null;
+  isPlus?: boolean;
+};
+
+export type UnlockQuestionExplanationResult = {
+  unlocked: boolean;
+  questionKey: string;
+  explanationTex: string;
+  alreadyUnlocked: boolean;
+  usedToday: number;
+  limitPerDay: number;
+  isPlus: boolean;
+};
+
+export type StudentPlusAdminOverview = {
+  settings: {
+    billingEnabled: boolean;
+    autoFreeForEnrolled: boolean;
+    freeExamsPerDay: number;
+    freeExplanationsPerDay: number;
+    freeAiTurnsPerDay: number;
+    lockAdvancedFormulas: boolean;
+    plusAiTurnsPerDay: number;
+    plusEssayAiGradesPerDay: number;
+    packages: StudentPlusPackage[];
+    updatedAt: number;
+  };
+  orders: {
+    id: number;
+    orderCode: string;
+    studentId: number;
+    studentEmail: string;
+    studentName: string;
+    packageId: string;
+    packageLabel: string;
+    durationDays: number;
+    amountVnd: number;
+    receivedVnd: number;
+    status: 'pending' | 'paid' | 'expired';
+    paidVia: string | null;
+    sepayTxId: string | null;
+    expiresAt: number;
+    paidAt: number | null;
+    createdAt: number;
+  }[];
+  subscriptions: {
+    studentId: number;
+    studentName: string;
+    studentEmail: string;
+    expiresAt: number;
+    active: boolean;
+    totalDaysPurchased: number;
+    updatedAt: number;
+  }[];
+  stats: {
+    paidOrdersCount: number;
+    pendingOrdersCount: number;
+    paidRevenueVnd: number;
+    activeSubscriptionsCount: number;
+  };
+};
+
+export async function getStudentPlusStatus(
+  input: { sessionToken?: string; accessCode?: string },
+  signal?: AbortSignal,
+): Promise<StudentPlusStatus> {
+  return callAction<StudentPlusStatus>(
+    'getStudentPlusStatus',
+    { ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function createStudentPlusOrder(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  packageId: string;
+}): Promise<CreateStudentPlusOrderResult> {
+  return callAction<CreateStudentPlusOrderResult>('createStudentPlusOrder', { ...input });
+}
+
+export async function getStudentPlusOrderStatus(
+  input: { sessionToken?: string; accessCode?: string; orderCode: string },
+  signal?: AbortSignal,
+): Promise<StudentPlusOrderStatusResult> {
+  return callAction<StudentPlusOrderStatusResult>(
+    'getStudentPlusOrderStatus',
+    { ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function unlockQuestionExplanation(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  questionKey: string;
+}): Promise<UnlockQuestionExplanationResult> {
+  return callAction<UnlockQuestionExplanationResult>('unlockQuestionExplanation', { ...input });
+}
+
+export async function getStudentPlusAdminOverview(
+  creds: TeacherCreds,
+  signal?: AbortSignal,
+): Promise<StudentPlusAdminOverview> {
+  return callAction<StudentPlusAdminOverview>(
+    'getStudentPlusAdminOverview',
+    { ...creds },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function updateStudentPlusSettings(
+  creds: TeacherCreds,
+  patch: Partial<Omit<StudentPlusAdminOverview['settings'], 'updatedAt'>>,
+): Promise<{ settings: StudentPlusAdminOverview['settings'] }> {
+  return callAction('updateStudentPlusSettings', { ...creds, ...patch });
+}
+
+export async function adminGrantStudentPlusDays(
+  creds: TeacherCreds,
+  input: { studentId?: number; email?: string; deltaDays: number },
+): Promise<{
+  ok: boolean;
+  studentId: number;
+  studentName: string;
+  studentEmail: string;
+  expiresAt: number;
+  totalDaysPurchased: number;
+}> {
+  return callAction('adminGrantStudentPlusDays', { ...creds, ...input });
+}
+
+export async function adminMarkStudentPlusOrderPaid(
+  creds: TeacherCreds,
+  orderCode: string,
+): Promise<{ ok: boolean; daysAdded: number; expiresAt: number }> {
+  return callAction('adminMarkStudentPlusOrderPaid', { ...creds, orderCode });
 }
 
 export type AttemptQuestion = {
@@ -1074,6 +1277,8 @@ export type AttemptResultItem = {
   maxPointsHundredths?: number;
   answerTex: string;
   explanationTex: string;
+  explanationLocked?: boolean;
+  questionKey?: string;
   isEssay?: boolean;
   essayGraded?: boolean;
   essayComment?: string;

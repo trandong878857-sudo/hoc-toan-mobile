@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { MathContent, type MathSection } from '../../../components/MathContent';
 import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
+import { StudentPlusModal, useStudentPlusStatus } from '../../../components/StudentPlusModal';
 import {
   Card,
   EmptyState,
@@ -84,6 +85,9 @@ export default function ExamDetailScreen() {
   const { token, student } = useAuth();
   const examId = Number(id);
   const [starting, setStarting] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [plusReason, setPlusReason] = useState('');
+  const plusStatus = useStudentPlusStatus(Boolean(token));
   // Nút lên đầu trang: hiện khi đã cuộn xuống quá ~600px.
   const [showScrollTop, setShowScrollTop] = useState(false);
   const showScrollTopRef = useRef(false);
@@ -153,8 +157,22 @@ export default function ExamDetailScreen() {
     ...counts.map(([type, n]) => `${n} ${TYPE_LABELS[type].toLowerCase()}`),
   ].join(' · ');
 
-  const startExam = async () => {
+  const startExam = async (skipQuotaCheck = false) => {
     if (starting) return;
+    const ps = plusStatus.data;
+    if (
+      !skipQuotaCheck &&
+      ps &&
+      ps.billingEnabled &&
+      !ps.isPlus &&
+      ps.quotasToday.selfExamsStarted >= ps.limits.freeExamsPerDay
+    ) {
+      setPlusReason(
+        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt tự luyện đề miễn phí trong Thư viện. Nâng cấp Học Tốt Plus để luyện không giới hạn, hoặc hẹn ngày mai tiếp tục miễn phí nhé!`,
+      );
+      setPlusOpen(true);
+      return;
+    }
     setStarting(true);
     try {
       const link = await getOrCreateSelfServiceExamLink(examId);
@@ -207,6 +225,15 @@ export default function ExamDetailScreen() {
       <ScrollToTopButton
         visible={showScrollTop}
         onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+      />
+      <StudentPlusModal
+        visible={plusOpen}
+        reason={plusReason}
+        onClose={() => setPlusOpen(false)}
+        onUpgraded={() => {
+          setPlusOpen(false);
+          void startExam(true);
+        }}
       />
     </View>
   );

@@ -28,6 +28,11 @@ import {
   type PushSettings,
 } from '../../../lib/api';
 import { IntakeSurvey } from '../../../components/IntakeSurvey';
+import {
+  StudentPlusModal,
+  studentPlusBadgeInfo,
+  useStudentPlusStatus,
+} from '../../../components/StudentPlusModal';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
 import { useAuth } from '../../../lib/auth';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
@@ -37,6 +42,9 @@ import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 export default function ProfileScreen() {
   const { token, student, logout, syncStudent } = useAuth();
   const queryClient = useQueryClient();
+  const [plusOpen, setPlusOpen] = useState(false);
+  const plusStatus = useStudentPlusStatus(Boolean(token));
+  const plusBadge = studentPlusBadgeInfo(plusStatus.data);
 
   const dashboard = useQuery({
     queryKey: queryKeys.dashboard(student?.id),
@@ -209,6 +217,15 @@ export default function ProfileScreen() {
               .filter(Boolean)
               .join(' · ')}
           </Text>
+        ) : null}
+        {plusBadge.kind === 'plus' ? (
+          <View style={styles.plusBadge}>
+            <Text style={styles.plusBadgeText}>{plusBadge.text}</Text>
+          </View>
+        ) : plusBadge.kind === 'upgrade' ? (
+          <Pressable onPress={() => setPlusOpen(true)} style={styles.plusUpgradeBtn}>
+            <Text style={styles.plusUpgradeText}>{plusBadge.text}</Text>
+          </Pressable>
         ) : null}
           </View>
         </View>
@@ -441,6 +458,7 @@ export default function ProfileScreen() {
         </Card>
       ) : null}
       <View style={styles.bottomPad} />
+      <StudentPlusModal visible={plusOpen} onClose={() => setPlusOpen(false)} />
     </Screen>
   );
 }
@@ -488,4 +506,26 @@ const styles = StyleSheet.create({
   deleteText: { fontSize: 15, fontWeight: '700', color: '#c0392b' },
   deleteError: { fontSize: 14, color: '#c0392b' },
   bottomPad: { height: 12 },
+  plusBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: '#fef3c7',
+    borderWidth: 1,
+    borderColor: '#fcd34d',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  plusBadgeText: { fontSize: 12.5, fontWeight: '800', color: '#b45309' },
+  plusUpgradeBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: '#e3efe9',
+    borderWidth: 1,
+    borderColor: ACCENT,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  plusUpgradeText: { fontSize: 12.5, fontWeight: '800', color: ACCENT },
 });
