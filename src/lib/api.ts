@@ -912,6 +912,7 @@ export type PublicExamInfo = {
   maxTabSwitches: number | null;
   accessMode: 'open' | 'registered';
   formulaGateMode?: ExamFormulaGateMode;
+  questionSource?: 'bank' | 'library';
   openAt: number | null;
   closeAt: number | null;
   windowOpen: boolean;
@@ -1027,6 +1028,24 @@ export type StudentPlusPackage = {
   enabled: boolean;
 };
 
+export type StudentPlusSettings = {
+  billingEnabled: boolean;
+  autoFreeForEnrolled: boolean;
+  freeExamsPerDay: number;
+  freeExplanationsPerDay: number;
+  freeAiTurnsPerDay: number;
+  lockAdvancedFormulas: boolean;
+  plusAiTurnsPerDay: number;
+  plusEssayAiGradesPerDay: number;
+  stepTutorEnabled: boolean;
+  stepTutorMinLevel: number;
+  freeDeepQuestionsPerDay: number;
+  plusDeepQuestionsPerDay: number;
+  maxTurnsPerDeepQuestion: number;
+  packages: StudentPlusPackage[];
+  updatedAt: number;
+};
+
 export type StudentPlusStatus = {
   billingEnabled: boolean;
   isPlus: boolean;
@@ -1039,6 +1058,8 @@ export type StudentPlusStatus = {
     unlockedExplanationKeys: string[];
     aiTurnsUsed: number;
     essayAiGradesUsed: number;
+    deepQuestionsCount?: number;
+    deepQuestionKeys?: string[];
   };
   limits: {
     freeExamsPerDay: number;
@@ -1047,6 +1068,11 @@ export type StudentPlusStatus = {
     lockAdvancedFormulas: boolean;
     plusAiTurnsPerDay: number;
     plusEssayAiGradesPerDay: number;
+    stepTutorEnabled?: boolean;
+    stepTutorMinLevel?: number;
+    freeDeepQuestionsPerDay?: number;
+    plusDeepQuestionsPerDay?: number;
+    maxTurnsPerDeepQuestion?: number;
   };
   packages: StudentPlusPackage[];
 };
@@ -1095,18 +1121,7 @@ export type UnlockQuestionExplanationResult = {
 };
 
 export type StudentPlusAdminOverview = {
-  settings: {
-    billingEnabled: boolean;
-    autoFreeForEnrolled: boolean;
-    freeExamsPerDay: number;
-    freeExplanationsPerDay: number;
-    freeAiTurnsPerDay: number;
-    lockAdvancedFormulas: boolean;
-    plusAiTurnsPerDay: number;
-    plusEssayAiGradesPerDay: number;
-    packages: StudentPlusPackage[];
-    updatedAt: number;
-  };
+  settings: StudentPlusSettings;
   orders: {
     id: number;
     orderCode: string;
@@ -1217,6 +1232,47 @@ export async function adminMarkStudentPlusOrderPaid(
   orderCode: string,
 ): Promise<{ ok: boolean; daysAdded: number; expiresAt: number }> {
   return callAction('adminMarkStudentPlusOrderPaid', { ...creds, orderCode });
+}
+
+// ===== Trợ giảng Hỏi sâu bước chưa hiểu =====
+export type StepTutorTargetKind = 'bank' | 'library' | 'lesson' | 'video';
+
+export type AskSolutionStepTutorResult = {
+  sessionId: number;
+  onTopic: boolean;
+  locatedStep: string;
+  replyTex: string;
+  checkQuestion: string;
+  turn: number;
+  maxTurns: number;
+  understood: boolean;
+  offTopicStrikes: number;
+  lockedUntil: number | null;
+  deepUsedToday: number;
+  deepLimitPerDay: number;
+};
+
+export async function askSolutionStepTutor(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  targetKind: StepTutorTargetKind;
+  targetId: number;
+  isLessonVideo?: boolean;
+  questionText: string;
+  focusedStepTex?: string;
+  videoTimestampSec?: number;
+  frameDataUrl?: string;
+  sessionId?: number;
+}): Promise<AskSolutionStepTutorResult> {
+  return callAction<AskSolutionStepTutorResult>('askSolutionStepTutor', { ...input });
+}
+
+export async function markStepTutorUnderstood(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  sessionId: number;
+}): Promise<{ ok: boolean; sessionId: number }> {
+  return callAction<{ ok: boolean; sessionId: number }>('markStepTutorUnderstood', { ...input });
 }
 
 export type AttemptQuestion = {

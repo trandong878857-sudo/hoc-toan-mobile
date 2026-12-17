@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MathContent } from '../../../components/MathContent';
-import { VideoPlayer } from '../../../components/VideoPlayer';
+import { formatVideoSec, SolutionStepTutor } from '../../../components/SolutionStepTutor';
+import { VideoPlayer, type VideoPlayerHandle } from '../../../components/VideoPlayer';
 import {
   Chip,
   EmptyState,
@@ -40,7 +41,11 @@ export default function VideoDetailScreen() {
   const queryClient = useQueryClient();
   const startedRef = useRef(false);
   const completedRef = useRef(false);
+  const playerRef = useRef<VideoPlayerHandle | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [currentSec, setCurrentSec] = useState(0);
+  const [tutorOpen, setTutorOpen] = useState(false);
+  const [tutorTimestampSec, setTutorTimestampSec] = useState(0);
 
   const videos = useQuery({
     queryKey: queryKeys.solutionVideos(),
@@ -126,6 +131,7 @@ export default function VideoDetailScreen() {
       </Text>
 
       <VideoPlayer
+        ref={playerRef}
         url={video.url}
         onRefreshUrl={async () => {
           const fresh = await videos.refetch();
@@ -136,8 +142,37 @@ export default function VideoDetailScreen() {
           startedRef.current = true;
           void recordVideoProgress(token, videoId, false).catch(() => undefined);
         }}
+        onTimeUpdate={setCurrentSec}
         onEnded={markCompleted}
       />
+
+      {token ? (
+        <View style={styles.tutorWrap}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              const sec = playerRef.current?.pauseAndGetTime() ?? currentSec;
+              setTutorTimestampSec(sec);
+              setTutorOpen(true);
+            }}
+            style={({ pressed }) => [styles.askVideoBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.askVideoBtnText}>
+              🙋 Chưa hiểu khúc này? Hỏi Trợ giảng
+              {currentSec > 0 ? ` [${formatVideoSec(currentSec)}]` : ''}
+            </Text>
+          </Pressable>
+          {tutorOpen ? (
+            <SolutionStepTutor
+              targetKind="video"
+              targetId={video.id}
+              videoTimestampSec={tutorTimestampSec}
+              defaultExpanded
+              onClose={() => setTutorOpen(false)}
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.row}>
         <Chip
@@ -187,5 +222,17 @@ const styles = StyleSheet.create({
   summary: { fontSize: 15, color: '#33413a', lineHeight: 22 },
   row: { flexDirection: 'row', gap: 8 },
   errorText: { fontSize: 14, color: '#c0392b' },
+  tutorWrap: { gap: 4 },
+  askVideoBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: '#e7f2ec',
+    borderWidth: 1,
+    borderColor: '#9ac7b0',
+  },
+  askVideoBtnText: { fontSize: 13.5, fontWeight: '700', color: '#0B6B4F' },
+  pressed: { opacity: 0.75 },
   bottomPad: { height: 12 },
 });

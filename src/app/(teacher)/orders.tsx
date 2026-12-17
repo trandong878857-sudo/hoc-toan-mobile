@@ -87,6 +87,11 @@ export default function TeacherOrdersScreen() {
   const [freeAiText, setFreeAiText] = useState('3');
   const [plusAiText, setPlusAiText] = useState('40');
   const [plusEssayAiText, setPlusEssayAiText] = useState('10');
+  const [stepTutorEnabled, setStepTutorEnabled] = useState(true);
+  const [stepTutorMinLevelText, setStepTutorMinLevelText] = useState('3');
+  const [freeDeepQuestionsText, setFreeDeepQuestionsText] = useState('1');
+  const [plusDeepQuestionsText, setPlusDeepQuestionsText] = useState('25');
+  const [maxTurnsPerDeepText, setMaxTurnsPerDeepText] = useState('8');
   const [draftPlusPkgs, setDraftPlusPkgs] = useState<DraftPlusPkg[]>(() =>
     toDraftPlusPkgs(DEFAULT_PLUS_PKGS),
   );
@@ -142,6 +147,11 @@ export default function TeacherOrdersScreen() {
     setFreeAiText(String(s.freeAiTurnsPerDay ?? 3));
     setPlusAiText(String(s.plusAiTurnsPerDay ?? 40));
     setPlusEssayAiText(String(s.plusEssayAiGradesPerDay ?? 10));
+    setStepTutorEnabled(s.stepTutorEnabled ?? true);
+    setStepTutorMinLevelText(String(s.stepTutorMinLevel ?? 3));
+    setFreeDeepQuestionsText(String(s.freeDeepQuestionsPerDay ?? 1));
+    setPlusDeepQuestionsText(String(s.plusDeepQuestionsPerDay ?? 25));
+    setMaxTurnsPerDeepText(String(s.maxTurnsPerDeepQuestion ?? 8));
     setDraftPlusPkgs(toDraftPlusPkgs(s.packages?.length ? s.packages : DEFAULT_PLUS_PKGS));
   }, [plusAdmin.data]);
 
@@ -190,6 +200,11 @@ export default function TeacherOrdersScreen() {
         freeAiTurnsPerDay: Math.max(0, Math.min(100, Math.floor(Number(freeAiText) || 0))),
         plusAiTurnsPerDay: Math.max(1, Math.min(500, Math.floor(Number(plusAiText) || 40))),
         plusEssayAiGradesPerDay: Math.max(1, Math.min(200, Math.floor(Number(plusEssayAiText) || 10))),
+        stepTutorEnabled,
+        stepTutorMinLevel: Math.max(1, Math.min(4, Math.floor(Number(stepTutorMinLevelText) || 3))),
+        freeDeepQuestionsPerDay: Math.max(0, Math.min(50, Math.floor(Number(freeDeepQuestionsText) || 0))),
+        plusDeepQuestionsPerDay: Math.max(1, Math.min(200, Math.floor(Number(plusDeepQuestionsText) || 25))),
+        maxTurnsPerDeepQuestion: Math.max(2, Math.min(20, Math.floor(Number(maxTurnsPerDeepText) || 8))),
         packages,
       });
     },
@@ -393,6 +408,18 @@ export default function TeacherOrdersScreen() {
                 />
               </View>
 
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.settingTitle}>Bật Trợ giảng bài khó &amp; Video</Text>
+                  <Text style={styles.meta}>Học sinh hỏi sâu bước chưa hiểu trên lời giải &amp; video</Text>
+                </View>
+                <Switch
+                  value={stepTutorEnabled}
+                  onValueChange={setStepTutorEnabled}
+                  trackColor={{ true: ACCENT }}
+                />
+              </View>
+
               <View style={styles.pkgNumRow}>
                 <View style={styles.pkgNumCol}>
                   <Text style={styles.pkgNumLabel}>Đề Free/ngày</Text>
@@ -439,6 +466,48 @@ export default function TeacherOrdersScreen() {
                     style={styles.pkgNumInput}
                     value={plusEssayAiText}
                     onChangeText={setPlusEssayAiText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.pkgNumRow}>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Mức nổi bật (1-4)</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={stepTutorMinLevelText}
+                    onChangeText={setStepTutorMinLevelText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Hỏi sâu Free/ngày</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={freeDeepQuestionsText}
+                    onChangeText={setFreeDeepQuestionsText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Hỏi sâu Plus/ngày</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={plusDeepQuestionsText}
+                    onChangeText={setPlusDeepQuestionsText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.pkgNumRow}>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Lượt hỏi tối đa / câu</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={maxTurnsPerDeepText}
+                    onChangeText={setMaxTurnsPerDeepText}
                     keyboardType="number-pad"
                   />
                 </View>

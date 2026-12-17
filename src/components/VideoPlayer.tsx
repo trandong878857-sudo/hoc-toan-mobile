@@ -2,10 +2,15 @@
 // lỗi phát thì xin URL mới đúng 1 lần rồi phát tiếp từ vị trí cũ;
 // YouTube/Vimeo nhúng bằng WebView.
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { resolveMediaUrl } from '../lib/api';
+
+export type VideoPlayerHandle = {
+  pauseAndGetTime: () => number;
+  getCurrentTime: () => number;
+};
 
 type Props = {
   url: string | null;
@@ -13,6 +18,7 @@ type Props = {
   onRefreshUrl?: () => Promise<string | null>;
   onFirstPlay?: () => void;
   onEnded?: () => void;
+  onTimeUpdate?: (sec: number) => void;
 };
 
 function embedUrl(url: string): string | null {
@@ -23,7 +29,10 @@ function embedUrl(url: string): string | null {
   return null;
 }
 
-export function VideoPlayer({ url, onRefreshUrl, onFirstPlay, onEnded }: Props) {
+export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPlayer(
+  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate },
+  ref,
+) {
   const resolved = resolveMediaUrl(url);
   const embed = resolved ? embedUrl(resolved) : null;
   const [source, setSource] = useState<string | null>(embed ? null : resolved);
@@ -43,8 +52,24 @@ export function VideoPlayer({ url, onRefreshUrl, onFirstPlay, onEnded }: Props) 
   }, [resolved]);
 
   const player = useVideoPlayer(source, (p) => {
-    p.timeUpdateEventInterval = 2;
+    p.timeUpdateEventInterval = 1;
   });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      pauseAndGetTime: () => {
+        try {
+          player.pause();
+        } catch {
+          // ignore
+        }
+        return Math.max(0, Math.floor(player.currentTime || 0));
+      },
+      getCurrentTime: () => Math.max(0, Math.floor(player.currentTime || 0)),
+    }),
+    [player],
+  );
 
   useEffect(() => {
     if (!source) return;
@@ -69,10 +94,14 @@ export function VideoPlayer({ url, onRefreshUrl, onFirstPlay, onEnded }: Props) 
         onFirstPlay?.();
       }
     });
+    const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
+      onTimeUpdate?.(Math.max(0, Math.floor(currentTime || 0)));
+    });
     const endSub = player.addListener('playToEnd', () => onEnded?.());
     return () => {
       statusSub.remove();
       playingSub.remove();
+      timeSub.remove();
       endSub.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +143,7 @@ export function VideoPlayer({ url, onRefreshUrl, onFirstPlay, onEnded }: Props) 
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   box: {

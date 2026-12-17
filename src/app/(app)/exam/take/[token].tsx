@@ -28,6 +28,7 @@ import { AdaptiveWrongHelp } from '../../../../components/AdaptiveWrongHelp';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
+import { SolutionStepTutor } from '../../../../components/SolutionStepTutor';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../../components/StudentPlusModal';
 import {
   ACCENT,
@@ -1157,6 +1158,47 @@ export default function TakeExamScreen() {
                       adaptive={item.adaptive}
                     />
                   ))
+              : null}
+            {!result.scoreHidden && sessionToken
+              ? (() => {
+                  const qById = new Map(questions.map((q) => [q.questionId, q]));
+                  const tutorRows = result.results
+                    .map((item, idx) => {
+                      const expTex =
+                        item.explanationTex ||
+                        (item.questionKey ? unlockedExplanations[item.questionKey] ?? '' : '');
+                      const q = qById.get(item.questionId);
+                      return { item, idx, expTex, level: q?.level ?? 3 };
+                    })
+                    .filter((row) => row.expTex.trim().length > 0);
+                  if (tutorRows.length === 0) return null;
+                  return (
+                    <View style={{ gap: 8 }}>
+                      <SectionTitle>🙋 Trợ giảng Hỏi sâu từng bước</SectionTitle>
+                      {tutorRows.map((row) => {
+                        const targetKind = row.item.questionKey?.startsWith('library:')
+                          ? 'library'
+                          : row.item.questionKey?.startsWith('bank:')
+                            ? 'bank'
+                            : (info.data?.questionSource ?? 'library');
+                        return (
+                          <SolutionStepTutor
+                            key={`step-tutor-${row.item.questionId}`}
+                            targetKind={targetKind}
+                            targetId={row.item.questionId}
+                            questionLabel={`Câu ${row.idx + 1} (Mức ${row.level})`}
+                            explanationTex={row.expTex}
+                            level={row.level}
+                            onNeedPlus={(reason) => {
+                              setPlusReason(reason);
+                              setPlusOpen(true);
+                            }}
+                          />
+                        );
+                      })}
+                    </View>
+                  );
+                })()
               : null}
           </>
         ) : null}
