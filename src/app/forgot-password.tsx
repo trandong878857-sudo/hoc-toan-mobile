@@ -43,7 +43,7 @@ export default function ForgotPasswordScreen() {
     onError: (e) => setError(e instanceof Error ? e.message : 'Không gửi được mã. Hãy thử lại.'),
   });
   const resetMutation = useMutation({
-    mutationFn: (...args: [otpCode?: string]) => resetPasswordWithCode(email.trim(), args[0] ?? code, newPassword),
+    mutationFn: () => resetPasswordWithCode(email.trim(), code, newPassword),
     onSuccess: async (res) => {
       // Stack.Protected tự chuyển sang màn hình chính khi có phiên.
       // className chưa có trong phản hồi đặt lại mật khẩu; GĐ 1 sẽ tải hồ sơ
@@ -105,15 +105,18 @@ export default function ForgotPasswordScreen() {
           />
           {codeSent ? (
             <>
-              <Text style={styles.otpLabel}>Mã xác thực<Text style={styles.requiredStar}> *</Text></Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: '#1c2420' }}>Mã xác thực 6 số *</Text>
               <OtpSixDigitsInput
                 value={code}
-                onChange={(next) => { setCode(next); setError(null); }}
-                onComplete={passwordValid ? (otpCode) => { setError(null); resetMutation.mutate(otpCode); } : undefined}
+                onChangeText={(text) => {
+                  setCode(text);
+                  if (error) setError(null);
+                }}
+                onComplete={() => {
+                  if (!busy && passwordValid) resetMutation.mutate();
+                }}
                 disabled={busy}
-                hasError={resetMutation.isError}
-                autoFocus
-                ariaLabel={`Mã 6 số đã gửi tới ${email.trim()}`}
+                error={Boolean(error)}
               />
               <PasswordField
                 label="Mật khẩu mới"
@@ -163,7 +166,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' },
   note: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 8 },
   error: { color: '#B3261E', fontSize: 14 },
-  otpLabel: { fontWeight: '700', color: '#33413a' },
-  requiredStar: { color: '#B3261E' },
   link: { color: ACCENT, textAlign: 'center', marginTop: 8 },
 });

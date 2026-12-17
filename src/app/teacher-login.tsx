@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
 import {
   ACCENT,
   ErrorState,
@@ -10,7 +11,6 @@ import {
   PrimaryButton,
   Screen,
 } from '../components/ui';
-import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
 import { requestTeacherLoginCode } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -39,7 +39,7 @@ export default function TeacherLoginScreen() {
     onError: fail,
   });
   const codeMutation = useMutation({
-    mutationFn: (...args: [otpCode?: string]) => loginTeacherWithCode(email.trim(), args[0] ?? code),
+    mutationFn: () => loginTeacherWithCode(email.trim(), code),
     onError: fail,
   });
   const requestMutation = useMutation({
@@ -100,14 +100,18 @@ export default function TeacherLoginScreen() {
         />
       ) : (
         <View style={{ gap: 10 }}>
-          <Text style={styles.otpLabel}>Mã xác thực<Text style={styles.requiredStar}> *</Text></Text>
+          <Text style={styles.otpLabel}>Mã xác thực 6 số *</Text>
           <OtpSixDigitsInput
             value={code}
-            onChange={(next) => { setCode(next); setError(null); }}
-            onComplete={codeSent ? (otpCode) => { setError(null); codeMutation.mutate(otpCode); } : undefined}
+            onChangeText={(t) => {
+              setCode(t);
+              if (error) setError(null);
+            }}
+            onComplete={() => {
+              if (!busy && email.trim()) codeMutation.mutate();
+            }}
             disabled={busy}
-            hasError={codeMutation.isError}
-            ariaLabel={codeSent ? `Mã 6 số đã gửi tới ${email.trim()}` : 'Mã xác thực 6 số'}
+            error={Boolean(error)}
           />
           <PrimaryButton
             title={cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi mã qua email'}
@@ -141,6 +145,7 @@ export default function TeacherLoginScreen() {
 
 const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', color: ACCENT, textAlign: 'center', marginVertical: 12 },
+  otpLabel: { fontSize: 14, fontWeight: '700', color: '#1c2420' },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: {
     flex: 1,
@@ -156,6 +161,4 @@ const styles = StyleSheet.create({
   tabTextActive: { color: '#fff' },
   link: { color: ACCENT, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
   note: { color: '#5a665e', textAlign: 'center' },
-  otpLabel: { fontWeight: '700', color: '#33413a' },
-  requiredStar: { color: '#B3261E' },
 });

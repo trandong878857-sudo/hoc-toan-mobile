@@ -53,6 +53,7 @@ type AuthState = {
   teacherAuth: TeacherAuth | null;
   loginTeacherWithPassword: (email: string, password: string) => Promise<void>;
   loginTeacherWithCode: (email: string, code: string) => Promise<void>;
+  syncTeacher: (next: TeacherSummary) => void;
   logoutTeacher: () => Promise<void>;
   token: string | null;
   student: StudentSummary | null;
@@ -259,6 +260,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [adoptTeacherSession],
   );
 
+  const syncTeacher = useCallback((next: TeacherSummary) => {
+    setTeacherSession((prev) => {
+      if (!prev || prev.kind !== 'teacher') return prev;
+      const updated: SavedTeacherSession = { ...prev, teacher: next };
+      void saveTeacherSession(updated).catch(() => undefined);
+      return updated;
+    });
+  }, []);
+
   const logoutTeacher = useCallback(async () => {
     const current = teacherSession;
     setTeacherSession(null);
@@ -289,6 +299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       teacherAuth,
       loginTeacherWithPassword: loginTeacherWithPasswordCb,
       loginTeacherWithCode: loginTeacherWithCodeCb,
+      syncTeacher,
       logoutTeacher,
       token,
       student,
@@ -304,6 +315,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       teacherAuth,
       loginTeacherWithPasswordCb,
       loginTeacherWithCodeCb,
+      syncTeacher,
       logoutTeacher,
       token,
       student,

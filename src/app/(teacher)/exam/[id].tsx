@@ -16,6 +16,7 @@ import {
   errorMessage,
 } from '../../../components/ui';
 import {
+  appendEssayQuestionToGeneratedExam,
   createExamShareLink,
   deleteExamShareLink,
   deleteGeneratedExam,
@@ -74,6 +75,31 @@ export default function TeacherExamScreen() {
     },
     onError: (err) => Alert.alert('Chưa xóa được đề', errorMessage(err)),
   });
+  const [addEssayOpen, setAddEssayOpen] = useState(false);
+  const [essayPrompt, setEssayPrompt] = useState('');
+  const [essayRubric, setEssayRubric] = useState('');
+  const [essayLevel, setEssayLevel] = useState(3);
+  const appendEssay = useMutation({
+    mutationFn: () =>
+      appendEssayQuestionToGeneratedExam(creds, {
+        examId,
+        promptTex: essayPrompt.trim(),
+        explanationTex: essayRubric.trim(),
+        level: essayLevel,
+      }),
+    onSuccess: async (res) => {
+      setAddEssayOpen(false);
+      setEssayPrompt('');
+      setEssayRubric('');
+      setEssayLevel(3);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['teacherAnswerKey', scope, examId] }),
+        queryClient.invalidateQueries({ queryKey: ['teacherBankExams', scope] }),
+      ]);
+      Alert.alert('Đã thêm câu Tự luận', `Đã chèn Câu ${res.position} vào cuối đề.`);
+    },
+    onError: (err) => Alert.alert('Chưa thêm được câu Tự luận', errorMessage(err)),
+  });
 
   if (!teacherAuth) {
     return (
@@ -121,13 +147,45 @@ export default function TeacherExamScreen() {
             {answerKey.data.answers.map((answer) => (
               <Text key={answer.position} style={styles.line}>
                 Câu {answer.position} ({QUESTION_TYPE_LABELS[answer.questionType] ?? answer.questionType}, mức{' '}
-                {answer.level}): {answer.answer || '—'}
+                {answer.level}): {answer.questionType === 'essay' ? 'Tự luận' : answer.answer || '—'}
                 {answer.lesson ? ` · ${answer.lesson}` : ''}
               </Text>
             ))}
           </Card>
         )
       ) : null}
+
+      {!addEssayOpen ? (
+        <PrimaryButton title="+ Thêm câu Tự luận" onPress={() => setAddEssayOpen(true)} />
+      ) : (
+        <Card>
+          <Text style={styles.title}>Thêm câu Tự luận vào cuối đề</Text>
+          <View style={styles.rowBetween}>
+            {[1, 2, 3, 4].map((lv) => (
+              <Chip key={lv} label={`Mức ${lv}`} active={essayLevel === lv} onPress={() => setEssayLevel(lv)} />
+            ))}
+          </View>
+          <Field label="Đề bài Tự luận (TeX) *" value={essayPrompt} onChangeText={setEssayPrompt} multiline />
+          <Field
+            label="Đáp án & Thang điểm chấm *"
+            value={essayRubric}
+            onChangeText={setEssayRubric}
+            placeholder="Vd: Tìm đúng q = 3: 0,5đ · Kết luận đúng: 0,5đ"
+            multiline
+          />
+          <Text style={styles.muted}>
+            Ghi vắn tắt các ý và thang điểm (vd: Tìm đúng q = 3: 0,5đ) để in lời giải và hỗ trợ AI chấm bài.
+          </Text>
+          <PrimaryButton
+            title={appendEssay.isPending ? 'Đang thêm…' : 'Lưu câu Tự luận vào đề'}
+            disabled={appendEssay.isPending || essayPrompt.trim().length < 3 || essayRubric.trim().length < 2}
+            onPress={() => appendEssay.mutate()}
+          />
+          <Pressable onPress={() => setAddEssayOpen(false)} style={{ alignItems: 'center', paddingVertical: 6 }}>
+            <Text style={styles.muted}>Hủy</Text>
+          </Pressable>
+        </Card>
+      )}
 
       <Pressable
         disabled={remove.isPending}

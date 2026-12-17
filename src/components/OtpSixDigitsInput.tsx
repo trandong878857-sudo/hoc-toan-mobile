@@ -1,189 +1,184 @@
-import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputKeyPressEvent,
 } from 'react-native';
 import { ACCENT } from './PrimaryButton';
 
-export interface OtpSixDigitsInputProps {
+export type OtpSixDigitsInputProps = {
   value: string;
-  onChange: (next: string) => void;
+  onChangeText: (next: string) => void;
   onComplete?: (code: string) => void;
   disabled?: boolean;
-  hasError?: boolean;
+  error?: boolean;
   autoFocus?: boolean;
-  ariaLabel?: string;
-}
-
-const digitsOf = (raw: string) => raw.replace(/\D/g, '');
-const toCells = (raw: string) => {
-  const digits = digitsOf(raw).slice(0, 6).split('');
-  return Array.from({ length: 6 }, (_, i) => digits[i] ?? '');
 };
 
-// Cụm 6 ô nhập mã xác thực dùng chung các màn OTP mobile, đồng bộ trải
-// nghiệm với web: dán/tự điền rải đều 6 ô, Backspace lùi xóa ô trước,
-// đủ 6 số tự xác thực một lần cho mỗi mã (chốt chống gọi lặp khi sai).
+const SLOT_COUNT = 6;
+
+export function extractOtpDigits(raw: string): string {
+  return raw.replace(/\D/g, '').slice(0, SLOT_COUNT);
+}
+
+/**
+ * Cụm 6 ô nhập mã xác thực OTP tối giản trên React Native:
+ * - Tự co giãn theo useWindowDimensions() để nhịp "3 ô – · – 3 ô" luôn nằm gọn trên 1 hàng kể cả màn 320px.
+ * - Hỗ trợ dán mã có khoảng trắng/gạch ngang ("482 915", "482-915"), iOS oneTimeCode & Android sms-otp.
+ * - Tự động gọi onComplete 1 lần khi đủ 6 số hợp lệ (có chốt chống gọi lặp nếu mã sai).
+ */
 export function OtpSixDigitsInput({
   value,
-  onChange,
+  onChangeText,
   onComplete,
   disabled = false,
-  hasError = false,
+  error = false,
   autoFocus = false,
-  ariaLabel = 'Mã xác thực 6 số',
 }: OtpSixDigitsInputProps) {
-  const [cells, setCells] = useState<string[]>(() => toCells(value));
-  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-  const [errorFor, setErrorFor] = useState<string | null>(null);
-  const inputRefs = useRef<Array<ComponentRef<typeof TextInput> | null>>([]);
-  const lastSubmittedCodeRef = useRef<string | null>(null);
-  const cellsRef = useRef(cells);
-  cellsRef.current = cells;
-  const shake = useRef(new Animated.Value(0)).current;
+  const { width } = useWindowDimensions();
+  const cleanValue = extractOtpDigits(value);
+  const slots = Array.from({ length: SLOT_COUNT }, (_, idx) => cleanValue[idx] ?? '');
+  const inputRefs = useRef<(React.ComponentRef<typeof TextInput> | null)[]>([]);
+  const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
+  const lastCompletedRef = useRef<string>('');
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+
+  // Tính toán kích thước ô vừa khít 1 hàng kể cả màn hình 320px (padding ngang + gap + separator)
+  const gap = width < 360 ? 5 : 8;
+  const sepWidth = width < 360 ? 12 : 16;
+  const available = Math.max(240, width - 72 - gap * 6 - sepWidth);
+  const boxWidth = Math.max(34, Math.min(46, Math.floor(available / SLOT_COUNT)));
+  const boxHeight = Math.max(44, Math.min(54, Math.round(boxWidth * 1.18)));
 
   useEffect(() => {
-    const external = digitsOf(value).slice(0, 6);
-    if (external !== cellsRef.current.join('')) {
-      setCells(toCells(external));
-      if (!external) lastSubmittedCodeRef.current = null;
-    }
-  }, [value]);
-
-  useEffect(() => {
-    if (hasError && value.length === 6) {
-      setErrorFor(value);
-      Animated.sequence([
-        Animated.timing(shake, { toValue: -4, duration: 55, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: 4, duration: 70, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: -2, duration: 50, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: 0, duration: 45, useNativeDriver: true }),
-      ]).start();
-    }
-    if (!hasError) setErrorFor(null);
-  }, [hasError, value, shake]);
-
-  useEffect(() => {
-    if (autoFocus && !disabled) inputRefs.current[0]?.focus();
-    // Chỉ tự focus lần đầu hiện cụm ô.
+    if (!autoFocus || disabled) return;
+    const idx = Math.min(cleanValue.length, SLOT_COUNT - 1);
+    const t = setTimeout(() => {
+      inputRefs.current[idx]?.focus();
+    }, 120);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autoFocus]);
 
-  const showError = hasError && errorFor !== null && errorFor === cells.join('');
+  useEffect(() => {
+    if (!error) return;
+    shakeAnim.setValue(0);
+    Animated.sequence([
+      Animated.timing(shakeAnim, { toValue: -6, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 6, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -4, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 55, useNativeDriver: true }),
+    ]).start();
+  }, [error, shakeAnim]);
 
-  const focusCell = (index: number) => {
-    inputRefs.current[Math.max(0, Math.min(5, index))]?.focus();
-  };
-
-  const commit = (next: string[], focusIndex?: number) => {
-    setCells(next);
-    cellsRef.current = next;
-    const code = next.join('');
-    onChange(code);
-    if (focusIndex !== undefined) focusCell(focusIndex);
-    if (code.length === 6 && next.every(Boolean) && lastSubmittedCodeRef.current !== code) {
-      lastSubmittedCodeRef.current = code;
-      onComplete?.(code);
-    }
-  };
-
-  const handleChangeText = (index: number, raw: string) => {
-    const digits = digitsOf(raw);
-    if (digits.length > 1) {
-      // Dán hoặc tự điền cả chuỗi vào một ô: đủ 6 số điền trọn từ đầu,
-      // ít hơn thì rải từ ô đang đứng sang các ô kế tiếp.
-      if (digits.length >= 6) {
-        commit(toCells(digits), 5);
-      } else {
-        const next = [...cellsRef.current];
-        digits
-          .slice(0, 6 - index)
-          .split('')
-          .forEach((digit, offset) => {
-            next[index + offset] = digit;
-          });
-        commit(next, Math.min(5, index + digits.length - 1));
-      }
+  useEffect(() => {
+    if (cleanValue.length < SLOT_COUNT) {
+      lastCompletedRef.current = '';
       return;
     }
-    if (digits.length === 1) {
-      const next = [...cellsRef.current];
-      next[index] = digits;
-      commit(next, index + 1);
-      return;
-    }
-    if (cellsRef.current[index]) {
-      const next = [...cellsRef.current];
+    if (disabled || !onCompleteRef.current) return;
+    if (lastCompletedRef.current === cleanValue) return;
+    lastCompletedRef.current = cleanValue;
+    onCompleteRef.current(cleanValue);
+  }, [cleanValue, disabled]);
+
+  const focusBox = (idx: number) => {
+    const target = Math.max(0, Math.min(SLOT_COUNT - 1, idx));
+    inputRefs.current[target]?.focus();
+  };
+
+  const handleChange = (index: number, raw: string) => {
+    if (disabled) return;
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) {
+      const next = [...slots];
       next[index] = '';
-      commit(next);
-    }
-  };
-
-  const handleKeyPress = (
-    index: number,
-    event: TextInputKeyPressEvent,
-  ) => {
-    if (event.nativeEvent.key !== 'Backspace') return;
-    if (!cellsRef.current[index] && index > 0) {
-      const next = [...cellsRef.current];
-      next[index - 1] = '';
-      commit(next, index - 1);
-    }
-  };
-
-  const handleFocus = (index: number) => {
-    const firstEmpty = cellsRef.current.findIndex((cell) => !cell);
-    if (firstEmpty !== -1 && index > firstEmpty && !cellsRef.current[index]) {
-      focusCell(firstEmpty);
+      onChangeText(next.join(''));
       return;
     }
-    setFocusedIndex(index);
+    if (digits.length > 1) {
+      const origin = digits.length >= 4 ? 0 : index;
+      const next = [...slots];
+      for (let i = 0; i < digits.length && origin + i < SLOT_COUNT; i += 1) {
+        next[origin + i] = digits[i]!;
+      }
+      const joined = next.join('').slice(0, SLOT_COUNT);
+      onChangeText(joined);
+      focusBox(Math.min(SLOT_COUNT - 1, origin + digits.length));
+      return;
+    }
+    const next = [...slots];
+    next[index] = digits[0]!;
+    onChangeText(next.join(''));
+    if (index < SLOT_COUNT - 1) focusBox(index + 1);
+  };
+
+  const handleKeyPress = (index: number, e: TextInputKeyPressEvent) => {
+    if (disabled) return;
+    if (e.nativeEvent.key === 'Backspace') {
+      if (!slots[index] && index > 0) {
+        const next = [...slots];
+        next[index - 1] = '';
+        onChangeText(next.join(''));
+        focusBox(index - 1);
+      }
+    }
   };
 
   return (
     <Animated.View
-      style={[styles.row, disabled && styles.disabled, { transform: [{ translateX: shake }] }]}
-      accessibilityLabel={ariaLabel}
+      style={[
+        styles.row,
+        { gap, transform: [{ translateX: shakeAnim }] },
+        disabled && styles.rowDisabled,
+      ]}
+      accessibilityRole="none"
     >
-      {cells.map((cell, index) => (
-        <Fragment key={index}>
-          {index === 3 ? (
-            <Text style={styles.separator} accessibilityElementsHidden>
-              ·
-            </Text>
-          ) : null}
-          <TextInput
-            ref={(el) => {
-              inputRefs.current[index] = el;
-            }}
-            style={[
-              styles.input,
-              cell ? styles.inputFilled : null,
-              focusedIndex === index ? styles.inputFocused : null,
-              showError ? styles.inputError : null,
-            ]}
-            value={cell}
-            editable={!disabled}
-            keyboardType="number-pad"
-            autoComplete={index === 0 ? 'one-time-code' : 'off'}
-            textContentType={index === 0 ? 'oneTimeCode' : 'none'}
-            autoCapitalize="none"
-            autoCorrect={false}
-            selectTextOnFocus
-            accessibilityLabel={`Chữ số thứ ${index + 1} của mã xác thực 6 số`}
-            onChangeText={(text) => handleChangeText(index, text)}
-            onKeyPress={(event) => handleKeyPress(index, event)}
-            onFocus={() => handleFocus(index)}
-            onBlur={() =>
-              setFocusedIndex((current) => (current === index ? null : current))
-            }
-          />
-        </Fragment>
-      ))}
+      {slots.map((digit, index) => {
+        const focused = focusedIdx === index;
+        const filled = digit.length === 1;
+        return (
+          <Fragment key={index}>
+            {index === 3 ? (
+              <Text style={[styles.separator, { width: sepWidth }]} accessible={false}>
+                ·
+              </Text>
+            ) : null}
+            <TextInput
+              ref={(el) => {
+                inputRefs.current[index] = el;
+              }}
+              value={digit}
+              editable={!disabled}
+              keyboardType="number-pad"
+              returnKeyType={index === SLOT_COUNT - 1 ? 'done' : 'next'}
+              maxLength={SLOT_COUNT}
+              textContentType={Platform.OS === 'ios' ? 'oneTimeCode' : undefined}
+              autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
+              selectTextOnFocus
+              accessibilityLabel={`Chữ số thứ ${index + 1} của mã 6 số`}
+              onFocus={() => setFocusedIdx(index)}
+              onBlur={() => setFocusedIdx((cur) => (cur === index ? null : cur))}
+              onChangeText={(text) => handleChange(index, text)}
+              onKeyPress={(e) => handleKeyPress(index, e)}
+              style={[
+                styles.box,
+                { width: boxWidth, height: boxHeight },
+                filled && styles.boxFilled,
+                focused && styles.boxFocused,
+                error && styles.boxError,
+              ]}
+            />
+          </Fragment>
+        );
+      })}
     </Animated.View>
   );
 }
@@ -193,27 +188,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    width: '100%',
     paddingVertical: 4,
   },
-  disabled: { opacity: 0.6 },
-  separator: { color: '#5a665e', fontSize: 20, fontWeight: '700' },
-  input: {
-    flex: 1,
-    maxWidth: 46,
-    height: 54,
-    padding: 0,
+  rowDisabled: {
+    opacity: 0.58,
+  },
+  separator: {
     textAlign: 'center',
     fontSize: 22,
     fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    color: '#17211b',
-    backgroundColor: '#fff',
-    borderWidth: 1.5,
-    borderColor: '#c9d4ca',
-    borderRadius: 12,
+    color: '#7a877f',
   },
-  inputFilled: { backgroundColor: '#eef5f1', borderColor: '#7fae9c' },
-  inputFocused: { borderColor: ACCENT, transform: [{ translateY: -1 }] },
-  inputError: { borderColor: '#B3261E' },
+  box: {
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#cfd8d1',
+    backgroundColor: '#ffffff',
+    color: '#1c2420',
+    fontSize: 21,
+    fontWeight: '800',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    padding: 0,
+  },
+  boxFilled: {
+    backgroundColor: '#f1f8f4',
+    borderColor: '#5da68a',
+  },
+  boxFocused: {
+    borderColor: ACCENT,
+    borderWidth: 2,
+    transform: [{ translateY: -1 }],
+  },
+  boxError: {
+    borderColor: '#c0392b',
+    backgroundColor: '#fdf3f2',
+  },
 });

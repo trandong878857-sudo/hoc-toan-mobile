@@ -28,6 +28,7 @@ import {
 } from '../../components/ui';
 import {
   adminGrantShuffleCredits,
+  aiPreprocessTexShuffle,
   analyzeDocxBase64Shuffle,
   analyzeTexShuffle,
   buildShuffleFileUrl,
@@ -98,8 +99,8 @@ Tìm nghiệm của phương trình $4x + 1 = 0$ (viết dưới dạng số th�
 const FILE_PICKER_HTML = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/></head>
 <body style="margin:0;padding:0;background:transparent;overflow:hidden;">
 <label style="display:flex;align-items:center;justify-content:center;height:46px;border-radius:10px;border:1.5px dashed #0B6B4F;background:#eef6f2;color:#0B6B4F;font-family:-apple-system,Roboto,sans-serif;font-size:14px;font-weight:700;cursor:pointer;">
-  📂 Chọn tệp đề (.docx hoặc .tex) từ máy
-  <input id="f" type="file" style="display:none"/>
+  📂 Chọn tệp đề (.doc, .docx hoặc .tex) từ máy
+  <input id="f" type="file" accept=".doc,.docx,.tex,.txt,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none"/>
 </label>
 <script>
 document.getElementById('f').addEventListener('change', function(ev) {
@@ -108,9 +109,9 @@ document.getElementById('f').addEventListener('change', function(ev) {
   var name = file.name || 'de-goc';
   var lower = name.toLowerCase();
   var isTex = lower.endsWith('.tex') || lower.endsWith('.txt');
-  var isDocx = lower.endsWith('.docx');
+  var isDocx = lower.endsWith('.docx') || lower.endsWith('.doc');
   if (!isTex && !isDocx) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'error', name: name, size: file.size, message: '"' + name + '" — chỉ nhận tệp đề Word (.docx), LaTeX (.tex) hoặc văn bản (.txt).' }));
+    window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'error', name: name, size: file.size, message: '"' + name + '" — chỉ nhận tệp đề Word (.doc, .docx), LaTeX (.tex) hoặc văn bản (.txt).' }));
     ev.target.value = '';
     return;
   }
@@ -129,6 +130,39 @@ document.getElementById('f').addEventListener('change', function(ev) {
   ev.target.value = '';
 });
 </script></body></html>`;
+
+function sanitizeUiMsg(raw: string): string {
+  return raw
+    .replace(/%%\s*HTGRAPH_\d+\s*%%/g, 'hình vẽ')
+    .replace(/\bstemTex\b|\boptionsTex\b|\bstatementsTex\b/g, 'nội dung câu hỏi')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function escapeHtmlAttr(v: string): string {
+  return v
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function buildSepayPostHtml(checkoutUrl: string, fields: Record<string, string | number>): string {
+  const inputs = Object.entries(fields)
+    .map(([k, v]) => `<input type="hidden" name="${escapeHtmlAttr(k)}" value="${escapeHtmlAttr(String(v))}" />`)
+    .join('\n');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
+<body style="font-family:-apple-system,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:90vh;color:#1c2420;background:#f8faf8;text-align:center;">
+  <div>
+    <p style="font-weight:700;font-size:15px;">Đang chuyển sang cổng thanh toán SePay…</p>
+    <form id="sepayPgForm" action="${escapeHtmlAttr(checkoutUrl)}" method="POST">
+      ${inputs}
+      <noscript><button type="submit">Tiếp tục thanh toán</button></noscript>
+    </form>
+  </div>
+  <script>setTimeout(function(){var f=document.getElementById('sepayPgForm');if(f)f.submit();},120);</script>
+</body></html>`;
+}
 
 function normalizeTruthChars(ans: string): string[] {
   const chars: string[] = [];
@@ -159,6 +193,9 @@ export default function TeacherShuffleScreen() {
   const [texConfirmed, setTexConfirmed] = useState(false);
 
   const [analyzing, setAnalyzing] = useState(false);
+  const [aiPreprocessing, setAiPreprocessing] = useState(false);
+  const [originalTexBeforeAi, setOriginalTexBeforeAi] = useState<string | null>(null);
+  const [manualReviewedKeys, setManualReviewedKeys] = useState<Record<string, boolean>>({});
   const [analyzeErr, setAnalyzeErr] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<ShuffleAnalyzeResponse | null>(null);
   const [editedAnswers, setEditedAnswers] = useState<Record<string, string[]>>({});
@@ -182,12 +219,15 @@ export default function TeacherShuffleScreen() {
   const [unlocking, setUnlocking] = useState(false);
   const [activeVerIdx, setActiveVerIdx] = useState(0);
 
-  // Modal nạp VietQR SePay
+  // Modal nạp VietQR / cổng SePay PG
   const [payOpen, setPayOpen] = useState(false);
+  const [sepayWebViewOpen, setSepayWebViewOpen] = useState(false);
   const [selectedPkgId, setSelectedPkgId] = useState('pack10');
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [activeOrder, setActiveOrder] = useState<ShuffleActiveOrder | null>(null);
   const pendingUrlRef = useRef<string | null>(null);
+  const lastAnalyzedTexRef = useRef<string>('');
+  const sepayHandledReturnRef = useRef<boolean>(false);
 
   // Admin panel cho Owner ngay trên điện thoại
   const [adminOpen, setAdminOpen] = useState(false);
@@ -240,31 +280,119 @@ export default function TeacherShuffleScreen() {
     }
     setEditedAnswers(ans);
     setAnswersModified(false);
+    setManualReviewedKeys({});
     setSelectedParts(partsSel);
     setExpandedParts(exp);
     setTexConfirmed(!isTex);
   };
 
-  const handleAnalyzeTex = async (raw: string, fName: string) => {
-    if (!raw.trim()) {
-      Alert.alert('Thiếu nội dung LaTeX', 'Hãy chọn tệp .tex hoặc dán mã nguồn LaTeX vào ô bên dưới.');
+  const missingAnswerCount = useMemo(() => {
+    if (!analysis) return 0;
+    let miss = 0;
+    for (const p of analysis.parts) {
+      if (p.kind === 'essay') continue;
+      const arr = editedAnswers[p.part] ?? [];
+      for (let i = 0; i < p.count; i++) {
+        const val = (arr[i] ?? '').trim();
+        if (p.kind === 'truefalse') {
+          const chars = normalizeTruthChars(val);
+          if (chars.some((c) => !c)) miss += 1;
+        } else if (!val) {
+          miss += 1;
+        }
+      }
+    }
+    return miss;
+  }, [analysis, editedAnswers]);
+
+  const aiUnreviewedCount = useMemo(() => {
+    if (!analysis || mode !== 'tex') return 0;
+    let cnt = 0;
+    for (const p of analysis.parts) {
+      p.questions.forEach((q, qi) => {
+        if (q.answer_source === 'ai_suggested' && !manualReviewedKeys[`${p.part}:${qi + 1}`]) {
+          cnt += 1;
+        }
+      });
+    }
+    return cnt;
+  }, [analysis, mode, manualReviewedKeys]);
+
+  const handleAiPreprocessTex = async (aiMode: 'auto' | 'solve_missing' | 'full_normalize') => {
+    if (mode !== 'tex') return;
+    if (!texSource.trim()) {
+      Alert.alert('Thiếu nội dung LaTeX', 'Hãy chọn tệp .tex hoặc dán mã nguồn LaTeX vào ô bên dưới trước khi gọi AI.');
       return;
     }
-    setAnalyzing(true);
+    setAiPreprocessing(true);
     setAnalyzeErr(null);
-    setAnalysis(null);
     setShuffleRes(null);
     setJobUnlocked(false);
     try {
-      const res = await analyzeTexShuffle(creds, { texSource: raw, fileName: fName });
+      const res = await aiPreprocessTexShuffle(creds, texSource, texName, aiMode);
+      if (res.normalized_tex && res.normalized_tex.trim()) {
+        setOriginalTexBeforeAi((prev) => prev ?? texSource);
+        lastAnalyzedTexRef.current = res.normalized_tex;
+        setTexSource(res.normalized_tex);
+      }
       setAnalysis(res);
       initFromAnalysis(res, true);
+      setTexConfirmed(false);
+      const solvedCnt = res.ai_solved_count ?? 0;
+      Alert.alert(
+        res.ai_mode_used === 'full_normalize' ? 'AI đã chuẩn hóa cấu trúc đề' : 'AI đã giải gợi ý đáp án',
+        solvedCnt > 0
+          ? `AI gợi ý ${solvedCnt} câu viền cam — hãy rà soát và bật xác nhận trước khi trộn.`
+          : `Đã chuẩn hóa ${res.total_questions} câu LaTeX — hãy rà soát và bật xác nhận trước khi trộn.`,
+      );
     } catch (err) {
       setAnalyzeErr(errorMessage(err));
     } finally {
-      setAnalyzing(false);
+      setAiPreprocessing(false);
     }
   };
+
+  const handleAnalyzeTex = useCallback(
+    async (raw: string, fName: string, silent = false) => {
+      if (!raw.trim()) {
+        if (!silent) {
+          Alert.alert('Thiếu nội dung LaTeX', 'Hãy chọn tệp .tex hoặc dán mã nguồn LaTeX vào ô bên dưới.');
+        }
+        return;
+      }
+      lastAnalyzedTexRef.current = raw;
+      setAnalyzing(true);
+      setAnalyzeErr(null);
+      setShuffleRes(null);
+      setJobUnlocked(false);
+      try {
+        const res = await analyzeTexShuffle(creds, { texSource: raw, fileName: fName });
+        setAnalysis(res);
+        initFromAnalysis(res, true);
+      } catch (err) {
+        setAnalyzeErr(sanitizeUiMsg(errorMessage(err)));
+      } finally {
+        setAnalyzing(false);
+      }
+    },
+    [creds],
+  );
+
+  // Tự động chạy phân tích bằng Code sau khi dừng gõ/dán trong ô LaTeX 400ms
+  useEffect(() => {
+    if (mode !== 'tex') return;
+    if (!texSource.trim()) {
+      lastAnalyzedTexRef.current = '';
+      setAnalysis(null);
+      setAnalyzeErr(null);
+      return;
+    }
+    if (texSource === lastAnalyzedTexRef.current) return;
+    const timer = setTimeout(() => {
+      void handleAnalyzeTex(texSource, texName, true);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [mode, texSource, texName, handleAnalyzeTex]);
 
   const handleAnalyzeDocx = async (b64: string, fName: string) => {
     setAnalyzing(true);
@@ -294,13 +422,15 @@ export default function TeacherShuffleScreen() {
         message?: string;
       };
       if (msg.kind === 'error') {
-        Alert.alert('Tệp không đúng định dạng', msg.message ?? 'Chỉ nhận tệp .docx, .tex hoặc .txt.');
+        Alert.alert('Tệp không đúng định dạng', msg.message ?? 'Chỉ nhận tệp .doc, .docx, .tex hoặc .txt.');
       } else if (msg.kind === 'tex') {
         setMode('tex');
         const txt = msg.text ?? '';
+        lastAnalyzedTexRef.current = txt;
         setTexName(msg.name);
         setTexSource(txt);
-        void handleAnalyzeTex(txt, msg.name);
+        setOriginalTexBeforeAi(null);
+        void handleAnalyzeTex(txt, msg.name, false);
       } else {
         setMode('docx');
         const b64 = msg.base64 ?? '';
@@ -319,6 +449,7 @@ export default function TeacherShuffleScreen() {
       next[qIdx] = val;
       return { ...prev, [partKey]: next };
     });
+    setManualReviewedKeys((prev) => ({ ...prev, [`${partKey}:${qIdx + 1}`]: true }));
     setAnswersModified(true);
   };
 
@@ -346,8 +477,13 @@ export default function TeacherShuffleScreen() {
       return;
     }
 
+    const essayPartNums = new Set(
+      analysis.parts
+        .filter((p) => p.kind === 'essay')
+        .map((p) => PART_NUM_BY_KEY[p.part] ?? p.part),
+    );
     const activePartNums = Object.entries(selectedParts)
-      .filter(([, on]) => on)
+      .filter(([num, on]) => on && !essayPartNums.has(num))
       .map(([num]) => Number(num));
 
     const akPayload: Record<string, string[]> = {};
@@ -452,6 +588,52 @@ export default function TeacherShuffleScreen() {
     }
   };
 
+  const completePaidOrderFlow = useCallback(
+    async (paidOrder: ShuffleActiveOrder) => {
+      setSepayWebViewOpen(false);
+      setPayOpen(false);
+      setActiveOrder(null);
+      await refreshStatus();
+      const waiting = pendingUrlRef.current;
+      pendingUrlRef.current = null;
+      if (waiting && shuffleRes) {
+        const kind = shuffleRes.source_format === 'tex' || mode === 'tex' ? 'tex' : 'docx';
+        const ur = await unlockShuffleJob(creds, kind, shuffleRes.job_id);
+        if (ur.unlocked) {
+          setJobUnlocked(true);
+          await refreshStatus();
+          await Linking.openURL(waiting);
+          return;
+        }
+      }
+      Alert.alert('Thanh toán thành công', `Đã cộng +${paidOrder.credits} lượt tải đề trộn vào tài khoản.`);
+    },
+    [creds, mode, refreshStatus, shuffleRes],
+  );
+
+  const checkSepayReturnStatus = useCallback(
+    async (order: ShuffleActiveOrder) => {
+      for (let i = 0; i < 6; i += 1) {
+        try {
+          const st = await getShuffleOrderStatus(creds, order.orderCode);
+          if (st.status === 'paid') {
+            await completePaidOrderFlow(order);
+            return;
+          }
+        } catch {
+          // thử lại
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      await refreshStatus();
+      Alert.alert(
+        'Đang chờ xác nhận SePay',
+        `Đơn ${order.orderCode} đang được SePay xử lý — số dư lượt sẽ tự động cộng sau vài giây.`,
+      );
+    },
+    [completePaidOrderFlow, creds, refreshStatus],
+  );
+
   // Poll trạng thái thanh toán VietQR / SePay mỗi 2.5 giây
   useEffect(() => {
     if (!payOpen || !activeOrder) return;
@@ -463,22 +645,7 @@ export default function TeacherShuffleScreen() {
         if (st.status === 'paid') {
           cancelled = true;
           clearInterval(timer);
-          setPayOpen(false);
-          setActiveOrder(null);
-          await refreshStatus();
-          const waiting = pendingUrlRef.current;
-          pendingUrlRef.current = null;
-          if (waiting && shuffleRes) {
-            const kind = shuffleRes.source_format === 'tex' || mode === 'tex' ? 'tex' : 'docx';
-            const ur = await unlockShuffleJob(creds, kind, shuffleRes.job_id);
-            if (ur.unlocked) {
-              setJobUnlocked(true);
-              await refreshStatus();
-              await Linking.openURL(waiting);
-              return;
-            }
-          }
-          Alert.alert('Thanh toán thành công', `Đã cộng +${activeOrder.credits} lượt tải đề trộn vào tài khoản.`);
+          await completePaidOrderFlow(activeOrder);
         }
       } catch {
         // chờ lần poll tiếp theo
@@ -488,7 +655,7 @@ export default function TeacherShuffleScreen() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [payOpen, activeOrder, creds, refreshStatus, shuffleRes, mode]);
+  }, [payOpen, activeOrder, creds, completePaidOrderFlow]);
 
   const handleSaveAdmin = async () => {
     if (!adminOverview) return;
@@ -653,20 +820,22 @@ export default function TeacherShuffleScreen() {
       {/* Chọn chế độ Word hoặc LaTeX */}
       <View style={styles.chipRow}>
         <Chip
-          label="∑ LaTeX (.tex — ex_test & Tự do)"
-          active={mode === 'tex'}
-          onPress={() => {
-            setMode('tex');
-            setAnalysis(null);
-            setShuffleRes(null);
-          }}
-        />
-        <Chip
-          label="📄 Word (.docx)"
+          label="📄 Đề Word (.doc, .docx)"
           active={mode === 'docx'}
           onPress={() => {
             setMode('docx');
             setAnalysis(null);
+            setAnalyzeErr(null);
+            setShuffleRes(null);
+          }}
+        />
+        <Chip
+          label="∑ Đề LaTeX (.tex)"
+          active={mode === 'tex'}
+          onPress={() => {
+            setMode('tex');
+            setAnalysis(null);
+            setAnalyzeErr(null);
             setShuffleRes(null);
           }}
         />
@@ -689,12 +858,14 @@ export default function TeacherShuffleScreen() {
           <View style={{ gap: 8 }}>
             <View style={styles.chipRow}>
               <Chip
-                label="⚡ Nạp mẫu ex_test thử nhanh"
+                label="⚡ Nạp mẫu thử"
                 active={false}
                 onPress={() => {
+                  lastAnalyzedTexRef.current = SAMPLE_TEX_DEMO;
                   setTexSource(SAMPLE_TEX_DEMO);
                   setTexName('de-mau-ex-test.tex');
-                  void handleAnalyzeTex(SAMPLE_TEX_DEMO, 'de-mau-ex-test.tex');
+                  setOriginalTexBeforeAi(null);
+                  void handleAnalyzeTex(SAMPLE_TEX_DEMO, 'de-mau-ex-test.tex', false);
                 }}
               />
             </View>
@@ -703,35 +874,108 @@ export default function TeacherShuffleScreen() {
               numberOfLines={6}
               value={texSource}
               onChangeText={setTexSource}
-              placeholder="Hoặc dán trực tiếp mã nguồn LaTeX (.tex) vào đây…"
+              placeholder="Hoặc dán trực tiếp mã nguồn LaTeX (.tex) vào đây — hệ thống tự phân tích ngay sau khi dừng gõ…"
               placeholderTextColor="#9aa39c"
               style={styles.texInput}
             />
-            <PrimaryButton
-              title={analyzing ? 'Đang phân tích đề LaTeX…' : 'Phân tích & Xem trước đề LaTeX'}
-              onPress={() => void handleAnalyzeTex(texSource, texName)}
-              disabled={analyzing || !texSource.trim()}
-            />
+            {analyzing ? <Text style={styles.muted}>⏳ Đang tự động phân tích mã LaTeX…</Text> : null}
           </View>
         ) : docxName ? (
           <Text style={styles.muted}>Đã chọn tệp Word: {docxName}</Text>
         ) : (
-          <Text style={styles.muted}>Bấm nút chọn tệp ở trên để nạp đề gốc .docx từ điện thoại / iCloud / Google Drive.</Text>
+          <Text style={styles.muted}>Bấm nút chọn tệp ở trên để nạp đề gốc Word (.doc, .docx) từ điện thoại / iCloud / Google Drive.</Text>
         )}
 
-        {analyzeErr ? <ErrorState message={analyzeErr} /> : null}
+        {analyzeErr ? (
+          <View style={{ gap: 8 }}>
+            <ErrorState message={sanitizeUiMsg(analyzeErr)} />
+            {mode === 'tex' && texSource.trim() ? (
+              <PrimaryButton
+                title={aiPreprocessing ? 'AI đang chuẩn hóa…' : '✨ Chuẩn hóa cấu trúc & Đề xuất đáp án bằng AI'}
+                onPress={() => void handleAiPreprocessTex('full_normalize')}
+                disabled={aiPreprocessing || analyzing}
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         {analysis ? (
           <View style={{ gap: 10, marginTop: 8 }}>
+            {mode === 'tex' ? (() => {
+              const hasStructuralIssue =
+                Boolean(analysis.needs_ai_normalize) ||
+                analysis.total_questions === 0 ||
+                (analysis.warnings ?? []).some(
+                  (w) =>
+                    w.includes('ngữ liệu dùng chung') ||
+                    w.includes('gộp nhiều câu') ||
+                    w.includes('không đủ 4 phương án') ||
+                    w.includes('chưa đủ 4 phương án') ||
+                    w.includes('không đủ 4 mệnh đề'),
+                );
+              const needsAiBox = hasStructuralIssue || missingAnswerCount > 0;
+              if (!needsAiBox && originalTexBeforeAi === null) return null;
+              return (
+                <View style={styles.aiToolbar}>
+                  {needsAiBox ? (
+                    <>
+                      <Text style={styles.aiToolbarWarn}>
+                        {hasStructuralIssue
+                          ? `⚠️ Đã nhận diện ${analysis.total_questions} câu — đề lệch cấu trúc hoặc có ngữ liệu ngoài câu${missingAnswerCount > 0 ? `, thiếu ${missingAnswerCount} đáp án` : ''}.`
+                          : `⚠️ Đã nhận diện ${analysis.total_questions} câu — còn thiếu đáp án ở ${missingAnswerCount} câu.`}
+                      </Text>
+                      <PrimaryButton
+                        title={
+                          aiPreprocessing
+                            ? 'AI đang chuẩn hóa…'
+                            : '✨ Chuẩn hóa cấu trúc & Đề xuất đáp án bằng AI'
+                        }
+                        onPress={() => void handleAiPreprocessTex(hasStructuralIssue ? 'full_normalize' : 'auto')}
+                        disabled={aiPreprocessing || analyzing}
+                      />
+                    </>
+                  ) : (
+                    <Text style={styles.muted}>✓ Đã chuẩn hóa xong {analysis.total_questions} câu — kiểm tra kỹ trước khi trộn.</Text>
+                  )}
+                  {originalTexBeforeAi !== null ? (
+                    <Pressable
+                      style={[
+                        styles.undoBtn,
+                        (aiPreprocessing || analyzing) && styles.btnDisabled,
+                      ]}
+                      disabled={aiPreprocessing || analyzing}
+                      onPress={() => {
+                        const orig = originalTexBeforeAi;
+                        lastAnalyzedTexRef.current = orig;
+                        setTexSource(orig);
+                        setOriginalTexBeforeAi(null);
+                        void handleAnalyzeTex(orig, texName, false);
+                      }}
+                    >
+                      <Text style={styles.undoBtnText}>↩ Hoàn tác mã gốc</Text>
+                    </Pressable>
+                  ) : null}
+                  {typeof analysis.ai_remaining_quota === 'number' ? (
+                    <Text style={styles.muted}>Còn {analysis.ai_remaining_quota} lượt AI hôm nay</Text>
+                  ) : null}
+                </View>
+              );
+            })() : null}
+
             <View style={styles.statsBar}>
               <Text style={styles.statPill}>Tổng: {analysis.total_questions} câu</Text>
               <Text style={styles.statPill}>Công thức: {analysis.total_formulas ?? 0}</Text>
               <Text style={styles.statPill}>Hình/TikZ: {analysis.total_images ?? 0}</Text>
+              {analysis.detected_exam_code ? (
+                <Text style={styles.statPill}>Mã đề gốc: {analysis.detected_exam_code}</Text>
+              ) : null}
             </View>
 
-            {analysis.warnings?.map((w, idx) => (
-              <Text key={idx} style={styles.warnText}>• {w}</Text>
-            ))}
+            {mode === 'docx'
+              ? analysis.warnings?.map((w, idx) => (
+                  <Text key={idx} style={styles.warnText}>• {sanitizeUiMsg(w)}</Text>
+                ))
+              : null}
 
             {analysis.parts.map((part) => {
               const partAns = editedAnswers[part.part] ?? [];
@@ -747,10 +991,18 @@ export default function TeacherShuffleScreen() {
 
                   {part.questions.map((q, qi) => {
                     const curVal = partAns[qi] ?? '';
+                    const inAiSolved = Boolean(analysis.ai_solved_keys?.[part.part]?.includes(q.index));
+                    const isAi =
+                      mode === 'tex' &&
+                      (q.answer_source === 'ai_suggested' || inAiSolved) &&
+                      !manualReviewedKeys[`${part.part}:${qi + 1}`];
                     return (
-                      <View key={q.index} style={styles.qRow}>
+                      <View key={q.index} style={[styles.qRow, isAi && styles.qRowAi]}>
                         <View style={styles.qAnswerLine}>
-                          <Text style={styles.qLabel}>Câu {q.index}:</Text>
+                          <Text style={styles.qLabel}>
+                            Câu {q.index}
+                            {isAi ? <Text style={styles.aiBadge}> · AI đề xuất</Text> : null}:
+                          </Text>
                           {part.kind === 'mcq' ? (
                             <View style={styles.optBtns}>
                               {MCQ_LETTERS.map((lt) => {
@@ -791,9 +1043,14 @@ export default function TeacherShuffleScreen() {
                               style={styles.shortInput}
                             />
                           ) : (
-                            <Text style={styles.muted}>Tự luận</Text>
+                            <Text style={styles.essayPill}>Tự luận</Text>
                           )}
                         </View>
+                        {mode === 'tex' && q.answer_source === 'ai_suggested' && q.ai_hint ? (
+                          <View style={styles.aiHintBox}>
+                            <Text style={styles.aiHintText}>🤖 Gợi ý phép tính AI: {sanitizeUiMsg(q.ai_hint)}</Text>
+                          </View>
+                        ) : null}
                         {expanded && q.stem ? (
                           <View style={{ marginTop: 4 }}>
                             <MathContent tex={q.stem} autoHeight />
@@ -807,11 +1064,18 @@ export default function TeacherShuffleScreen() {
             })}
 
             {mode === 'tex' ? (
-              <View style={styles.switchRow}>
-                <Text style={[styles.switchLabel, { fontWeight: '700' }]}>
-                  Tôi đã xem trước đề LaTeX và xác nhận đáp án chính xác
-                </Text>
-                <Switch value={texConfirmed} onValueChange={setTexConfirmed} />
+              <View style={{ gap: 6 }}>
+                {aiUnreviewedCount > 0 ? (
+                  <Text style={styles.aiToolbarWarn}>
+                    ⚠️ Có {aiUnreviewedCount} câu do AI giải gợi ý (viền cam) — vui lòng kiểm tra kỹ trước khi bật xác nhận.
+                  </Text>
+                ) : null}
+                <View style={styles.switchRow}>
+                  <Text style={[styles.switchLabel, { fontWeight: '700' }]}>
+                    Tôi đã xem trước đề LaTeX và xác nhận đáp án chính xác
+                  </Text>
+                  <Switch value={texConfirmed} onValueChange={setTexConfirmed} />
+                </View>
               </View>
             ) : null}
           </View>
@@ -855,7 +1119,11 @@ export default function TeacherShuffleScreen() {
             <Switch value={pairStatements} disabled={!shuffleStatements} onValueChange={setPairStatements} />
           </View>
           <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Xóa dấu đáp án trên đề in học sinh</Text>
+            <Text style={styles.switchLabel}>
+              {mode === 'docx'
+                ? 'Xóa dấu đáp án (gạch chân / tô đỏ / in đậm / Đáp số) trên đề in'
+                : 'Xóa dấu đáp án (\\True / gạch chân / Đáp số) trên đề in'}
+            </Text>
             <Switch value={stripMarks} onValueChange={setStripMarks} />
           </View>
 
@@ -863,6 +1131,15 @@ export default function TeacherShuffleScreen() {
           <View style={styles.chipRow}>
             {analysis.parts.map((p) => {
               const pNum = PART_NUM_BY_KEY[p.part] ?? p.part;
+              if (p.kind === 'essay') {
+                return (
+                  <View key={p.part} style={styles.essayPill}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#5a665e' }}>
+                      🔒 Phần {p.part} Tự luận · Giữ nguyên thứ tự gốc (không trộn)
+                    </Text>
+                  </View>
+                );
+              }
               const on = Boolean(selectedParts[pNum]);
               return (
                 <Chip
@@ -987,25 +1264,88 @@ export default function TeacherShuffleScreen() {
               <LoadingState />
             ) : activeOrder ? (
               <View style={{ gap: 8, alignItems: 'center' }}>
-                <VietQrBox payload={activeOrder.qrPayload} size={196} />
-                <Text style={styles.bankLine}>
-                  {activeOrder.bankName} · STK: <Text style={styles.monoBold} selectable>{activeOrder.accountNumber}</Text>
-                </Text>
-                <Text style={styles.bankLine}>
-                  Chủ TK: <Text style={{ fontWeight: '700' }}>{activeOrder.accountHolder}</Text> · Số tiền:{' '}
-                  <Text style={{ fontWeight: '800', color: ACCENT }}>{formatVnd(activeOrder.amountVnd)}</Text>
-                </Text>
+                {activeOrder.sepayPgCheckout ? (
+                  <View style={{ width: '100%', gap: 4 }}>
+                    <PrimaryButton
+                      title={`💳 Thanh toán ngay qua cổng SePay (${formatVnd(activeOrder.amountVnd)})`}
+                      onPress={() => {
+                        sepayHandledReturnRef.current = false;
+                        setSepayWebViewOpen(true);
+                      }}
+                    />
+                    <Text style={[styles.muted, { textAlign: 'center', fontSize: 12 }]}>
+                      Hoặc quét mã VietQR dự phòng bên dưới:
+                    </Text>
+                  </View>
+                ) : null}
+                {activeOrder.qrPayload ? <VietQrBox payload={activeOrder.qrPayload} size={186} /> : null}
+                {activeOrder.accountNumber ? (
+                  <>
+                    <Text style={styles.bankLine}>
+                      {activeOrder.bankName} · STK: <Text style={styles.monoBold} selectable>{activeOrder.accountNumber}</Text>
+                    </Text>
+                    <Text style={styles.bankLine}>
+                      Chủ TK: <Text style={{ fontWeight: '700' }}>{activeOrder.accountHolder}</Text> · Số tiền:{' '}
+                      <Text style={{ fontWeight: '800', color: ACCENT }}>{formatVnd(activeOrder.amountVnd)}</Text>
+                    </Text>
+                  </>
+                ) : null}
                 <Text style={styles.bankLine}>
                   Nội dung CK bắt buộc: <Text style={styles.orderCodeBadge} selectable>{activeOrder.orderCode}</Text>
                 </Text>
                 <Text style={styles.sepayNote}>
                   {activeOrder.sepayConfigured
-                    ? '⏳ Đang chờ ngân hàng xác nhận tự động qua SePay (3–5 giây sau khi chuyển khoản, ứng dụng tự mở khóa và tải bộ đề ngay).'
+                    ? '⏳ Đang chờ SePay xác nhận tự động (3–5 giây sau khi chuyển khoản, ứng dụng tự cộng lượt và mở khóa tải ngay).'
                     : 'Sau khi chuyển khoản đúng mã đơn trên, quản trị viên sẽ xác nhận cộng lượt cho bạn.'}
                 </Text>
               </View>
             ) : null}
           </View>
+        </View>
+      </Modal>
+
+      {/* Modal WebView cổng thanh toán SePay Payment Gateway */}
+      <Modal
+        visible={sepayWebViewOpen && Boolean(activeOrder?.sepayPgCheckout)}
+        animationType="slide"
+        onRequestClose={() => setSepayWebViewOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: 44 }}>
+          <View style={[styles.partHeader, { paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#dfe5df' }]}>
+            <Text style={styles.title}>Cổng thanh toán SePay</Text>
+            <Pressable onPress={() => setSepayWebViewOpen(false)}>
+              <Text style={styles.linkText}>Đóng</Text>
+            </Pressable>
+          </View>
+          {activeOrder?.sepayPgCheckout ? (
+            <WebView
+              originWhitelist={['*']}
+              source={{
+                html: buildSepayPostHtml(
+                  activeOrder.sepayPgCheckout.checkoutUrl,
+                  activeOrder.sepayPgCheckout.fields,
+                ),
+              }}
+              onNavigationStateChange={(nav: { url?: string }) => {
+                const u = nav?.url ?? '';
+                if (!u || sepayHandledReturnRef.current) return;
+                if (u.includes('payment=success')) {
+                  sepayHandledReturnRef.current = true;
+                  setSepayWebViewOpen(false);
+                  void checkSepayReturnStatus(activeOrder);
+                } else if (u.includes('payment=cancel')) {
+                  sepayHandledReturnRef.current = true;
+                  setSepayWebViewOpen(false);
+                  Alert.alert('Đã hủy thanh toán', `Đơn ${activeOrder.orderCode} chưa bị trừ tiền.`);
+                } else if (u.includes('payment=error')) {
+                  sepayHandledReturnRef.current = true;
+                  setSepayWebViewOpen(false);
+                  Alert.alert('Thanh toán chưa thành công', 'Giao dịch gặp lỗi — bạn có thể thử lại hoặc quét mã VietQR dự phòng.');
+                }
+              }}
+              style={{ flex: 1 }}
+            />
+          ) : null}
         </View>
       </Modal>
     </Screen>
@@ -1041,6 +1381,52 @@ const styles = StyleSheet.create({
   partHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   linkText: { fontSize: 13, fontWeight: '700', color: ACCENT },
   qRow: { backgroundColor: '#f8faf8', padding: 8, borderRadius: 8 },
+  essayPill: { fontSize: 12, fontWeight: '700', color: '#5a665e', backgroundColor: '#e8eee9', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  qRowAi: { backgroundColor: 'rgba(217, 119, 6, 0.08)', borderWidth: 1.5, borderColor: '#d97706' },
+  aiBadge: { color: '#b45309', fontWeight: '800', fontSize: 12 },
+  aiHintBox: {
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: 'rgba(217, 119, 6, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(217, 119, 6, 0.45)',
+  },
+  aiHintText: { fontSize: 12, color: '#92400e', fontWeight: '600' },
+  aiActionRow: { gap: 8 },
+  aiOutlineBtn: {
+    borderWidth: 1.5,
+    borderColor: '#d97706',
+    backgroundColor: 'rgba(217, 119, 6, 0.08)',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiOutlineBtnText: { color: '#b45309', fontWeight: '800', fontSize: 14 },
+  aiToolbar: {
+    gap: 8,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(217, 119, 6, 0.08)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(217, 119, 6, 0.45)',
+  },
+  aiToolbarTitle: { fontSize: 14, fontWeight: '800', color: '#1c2420' },
+  aiToolbarWarn: { fontSize: 12.5, fontWeight: '700', color: '#92400e' },
+  undoBtn: {
+    borderWidth: 1,
+    borderColor: '#c9d4ca',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  undoBtnText: { color: '#1c2420', fontWeight: '700', fontSize: 13 },
+  btnDisabled: { opacity: 0.5 },
   qAnswerLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   qLabel: { fontSize: 13, fontWeight: '700', color: '#1c2420' },
   optBtns: { flexDirection: 'row', gap: 6 },

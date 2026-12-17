@@ -978,6 +978,9 @@ export type AttemptResultItem = {
   maxPointsHundredths?: number;
   answerTex: string;
   explanationTex: string;
+  isEssay?: boolean;
+  essayGraded?: boolean;
+  essayComment?: string;
   adaptive?: AdaptiveResultInfo;
 };
 
@@ -989,7 +992,23 @@ export type SubmitAttemptResult = {
   results: AttemptResultItem[];
   scoreHidden: boolean;
   visibleAfter: number | null;
+  essayStatus?: 'none' | 'pending_essay' | 'graded';
+  objectiveScore?: number | null;
+  objectiveTotal?: number | null;
+  essayScore?: number | null;
+  essayTotal?: number | null;
 };
+
+export async function uploadAttemptEssayPhoto(input: {
+  attemptId: number;
+  questionId: number;
+  imageBase64: string;
+  mimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  sessionToken?: string;
+  guestToken?: string;
+}): Promise<{ key: string; url: string }> {
+  return callAction('uploadAttemptEssayPhoto', { ...input });
+}
 
 export async function submitExamAttempt(input: {
   attemptId: number;
@@ -1013,6 +1032,11 @@ export async function getExamAttemptResult(input: {
   results: AttemptResultItem[];
   scoreHidden: boolean;
   visibleAfter: number | null;
+  essayStatus?: 'none' | 'pending_essay' | 'graded';
+  objectiveScore?: number | null;
+  objectiveTotal?: number | null;
+  essayScore?: number | null;
+  essayTotal?: number | null;
 }> {
   return callAction('getExamAttemptResult', { ...input }, { retryOnNetworkError: true });
 }
@@ -1058,6 +1082,7 @@ export type TeacherSummary = {
   email: string;
   phone: string;
   subject: string;
+  province?: string;
   school: string;
   status: 'pending' | 'approved' | 'suspended';
   hasPassword: boolean;
@@ -1121,9 +1146,34 @@ export async function registerTeacher(input: {
   password: string;
   phone?: string;
   subject?: string;
+  province?: string;
   school?: string;
 }): Promise<{ teacherId: number; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
   return callAction('registerTeacher', { ...input });
+}
+
+export async function updateTeacherProfile(
+  teacherToken: string | undefined,
+  input: {
+    name: string;
+    email: string;
+    phone: string;
+    subject: string;
+    province: string;
+    school: string;
+  },
+): Promise<{
+  ok: boolean;
+  teacher: {
+    name: string;
+    email: string;
+    phone: string;
+    subject: string;
+    province: string;
+    school: string;
+  };
+}> {
+  return callAction('updateTeacherProfile', { ...input, ...(teacherToken ? { teacherToken } : {}) });
 }
 
 export async function getTeacherSession(
@@ -1524,7 +1574,93 @@ export type ExamLinkResult = {
   tabSwitchCount: number;
   startedAt: number;
   submittedAt: number | null;
+  essayStatus?: 'none' | 'pending_essay' | 'graded';
+  objectiveScore?: number | null;
+  objectiveTotal?: number | null;
+  essayScore?: number | null;
+  essayTotal?: number | null;
 };
+
+export type AttemptEssayDetail = {
+  attemptId: number;
+  studentName: string;
+  studentClass: string | null;
+  essayStatus: 'none' | 'pending_essay' | 'graded';
+  objectiveScore: number | null;
+  objectiveTotal: number | null;
+  totalScore: number | null;
+  totalMax: number | null;
+  essays: {
+    questionId: number;
+    position: number;
+    promptTex: string;
+    explanationTex: string;
+    maxPointsHundredths: number;
+    awardedPointsHundredths: number | null;
+    graded: boolean;
+    comment: string;
+    studentText: string;
+    photos: { key: string; url: string }[];
+  }[];
+};
+
+export async function getExamAttemptEssayDetail(
+  creds: TeacherCreds,
+  attemptId: number,
+  signal?: AbortSignal,
+): Promise<AttemptEssayDetail> {
+  return callAction('getExamAttemptEssayDetail', { ...creds, attemptId }, { retryOnNetworkError: true, signal });
+}
+
+export async function aiGradeEssayAnswer(
+  creds: TeacherCreds,
+  input: { attemptId: number; questionId: number },
+): Promise<{ suggestedPointsHundredths: number; maxPointsHundredths: number; comment: string }> {
+  return callAction('aiGradeEssayAnswer', { ...creds, ...input });
+}
+
+export async function saveTeacherEssayGrades(
+  creds: TeacherCreds,
+  input: {
+    attemptId: number;
+    grades: { questionId: number; pointsHundredths: number; comment: string }[];
+  },
+): Promise<{
+  ok: true;
+  score: number;
+  total: number;
+  objectiveScore: number | null;
+  objectiveTotal: number | null;
+  essayScore: number;
+  essayTotal: number;
+}> {
+  return callAction('saveTeacherEssayGrades', { ...creds, ...input });
+}
+
+export async function appendEssayQuestionToGeneratedExam(
+  creds: TeacherCreds,
+  input: { examId: number; promptTex: string; explanationTex: string; level?: number; lesson?: string },
+): Promise<{ bankQuestionId: number; position: number }> {
+  return callAction('appendEssayQuestionToGeneratedExam', { ...creds, ...input });
+}
+
+export async function saveExamLibraryQuestion(
+  creds: TeacherCreds,
+  input: {
+    id?: number;
+    examId: number;
+    questionType: ExamQuestionType;
+    level: number;
+    promptTex: string;
+    options: string[];
+    answerTex?: string;
+    explanationTex?: string;
+    notes?: string;
+    section?: string;
+  },
+): Promise<{ id: number }> {
+  return callAction('saveExamLibraryQuestion', { ...creds, ...input });
+}
 
 export async function getExamLinkResults(
   creds: TeacherCreds,
@@ -1656,6 +1792,66 @@ export async function deleteGeneratedExam(
   id: number,
 ): Promise<{ ok: boolean }> {
   return callAction('deleteGeneratedExam', { ...creds, id });
+}
+
+export async function bulkUpdateGeneratedExams(
+  creds: TeacherCreds,
+  input: { ids: number[]; operation: 'publish' | 'unpublish' | 'delete' },
+): Promise<{
+  ok: true;
+  succeededIds: number[];
+  skipped: { id: number; versionCode: string; reason: string }[];
+}> {
+  return callAction('bulkUpdateGeneratedExams', { ...creds, ...input });
+}
+
+export async function setExamShareCode(
+  creds: TeacherCreds,
+  input: { examKind: 'library' | 'generated'; examId: number; regenerate?: boolean; clear?: boolean },
+): Promise<{ shareCode: string | null }> {
+  return callAction('setExamShareCode', { ...creds, ...input });
+}
+
+export async function shuffleExamVersions(
+  creds: TeacherCreds,
+  input: {
+    examId: number;
+    count: number;
+    firstCode?: number;
+    shuffleQuestions?: boolean;
+    shuffleOptions?: boolean;
+  },
+): Promise<{ codes: string[] }> {
+  return callAction('shuffleExamVersions', { ...creds, ...input });
+}
+
+export async function exportExamPdf(
+  creds: TeacherCreds,
+  id: number,
+  includeAnswers = false,
+): Promise<{ filename: string; pdfBase64: string; pageCount: number }> {
+  return callAction('exportExamPdf', { ...creds, id, includeAnswers });
+}
+
+export async function exportExamWord(
+  creds: TeacherCreds,
+  id: number,
+  opts: { includeAnswers?: boolean; format?: 'mathtype' | 'omml' | 'tex' } = {},
+): Promise<{ filename: string; docxBase64: string; mathtypeCount: number }> {
+  return callAction('exportExamWord', {
+    ...creds,
+    id,
+    includeAnswers: opts.includeAnswers ?? false,
+    format: opts.format ?? 'mathtype',
+  });
+}
+
+export async function exportExamTex(
+  creds: TeacherCreds,
+  id: number,
+  includeAnswers = false,
+): Promise<{ filename: string; tex: string }> {
+  return callAction('exportExamTex', { ...creds, id, includeAnswers });
 }
 
 export async function getExamAnswerKey(
@@ -2155,6 +2351,8 @@ export interface ShuffleAnalyzeQuestion {
   options: string[];
   statements: string[];
   answer: string | null;
+  answer_source?: 'detected' | 'ai_suggested' | null;
+  ai_hint?: string | null;
 }
 
 export interface ShuffleAnalyzePart {
@@ -2170,11 +2368,17 @@ export interface ShuffleAnalyzeResponse {
   size: number;
   source_format?: 'docx' | 'tex';
   detected_exam_code?: string | null;
+  needs_ai_normalize?: boolean;
   total_questions: number;
   total_formulas?: number;
   total_images?: number;
   warnings?: string[];
   parts: ShuffleAnalyzePart[];
+  normalized_tex?: string;
+  ai_solved_count?: number;
+  ai_solved_keys?: Record<string, number[]>;
+  ai_mode_used?: 'solve_missing' | 'full_normalize';
+  ai_remaining_quota?: number | null;
 }
 
 export interface ShuffleVersionResult {
@@ -2217,6 +2421,23 @@ export interface ShuffleRunResponse {
   results: ShuffleVersionResult[];
 }
 
+export interface SepayPgCheckout {
+  checkoutUrl: string;
+  fields: Record<string, string | number>;
+  env: 'sandbox' | 'production';
+}
+
+export interface SepayPgPublicStatus {
+  env: 'sandbox' | 'production';
+  merchantId: string;
+  secretKeyMasked: string;
+  hasSecretKey: boolean;
+  configured: boolean;
+  source: 'admin' | 'file' | 'env' | 'none';
+  checkoutUrl: string | null;
+  ipnPath: string;
+}
+
 export interface ShuffleActiveOrder {
   orderCode: string;
   packageId: string;
@@ -2224,6 +2445,7 @@ export interface ShuffleActiveOrder {
   credits: number;
   amountVnd: number;
   qrPayload: string | null;
+  sepayPgCheckout?: SepayPgCheckout | null;
   bankName: string;
   accountNumber: string;
   accountHolder: string;
@@ -2241,6 +2463,7 @@ export interface ShuffleAdminOverview {
     maxFreeAccountsPerIp30d: number;
     packages: ShuffleCreditPackage[];
   };
+  sepayPg?: SepayPgPublicStatus;
   orders: {
     id: number;
     orderCode: string;
@@ -2294,11 +2517,11 @@ async function callShuffleEndpoint<T>(
   const headers: Record<string, string> = {
     'x-device-fp': await getMobileDeviceFp(),
   };
-  if (ownerCookieToken) {
+  if (creds.teacherToken) {
+    headers['x-teacher-token'] = creds.teacherToken;
+  } else if (ownerCookieToken) {
     headers.cookie = `ht-owner-session=${ownerCookieToken}`;
     headers['x-owner-token'] = ownerCookieToken;
-  } else if (creds.teacherToken) {
-    headers['x-teacher-token'] = creds.teacherToken;
   }
   if (opts.body !== undefined) {
     headers['content-type'] = 'application/json';
@@ -2344,6 +2567,18 @@ export function analyzeTexShuffle(
   return callShuffleEndpoint<ShuffleAnalyzeResponse>('/api/docx-shuffle/tex/analyze', creds, {
     method: 'POST',
     body: input,
+  });
+}
+
+export function aiPreprocessTexShuffle(
+  creds: TeacherCreds,
+  texSource: string,
+  fileName: string,
+  mode: 'auto' | 'solve_missing' | 'full_normalize' = 'auto',
+): Promise<ShuffleAnalyzeResponse> {
+  return callShuffleEndpoint<ShuffleAnalyzeResponse>('/api/docx-shuffle/tex/ai-preprocess', creds, {
+    method: 'POST',
+    body: { texSource, fileName, mode },
   });
 }
 

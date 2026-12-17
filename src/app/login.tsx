@@ -13,8 +13,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ACCENT, PrimaryButton } from '../components/PrimaryButton';
 import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
+import { ACCENT, PrimaryButton } from '../components/PrimaryButton';
 import TrangNguyenAvatar from '../components/TrangNguyenAvatar';
 import { requestEmailLoginCode } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -45,7 +45,7 @@ export default function LoginScreen() {
     onError: (e) => setError(e instanceof Error ? e.message : 'Đăng nhập thất bại. Hãy thử lại.'),
   });
   const codeMutation = useMutation({
-    mutationFn: (...args: [otpCode?: string]) => loginWithCode(email.trim(), args[0] ?? code),
+    mutationFn: () => loginWithCode(email.trim(), code),
     onError: (e) => setError(e instanceof Error ? e.message : 'Mã chưa đúng. Hãy thử lại.'),
   });
   const requestCodeMutation = useMutation({
@@ -173,11 +173,15 @@ export default function LoginScreen() {
               </Text>
               <OtpSixDigitsInput
                 value={code}
-                onChange={(next) => { setCode(next); setError(null); }}
-                onComplete={codeSent ? (otpCode) => { setError(null); codeMutation.mutate(otpCode); } : undefined}
+                onChangeText={(text) => {
+                  setCode(text);
+                  if (error) setError(null);
+                }}
+                onComplete={() => {
+                  if (!busy && email.trim().length > 0) codeMutation.mutate();
+                }}
                 disabled={busy}
-                hasError={codeMutation.isError}
-                ariaLabel={codeSent ? `Mã 6 số đã gửi tới ${email.trim()}` : 'Mã xác thực 6 số'}
+                error={Boolean(error)}
               />
               <PrimaryButton
                 title={

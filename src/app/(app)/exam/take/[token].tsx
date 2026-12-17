@@ -1,12 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   AppState,
   BackHandler,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -39,9 +43,11 @@ import {
   getExamAttemptResult,
   getPublicExamByToken,
   recordTabSwitch,
+  resolveMediaUrl,
   saveExamAnswer,
   startExamAttempt,
   submitExamAttempt,
+  uploadAttemptEssayPhoto,
   type AttemptQuestion,
   type AttemptResultItem,
   type ExamQuestionType,
@@ -72,7 +78,202 @@ type ResultData = {
   scoreHidden: boolean;
   visibleAfter: number | null;
   autoSubmitted: boolean;
+  essayStatus?: 'none' | 'pending_essay' | 'graded';
+  objectiveScore?: number | null;
+  objectiveTotal?: number | null;
+  essayScore?: number | null;
+  essayTotal?: number | null;
 };
+
+type MobileEssayPhoto = { key: string; url: string };
+
+function parseMobileEssayAnswer(raw: string | undefined): { text: string; photos: MobileEssayPhoto[] } {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return { text: '', photos: [] };
+  if (trimmed.startsWith('{')) {
+    try {
+      const obj = JSON.parse(trimmed) as { __essay?: unknown; text?: unknown; photos?: unknown };
+      if (obj && obj.__essay) {
+        const text = typeof obj.text === 'string' ? obj.text : '';
+        const photos = Array.isArray(obj.photos)
+          ? obj.photos
+              .filter((p): p is { key?: unknown; url?: unknown } => Boolean(p && typeof p === 'object'))
+              .map((p) => ({ key: String(p.key ?? ''), url: String(p.url ?? '') }))
+              .filter((p) => p.url.length > 0)
+              .slice(0, 3)
+          : [];
+        return { text, photos };
+      }
+    } catch {
+      // Fallback sang chữ thuần
+    }
+  }
+  return { text: raw ?? '', photos: [] };
+}
+
+function serializeMobileEssayAnswer(text: string, photos: MobileEssayPhoto[]): string {
+  if (photos.length === 0) return text;
+  return JSON.stringify({ __essay: 1, text, photos: photos.slice(0, 3) });
+}
+
+function MobileEssayAnswerInput({
+  attemptId,
+  questionId,
+  rawValue,
+  sessionToken,
+  guestToken,
+  onChange,
+}: {
+  attemptId: number | null;
+  questionId: number;
+  rawValue: string;
+  sessionToken?: string;
+  guestToken?: string;
+  onChange: (nextRaw: string) => void;
+}) {
+  const parsed = parseMobileEssayAnswer(rawValue);
+  const [uploading, setUploading] = useState(false);
+  const [showText, setShowText] = useState(parsed.text.trim().length > 0);
+
+  const pickAndUpload = async (source: 'camera' | 'library') => {
+    if (!attemptId || uploading) return;
+    if (parsed.photos.length >= 3) {
+      Alert.alert('Đã đủ 3 ảnh', 'Mỗi câu Tự luận gửi tối đa 3 ảnh.');
+      return;
+    }
+    try {
+      const perm =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Cần quyền truy cập', 'Hãy cấp quyền Camera / Thư viện ảnh trong Cài đặt để chụp ảnh bài làm.');
+        return;
+      }
+      const picked =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({ quality: 0.9 })
+          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+
+      setUploading(true);
+      const manip = await ImageManipulator.manipulateAsync(
+        picked.assets[0].uri,
+        [{ resize: { width: 1500 } }],
+        { compress: 0.72, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      if (!manip.base64) throw new Error('Không nén được ảnh bài làm.');
+      const uploaded = await uploadAttemptEssayPhoto({
+        attemptId,
+        questionId,
+        imageBase64: manip.base64,
+        mimeType: 'image/jpeg',
+        sessionToken,
+        guestToken,
+      });
+      onChange(serializeMobileEssayAnswer(parsed.text, [...parsed.photos, uploaded]));
+    } catch (err) {
+      Alert.alert('Chưa tải được ảnh', errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <Card>
+      <Text style={{ fontSize: 14, fontWeight: '700', color: '#1c2420' }}>
+        📷 Chụp / tải ảnh bài làm ({parsed.photos.length}/3 ảnh)
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable
+          disabled={uploading || parsed.photos.length >= 3}
+          onPress={() => void pickAndUpload('camera')}
+          style={({ pressed }) => [
+            {
+              flex: 1,
+              paddingVertical: 11,
+              borderRadius: 10,
+              backgroundColor: ACCENT,
+              alignItems: 'center',
+              opacity: uploading || parsed.photos.length >= 3 ? 0.5 : pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>📷 Chụp ảnh</Text>
+        </Pressable>
+        <Pressable
+          disabled={uploading || parsed.photos.length >= 3}
+          onPress={() => void pickAndUpload('library')}
+          style={({ pressed }) => [
+            {
+              flex: 1,
+              paddingVertical: 11,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: '#cbd6cf',
+              backgroundColor: '#f5f8f6',
+              alignItems: 'center',
+              opacity: uploading || parsed.photos.length >= 3 ? 0.5 : pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Text style={{ color: '#1c2420', fontWeight: '700', fontSize: 13.5 }}>🖼 Chọn từ máy</Text>
+        </Pressable>
+      </View>
+      {uploading ? <ActivityIndicator color={ACCENT} /> : null}
+      {parsed.photos.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {parsed.photos.map((photo, idx) => (
+            <View
+              key={photo.key || idx}
+              style={{ width: 92, height: 92, borderRadius: 10, overflow: 'hidden', position: 'relative' }}
+            >
+              <Image source={{ uri: resolveMediaUrl(photo.url) ?? '' }} style={{ width: '100%', height: '100%' }} />
+              <Pressable
+                onPress={() =>
+                  onChange(
+                    serializeMobileEssayAnswer(
+                      parsed.text,
+                      parsed.photos.filter((_, i) => i !== idx),
+                    ),
+                  )
+                }
+                style={{
+                  position: 'absolute',
+                  top: 4,
+                  right: 4,
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  backgroundColor: 'rgba(15,23,42,0.78)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>×</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Pressable onPress={() => setShowText((v) => !v)}>
+        <Text style={{ fontSize: 13, fontWeight: '700', color: '#5a665e' }}>
+          {showText ? '▾ Ẩn khung gõ chữ' : '▸ Gõ lời giải bằng chữ (tùy chọn)'}
+        </Text>
+      </Pressable>
+      {showText ? (
+        <TextInput
+          style={[styles.answerInput, styles.answerInputMultiline]}
+          placeholder="Nhập vắn tắt lời giải (tùy chọn)…"
+          placeholderTextColor="#9aa39c"
+          multiline
+          value={parsed.text}
+          onChangeText={(text) => onChange(serializeMobileEssayAnswer(text, parsed.photos))}
+        />
+      ) : null}
+    </Card>
+  );
+}
 
 const TYPE_LABELS: Record<ExamQuestionType, string> = {
   multiple_choice: 'Trắc nghiệm',
@@ -85,6 +286,10 @@ const STATEMENT_LABELS = ['a', 'b', 'c', 'd', 'e', 'f'];
 
 function isComplete(question: AttemptQuestion, value: string | undefined): boolean {
   if (value === undefined || value === '') return false;
+  if (question.questionType === 'essay') {
+    const parsed = parseMobileEssayAnswer(value);
+    return parsed.photos.length > 0 || parsed.text.trim().length > 0;
+  }
   if (question.questionType === 'true_false') {
     if (question.options.length === 0) return false;
     const parts = value.split(',');
@@ -303,6 +508,11 @@ export default function TakeExamScreen() {
         scoreHidden: r.scoreHidden,
         visibleAfter: toMs(r.visibleAfter),
         autoSubmitted: r.status === 'auto_submitted',
+        essayStatus: r.essayStatus,
+        objectiveScore: r.objectiveScore,
+        objectiveTotal: r.objectiveTotal,
+        essayScore: r.essayScore,
+        essayTotal: r.essayTotal,
       });
       setResultError(null);
     } catch (err) {
@@ -426,6 +636,11 @@ export default function TakeExamScreen() {
         scoreHidden: r.scoreHidden,
         visibleAfter: toMs(r.visibleAfter),
         autoSubmitted: r.autoSubmitted,
+        essayStatus: r.essayStatus,
+        objectiveScore: r.objectiveScore,
+        objectiveTotal: r.objectiveTotal,
+        essayScore: r.essayScore,
+        essayTotal: r.essayTotal,
       });
       setResultError(null);
       setPhase('result');
@@ -795,6 +1010,11 @@ export default function TakeExamScreen() {
                   {result.visibleAfter ? ` (${formatDateTime(result.visibleAfter)})` : ''}.
                 </Text>
               </>
+            ) : result.essayStatus === 'pending_essay' ? (
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#9a3412', lineHeight: 22 }}>
+                Điểm trắc nghiệm: {formatHundredths(result.objectiveScore ?? result.score)}/
+                {formatHundredths(result.objectiveTotal ?? result.total)}đ · Tự luận: Đã gửi ảnh bài làm, chờ giáo viên chấm.
+              </Text>
             ) : (
               <>
                 <Text style={styles.score}>
@@ -802,7 +1022,11 @@ export default function TakeExamScreen() {
                   <Text style={styles.scoreTotal}> / {formatHundredths(result.total)}</Text>
                 </Text>
                 <Text style={styles.meta}>
-                  {result.autoSubmitted ? 'Bài đã được nộp tự động.' : 'Đã nộp bài.'}
+                  {result.essayStatus === 'graded'
+                    ? `Trắc nghiệm ${formatHundredths(result.objectiveScore ?? null)}/${formatHundredths(result.objectiveTotal ?? null)}đ · Tự luận ${formatHundredths(result.essayScore ?? null)}/${formatHundredths(result.essayTotal ?? null)}đ`
+                    : result.autoSubmitted
+                      ? 'Bài đã được nộp tự động.'
+                      : 'Đã nộp bài.'}
                 </Text>
               </>
             )}
@@ -1002,13 +1226,13 @@ export default function TakeExamScreen() {
               ) : null}
 
               {question.questionType === 'essay' ? (
-                <TextInput
-                  style={[styles.answerInput, styles.answerInputMultiline]}
-                  placeholder="Viết bài làm…"
-                  placeholderTextColor="#9aa39c"
-                  multiline
-                  value={draftValue ?? ''}
-                  onChangeText={(text) => updateAnswer(question.questionId, text)}
+                <MobileEssayAnswerInput
+                  attemptId={attemptRef.current.attemptId}
+                  questionId={question.questionId}
+                  rawValue={draftValue ?? ''}
+                  sessionToken={sessionToken ?? undefined}
+                  guestToken={attemptRef.current.guestToken}
+                  onChange={(nextRaw) => updateAnswer(question.questionId, nextRaw)}
                 />
               ) : null}
 

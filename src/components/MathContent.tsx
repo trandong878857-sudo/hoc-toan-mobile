@@ -123,13 +123,44 @@ function katexHtml(tex,display){
   try{return katex.renderToString(t,{displayMode:!!display,throwOnError:false,strict:'ignore',trust:false});}
   catch(e){return '<code class="raw">'+esc(tex)+'</code>';}
 }
-var NAKED=/\\(d?frac|tfrac|sqrt|sin|cos|tan|cot|log|ln|lim|sum|prod|int|vec|overline|underline|mathbb|mathcal|mathrm|mathbf|operatorname|infty|alpha|beta|gamma|delta|Delta|theta|lambda|mu|pi|rho|sigma|Sigma|phi|varphi|omega|Omega|leq|geq|neq|approx|times|cdot|pm|mp|in|notin|subset|subseteq|cup|cap|Rightarrow|Leftrightarrow|begin)\b/;
+var NAKED=/^\\(displaystyle|d?frac|tfrac|sqrt|sin|cos|tan|cot|log|ln|lim|sum|prod|int|vec|overline|underline|widehat|widetilde|mathbb|mathcal|mathrm|mathbf|operatorname|infty|alpha|beta|gamma|delta|Delta|theta|lambda|mu|pi|rho|sigma|Sigma|phi|varphi|omega|Omega|leq|geq|neq|approx|times|cdot|pm|mp|in|notin|subset|subseteq|cup|cap|parallel|equiv|perp|big|Big|bigg|Bigg|left|right|to|rightarrow|leftarrow|Rightarrow|Leftrightarrow|forall|exists|varnothing|emptyset|begin)\b/;
+var VN_STOP_RE=/(?:^|\s)(?:và|hoặc|với\s+mọi|với|của|trên|trong|tại|khi|nên|thì|là|cắt|chéo\s+nhau|song\s+song|vuông\s+góc|khoảng|đoạn|hàm\s+số|đồ\s+thị|phương\s+trình|giá\s+trị|điểm|đường\s+thẳng|mặt\s+phẳng|thuộc|bằng|lớn\s+hơn|nhỏ\s+hơn|nhất|cho|có|không|để|biết|tìm|tính)(?=\s|$|[.,;:?!])/i;
+function balanceDollars(raw){
+  return String(raw||'').split('\n').map(function(line){
+    var pos=[];
+    for(var i=0;i<line.length;i++){
+      if(line[i]!=='$')continue;
+      var sl=0;for(var k=i-1;k>=0&&line[k]==='\\';k--)sl++;
+      if(sl%2===1)continue;
+      if(line[i+1]==='$'){i++;continue;}
+      pos.push(i);
+    }
+    if(pos.length%2===0)return line;
+    for(var idx=0;idx<pos.length;idx+=2){
+      var open=pos[idx],next=pos[idx+1];
+      var inner=line.slice(open+1,next!=null?next:line.length);
+      var cleanInner=inner.replace(/\\(?:text|mbox|textrm)\s*\{[^{}]*\}/g,function(m){return new Array(m.length+1).join(' ');});
+      var vm=VN_STOP_RE.exec(cleanInner);
+      if(vm){
+        var cut=open+1+vm.index;
+        while(cut>open+1&&/[\s.,;:?!]/.test(line[cut-1]))cut--;
+        if(cut>open+1)return line.slice(0,cut)+'$'+line.slice(cut);
+      }
+      if(next==null){
+        var c2=line.length;
+        while(c2>open+1&&/[\s.,;:?!]/.test(line[c2-1]))c2--;
+        if(c2>open+1)return line.slice(0,c2)+'$'+line.slice(c2);
+      }
+    }
+    return line;
+  }).join('\n');
+}
 function nakedEnd(s,start){
   var i=start,sawGroup=false;
   while(i<s.length){
     var c=s[i];
     if(c==='\\'){
-      var m=/^\\[a-zA-Z]+/.exec(s.slice(i));
+      var m=/^\\[a-zA-Z]+|^\\[,;:! ]/.exec(s.slice(i));
       if(!m)break;
       i+=m[0].length;continue;
     }
@@ -144,12 +175,27 @@ function nakedEnd(s,start){
       else if(i<s.length)i++;
       sawGroup=true;continue;
     }
-    if(/[\s0-9+\-*/=<>(),.!]/.test(c)&&sawGroup){i++;continue;}
+    if(c===' '){
+      var rest=s.slice(i+1);
+      if(/^(?:\\[a-zA-Z]+|[=+\-*/<>|()[\]]|[0-9]+|[A-Za-z](?:[_^](?:\{[^{}]+\}|[A-Za-z0-9]))?(?=$|[\s.,;:?!)=+\-*/<>]))/.test(rest)&&!/^[A-Za-z]*[À-ỹ]/.test(rest)){
+        i++;continue;
+      }
+      break;
+    }
+    if(/[0-9+\-*/=<>()[\]|]/.test(c)){i++;continue;}
+    if(/[A-Za-z]/.test(c)){
+      var wm=/^[A-Za-zÀ-ỹ]+/.exec(s.slice(i));
+      if(wm&&wm[0].length===1){i++;continue;}
+      break;
+    }
+    if((c==='.'||c===',')&&/[0-9]/.test(s[i-1]||'')&&/[0-9]/.test(s[i+1]||'')){i++;continue;}
     break;
   }
+  while(i>start&&/[\s.,;:?!]/.test(s[i-1]))i--;
   return i;
 }
 function inlineHtml(s){
+  s=balanceDollars(s);
   var out='',i=0;
   while(i<s.length){
     var rest=s.slice(i);
@@ -174,6 +220,10 @@ function inlineHtml(s){
     if((m=/^\*\*([^*]+)\*\*/.exec(rest))){out+='<strong>'+inlineHtml(m[1])+'</strong>';i+=m[0].length;continue;}
     if((m=/^\*([^*]+)\*/.exec(rest))){out+='<em>'+inlineHtml(m[1])+'</em>';i+=m[0].length;continue;}
     if((m=/^\x60([^\x60]+)\x60/.exec(rest))){out+='<code>'+esc(m[1])+'</code>';i+=m[0].length;continue;}
+    if((m=/^([A-Za-z](?:_[A-Za-z0-9]|\^[A-Za-z0-9])?\s*)(\\(?:parallel|equiv|perp|in|notin|subset|subseteq|leq|geq|neq|approx|to|rightarrow)\b)/.exec(rest))&&(i===0||/[\s(]/.test(s[i-1]))){
+      var endRel=nakedEnd(s,i+m[1].length);
+      if(endRel>i){out+=katexHtml(s.slice(i,endRel).trim(),false);i=endRel;continue;}
+    }
     if(s[i]==='\\'&&NAKED.test(rest)){
       var endN=nakedEnd(s,i);
       if(endN>i){var tex=s.slice(i,endN).trim();out+=katexHtml(tex,tex.indexOf('\\begin')>=0);i=endN;continue;}

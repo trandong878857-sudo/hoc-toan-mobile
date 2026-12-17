@@ -195,7 +195,12 @@ export function BankQuestionForm({
   const [visibility, setVisibility] = useState<'public' | 'private'>(initial?.visibility ?? 'public');
   const [sharedStemTex, setSharedStemTex] = useState(initial?.sharedStemTex ?? '');
 
-  const valid = grade.trim().length > 0 && lesson.trim().length >= 2 && promptTex.trim().length >= 3;
+  const isEssay = questionType === 'essay';
+  const valid =
+    grade.trim().length > 0 &&
+    lesson.trim().length >= 2 &&
+    promptTex.trim().length >= 3 &&
+    (!isEssay || explanationTex.trim().length >= 2);
 
   return (
     <Card>
@@ -213,7 +218,13 @@ export function BankQuestionForm({
             key={option.value}
             label={option.label}
             active={questionType === option.value}
-            onPress={() => setQuestionType(option.value)}
+            onPress={() => {
+              setQuestionType(option.value);
+              if (option.value === 'essay') {
+                setOptions(['', '', '', '']);
+                setAnswerTex('');
+              }
+            }}
           />
         ))}
       </View>
@@ -223,18 +234,35 @@ export function BankQuestionForm({
           <Chip key={value} label={`Mức ${value}`} active={level === value} onPress={() => setLevel(value)} />
         ))}
       </View>
-      <Field label="Đề chung của nhóm câu (không bắt buộc, TeX)" value={sharedStemTex} onChangeText={setSharedStemTex} multiline />
-      <Field label="Đề bài (TeX)" value={promptTex} onChangeText={setPromptTex} multiline />
-      {options.map((option, index) => (
-        <Field
-          key={index}
-          label={`Phương án ${'ABCD'[index]} (TeX, để trống nếu không dùng)`}
-          value={option}
-          onChangeText={(value) => setOptions((prev) => prev.map((o, i) => (i === index ? value : o)))}
-        />
-      ))}
-      <Field label="Đáp án (TeX)" value={answerTex} onChangeText={setAnswerTex} />
-      <Field label="Lời giải (TeX)" value={explanationTex} onChangeText={setExplanationTex} multiline />
+      <Field label="Đề chung (không bắt buộc, TeX)" value={sharedStemTex} onChangeText={setSharedStemTex} multiline />
+      <Field label="Đề bài (TeX) *" value={promptTex} onChangeText={setPromptTex} multiline />
+      {questionType === 'multiple_choice' || questionType === 'true_false'
+        ? options.map((option, index) => (
+            <Field
+              key={index}
+              label={
+                questionType === 'multiple_choice'
+                  ? `Phương án ${'ABCD'[index]} (TeX)`
+                  : `Ý ${'abcd'[index]} (TeX)`
+              }
+              value={option}
+              onChangeText={(value) => setOptions((prev) => prev.map((o, i) => (i === index ? value : o)))}
+            />
+          ))
+        : null}
+      {!isEssay ? <Field label="Đáp án (TeX) *" value={answerTex} onChangeText={setAnswerTex} /> : null}
+      <Field
+        label={isEssay ? 'Đáp án & Thang điểm chấm *' : 'Lời giải (TeX)'}
+        value={explanationTex}
+        onChangeText={setExplanationTex}
+        placeholder={isEssay ? 'Vd: Tìm đúng q = 3: 0,5đ · Kết luận đúng: 0,5đ' : undefined}
+        multiline
+      />
+      {isEssay ? (
+        <Text style={styles.muted}>
+          Ghi vắn tắt các ý và thang điểm (vd: Tìm đúng q = 3: 0,5đ) để in lời giải và hỗ trợ AI chấm bài.
+        </Text>
+      ) : null}
       <Field label="Thẻ gắn (tags)" value={tags} onChangeText={setTags} />
       <Text style={styles.fieldLabel}>Trạng thái</Text>
       <View style={styles.chipRow}>
@@ -253,8 +281,8 @@ export function BankQuestionForm({
             questionType,
             level,
             promptTex: promptTex.trim(),
-            options: options.map((o) => o.trim()).filter(Boolean),
-            answerTex: answerTex.trim(),
+            options: isEssay ? [] : options.map((o) => o.trim()).filter(Boolean),
+            answerTex: isEssay ? '' : answerTex.trim(),
             explanationTex: explanationTex.trim(),
             tags: tags.trim(),
             status,
