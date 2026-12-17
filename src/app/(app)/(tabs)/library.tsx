@@ -34,16 +34,16 @@ import { useAuth } from '../../../lib/auth';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
 function masteryMeta(status: 'strong' | 'learning' | 'weak' | 'not_started', pct: number | null) {
+  if (status === 'not_started' || pct === null) {
+    return { label: 'Chưa luyện', color: '#5B6661', bg: '#F1F5F3', bar: '#CBD5E1' };
+  }
   if (status === 'strong') {
-    return { label: `Vững ${pct ?? 85}%`, color: '#15803D', bg: '#DCFCE7', bar: '#16A34A' };
+    return { label: `Đã vững ${pct}%`, color: '#15803D', bg: '#DCFCE7', bar: '#16A34A' };
   }
   if (status === 'learning') {
-    return { label: `Đang lên ${pct ?? 60}%`, color: '#B45309', bg: '#FEF3C7', bar: '#D97706' };
+    return { label: `Đang ôn ${pct}%`, color: '#B45309', bg: '#FEF3C7', bar: '#D97706' };
   }
-  if (status === 'weak') {
-    return { label: `Cần củng cố ${pct ?? 35}%`, color: '#B91C1C', bg: '#FEE2E2', bar: '#DC2626' };
-  }
-  return { label: 'Chưa luyện', color: '#5B6661', bg: '#F1F5F3', bar: '#CBD5E1' };
+  return { label: `Đang ôn ${pct}%`, color: '#B91C1C', bg: '#FEE2E2', bar: '#DC2626' };
 }
 
 // Tab 3 "Ôn tập" (0 tab con, 0 hộp lọc Tỉnh/Trường/Năm/Kỳ, khóa cứng 100% đúng khối của học sinh):
