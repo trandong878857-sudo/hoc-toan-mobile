@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ACCENT } from '../components/PrimaryButton';
-import { ApiError } from '../lib/api';
+import { isSessionExpiredError } from '../lib/api';
 import { AuthProvider, useAuth } from '../lib/auth';
 
 // Giữ splash native tới khi auth đọc xong; lỗi splash không được chặn app.
@@ -23,7 +23,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 let onUnauthorized: (() => void) | null = null;
 
 function handleAuthError(err: unknown) {
-  if (err instanceof ApiError && err.status === 401) {
+  if (isSessionExpiredError(err)) {
     onUnauthorized?.();
   }
 }

@@ -1,6 +1,7 @@
 // Thành phần giao diện dùng chung: tông xanh lá #0B6B4F trên nền #F4F5F3,
 // chữ tối giản, nội dung giới hạn 640px căn giữa trên màn hình rộng.
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState, type ReactNode, type RefObject } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +20,8 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isSessionExpiredMessage } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { ACCENT, PrimaryButton } from './PrimaryButton';
 
 export { ACCENT, PrimaryButton };
@@ -217,10 +220,26 @@ export function LoadingState() {
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { role, logout, logoutTeacher } = useAuth();
+  const expired = isSessionExpiredMessage(message);
+  const handleRelogin = () => {
+    const fn = role === 'teacher' ? logoutTeacher : logout;
+    void fn().finally(() => {
+      try {
+        router.replace('/login');
+      } catch {
+        // ignore
+      }
+    });
+  };
   return (
     <View style={styles.state}>
       <Text style={styles.stateText}>{message}</Text>
-      {onRetry ? <PrimaryButton title="Thử lại" onPress={onRetry} /> : null}
+      {expired ? (
+        <PrimaryButton title="Đăng nhập lại" onPress={handleRelogin} />
+      ) : onRetry ? (
+        <PrimaryButton title="Thử lại" onPress={onRetry} />
+      ) : null}
     </View>
   );
 }

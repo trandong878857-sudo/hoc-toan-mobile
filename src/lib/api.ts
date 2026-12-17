@@ -65,6 +65,89 @@ export function setOwnerCookieToken(token: string | null): void {
   ownerCookieToken = token;
 }
 
+// Kiểm tra lỗi phiên đăng nhập hết hạn / không hợp lệ theo cả HTTP 401 lẫn thông điệp lỗi
+// (đảm bảo tương thích kể cả khi máy chủ cũ trả HTTP 400/500 kèm chuỗi thông báo tiếng Việt).
+export function isSessionExpiredMessage(message: string | null | undefined): boolean {
+  const lower = String(message ?? '').toLowerCase();
+  if (!lower) return false;
+  return (
+    lower.includes('phiên đăng nhập đã hết hạn') ||
+    lower.includes('phiên không hợp lệ') ||
+    lower.includes('phiên hết hạn') ||
+    lower.includes('phiên giáo viên đã hết hạn') ||
+    lower.includes('mã học sinh không đúng') ||
+    lower.includes('chưa đăng nhập') ||
+    lower.includes('hãy đăng nhập trước') ||
+    lower.includes('không tìm thấy hồ sơ học sinh cho phiên đăng nhập này')
+  );
+}
+
+export function isSessionExpiredError(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return true;
+    return isSessionExpiredMessage(err.message);
+  }
+  if (err instanceof Error) {
+    return isSessionExpiredMessage(err.message);
+  }
+  return false;
+}
+
+const AUTH_FLOW_ACTIONS = new Set([
+  'loginStudentWithPassword',
+  'requestEmailLoginCode',
+  'verifyEmailLoginCode',
+  'requestPasswordReset',
+  'resetPasswordWithCode',
+  'studentLogout',
+  'loginTeacherWithPassword',
+  'requestTeacherLoginCode',
+  'verifyTeacherLoginCode',
+  'registerTeacher',
+  'teacherLogout',
+]);
+
+let sessionExpiredHandler: ((err: ApiError) => void) | null = null;
+export function registerSessionExpiredHandler(fn: ((err: ApiError) => void) | null): void {
+  sessionExpiredHandler = fn;
+}
+
+export type StudentCredsInput = {
+  sessionToken?: string;
+  accessCode?: string;
+  token?: string;
+};
+
+/**
+ * Chuẩn hóa thông tin xác thực học sinh cho mọi action phía học sinh:
+ * - Token phiên email/mật khẩu (>= 20 ký tự) -> `{ sessionToken }`
+ * - Mã học sinh ngắn (< 20 ký tự) -> `{ accessCode }`
+ * Không bao giờ truyền nhầm khóa `{ token }` hoặc gửi chuỗi rỗng.
+ */
+export function buildStudentCreds(
+  input: string | StudentCredsInput | null | undefined,
+): { sessionToken?: string; accessCode?: string } {
+  if (!input) return {};
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (!trimmed) return {};
+    return trimmed.length >= 20 ? { sessionToken: trimmed } : { accessCode: trimmed };
+  }
+  const rawSession = input.sessionToken?.trim();
+  if (rawSession) {
+    return rawSession.length >= 20 ? { sessionToken: rawSession } : { accessCode: rawSession };
+  }
+  const rawCode = input.accessCode?.trim();
+  if (rawCode) {
+    return rawCode.length >= 20 ? { sessionToken: rawCode } : { accessCode: rawCode };
+  }
+  const rawToken = input.token?.trim();
+  if (rawToken) {
+    return rawToken.length >= 20 ? { sessionToken: rawToken } : { accessCode: rawToken };
+  }
+  return {};
+}
+
 export async function callAction<T>(
   action: string,
   args: Record<string, unknown> = {},
@@ -92,14 +175,21 @@ export async function callAction<T>(
       const body = (await res.json().catch(() => null)) as ErrorBody | null;
       if (!res.ok || body?.error) {
         const status = res.status || 500;
-        throw new ApiError(body?.error ?? `Lỗi máy chủ (${status}). Hãy thử lại.`, {
-          status,
+        const errMsg = body?.error ?? `Lỗi máy chủ (${status}). Hãy thử lại.`;
+        const expired = status === 401 || isSessionExpiredMessage(errMsg);
+        const apiErr = new ApiError(errMsg, {
+          status: expired ? 401 : status,
           code: body?.code,
-          retrySafe: NO_RETRY_STATUS.has(status)
-            ? false
-            : (body?.retrySafe ?? (canRetryNetwork && RETRYABLE_PROXY_STATUS.has(status))),
+          retrySafe:
+            expired || NO_RETRY_STATUS.has(status)
+              ? false
+              : (body?.retrySafe ?? (canRetryNetwork && RETRYABLE_PROXY_STATUS.has(status))),
           retryAfterMs: body?.retryAfterMs,
         });
+        if (expired && !AUTH_FLOW_ACTIONS.has(action)) {
+          sessionExpiredHandler?.(apiErr);
+        }
+        throw apiErr;
       }
       if (body === null || !('data' in body)) {
         throw new ApiError('Phản hồi máy chủ không hợp lệ. Hãy kiểm tra lại kết nối mạng.', {
@@ -999,9 +1089,10 @@ export async function getPreExamFormulaDrill(
   },
   signal?: AbortSignal,
 ): Promise<PreExamFormulaDrillResponse> {
+  const { sessionToken, accessCode, ...rest } = input;
   return callAction<PreExamFormulaDrillResponse>(
     'getPreExamFormulaDrill',
-    { ...input },
+    { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) },
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1013,7 +1104,11 @@ export async function submitFormulaDrillAnswer(input: {
   sessionToken?: string;
   accessCode?: string;
 }): Promise<SubmitFormulaDrillAnswerResponse> {
-  return callAction<SubmitFormulaDrillAnswerResponse>('submitFormulaDrillAnswer', { ...input });
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<SubmitFormulaDrillAnswerResponse>('submitFormulaDrillAnswer', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export async function listFormulaHandbook(
@@ -1027,9 +1122,10 @@ export async function listFormulaHandbook(
   },
   signal?: AbortSignal,
 ): Promise<FormulaHandbookResponse> {
+  const { sessionToken, accessCode, ...rest } = input;
   return callAction<FormulaHandbookResponse>(
     'listFormulaHandbook',
-    { ...input },
+    { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) },
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1050,7 +1146,7 @@ export async function listMyAnnouncements(
 ): Promise<{ announcements: StudentAnnouncement[] }> {
   return callAction<{ announcements: StudentAnnouncement[] }>(
     'listMyAnnouncements',
-    { sessionToken },
+    buildStudentCreds(sessionToken),
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1087,8 +1183,10 @@ export type SaveStudentCommitmentProfileResponse = {
 export async function saveStudentCommitmentProfile(
   input: SaveStudentCommitmentProfileInput,
 ): Promise<SaveStudentCommitmentProfileResponse> {
+  const { sessionToken, accessCode, ...rest } = input;
   return callAction<SaveStudentCommitmentProfileResponse>('saveStudentCommitmentProfile', {
-    ...input,
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
   });
 }
 
@@ -1121,8 +1219,10 @@ export async function parseClassroomBlueprintWithAi(input: {
   examKind?: 'KTTX' | 'GK1' | 'HK1' | 'GK2' | 'HK2' | 'THPT';
   examDate?: string;
 }): Promise<ParseClassroomBlueprintResponse> {
+  const { sessionToken, accessCode, ...rest } = input;
   return callAction<ParseClassroomBlueprintResponse>('parseClassroomBlueprintWithAi', {
-    ...input,
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
   });
 }
 
@@ -1218,7 +1318,7 @@ export async function getStudentTodayHub(
 ): Promise<StudentTodayHubResponse> {
   return callAction<StudentTodayHubResponse>(
     'getStudentTodayHub',
-    { ...input },
+    buildStudentCreds(input),
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1293,7 +1393,7 @@ export async function getStudentReviewHub(
 ): Promise<StudentReviewHubResponse> {
   return callAction<StudentReviewHubResponse>(
     'getStudentReviewHub',
-    { ...input },
+    buildStudentCreds(input),
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1317,8 +1417,10 @@ export async function startChapterFocusedPractice(input: {
   chapterNo: number;
   count?: 5 | 15;
 }): Promise<StartChapterFocusedPracticeResult> {
+  const { sessionToken, accessCode, ...rest } = input;
   return callAction<StartChapterFocusedPracticeResult>('startChapterFocusedPractice', {
-    ...input,
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
     count: input.count ?? 5,
   });
 }
@@ -1468,7 +1570,7 @@ export async function getStudentPlusStatus(
 ): Promise<StudentPlusStatus> {
   return callAction<StudentPlusStatus>(
     'getStudentPlusStatus',
-    { ...input },
+    buildStudentCreds(input),
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1478,16 +1580,21 @@ export async function createStudentPlusOrder(input: {
   accessCode?: string;
   packageId: string;
 }): Promise<CreateStudentPlusOrderResult> {
-  return callAction<CreateStudentPlusOrderResult>('createStudentPlusOrder', { ...input });
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<CreateStudentPlusOrderResult>('createStudentPlusOrder', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export async function getStudentPlusOrderStatus(
   input: { sessionToken?: string; accessCode?: string; orderCode: string },
   signal?: AbortSignal,
 ): Promise<StudentPlusOrderStatusResult> {
+  const { sessionToken, accessCode, ...rest } = input;
   return callAction<StudentPlusOrderStatusResult>(
     'getStudentPlusOrderStatus',
-    { ...input },
+    { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) },
     { retryOnNetworkError: true, signal },
   );
 }
@@ -1497,7 +1604,11 @@ export async function unlockQuestionExplanation(input: {
   accessCode?: string;
   questionKey: string;
 }): Promise<UnlockQuestionExplanationResult> {
-  return callAction<UnlockQuestionExplanationResult>('unlockQuestionExplanation', { ...input });
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<UnlockQuestionExplanationResult>('unlockQuestionExplanation', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export async function getStudentPlusAdminOverview(
@@ -1569,7 +1680,11 @@ export async function askSolutionStepTutor(input: {
   frameDataUrl?: string;
   sessionId?: number;
 }): Promise<AskSolutionStepTutorResult> {
-  return callAction<AskSolutionStepTutorResult>('askSolutionStepTutor', { ...input });
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<AskSolutionStepTutorResult>('askSolutionStepTutor', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export async function markStepTutorUnderstood(input: {
@@ -1577,7 +1692,11 @@ export async function markStepTutorUnderstood(input: {
   accessCode?: string;
   sessionId: number;
 }): Promise<{ ok: boolean; sessionId: number }> {
-  return callAction<{ ok: boolean; sessionId: number }>('markStepTutorUnderstood', { ...input });
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<{ ok: boolean; sessionId: number }>('markStepTutorUnderstood', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export type AttemptQuestion = {

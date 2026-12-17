@@ -20,6 +20,7 @@ import {
   getPushSettings,
   getStudentDashboardBySession,
   getWorkspace,
+  isSessionExpiredError,
   listMyClasses,
   listMyEnrollments,
   redeemActivationCode,
@@ -204,6 +205,15 @@ export default function ProfileScreen() {
 
   return (
     <Screen tab keyboard>
+      {dashboard.isError ? (
+        <Card>
+          <Text style={styles.deleteError}>{errorMessage(dashboard.error)}</Text>
+          <PrimaryButton
+            title={isSessionExpiredError(dashboard.error) ? 'Đăng nhập lại' : 'Đăng xuất'}
+            onPress={() => void logout()}
+          />
+        </Card>
+      ) : null}
       <Card>
         <View style={styles.identityRow}>
           <TrangNguyenAvatar size={64} />
@@ -371,7 +381,11 @@ export default function ProfileScreen() {
         ) : pushSettings.isError || !push ? (
           <>
             <Text style={styles.meta}>{errorMessage(pushSettings.error)}</Text>
-            <PrimaryButton title="Thử lại" onPress={() => void pushSettings.refetch()} />
+            {isSessionExpiredError(pushSettings.error) ? (
+              <PrimaryButton title="Đăng nhập lại" onPress={() => void logout()} />
+            ) : (
+              <PrimaryButton title="Thử lại" onPress={() => void pushSettings.refetch()} />
+            )}
           </>
         ) : (
           <>
