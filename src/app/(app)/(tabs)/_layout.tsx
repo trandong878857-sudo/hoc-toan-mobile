@@ -1,38 +1,63 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
-import { ACCENT } from '../../../components/PrimaryButton';
+import { Tabs, router } from 'expo-router';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
+import { ACCENT } from '../../../components/ui';
 
-// 5 tab chính của cổng học sinh theo kế hoạch GĐ 1.
-export default function StudentTabsLayout() {
+function ProfileAvatarButton() {
+  return (
+    <Pressable
+      onPress={() => router.push('/(app)/(tabs)/profile')}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel="Hồ sơ và Cài đặt"
+      style={styles.avatarBtn}
+    >
+      <View style={styles.avatarRing}>
+        <TrangNguyenAvatar size={30} />
+      </View>
+    </Pressable>
+  );
+}
+
+// ĐÚNG 3 TAB ĐÁY cho Học sinh: "Hôm nay" · "Trên lớp" · "Ôn tập".
+// Hồ sơ & Cài đặt/Plus/Nhắc học nằm ở nút Avatar tròn góc phải header.
+export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomPad = Platform.OS === 'android' ? Math.max(insets.bottom, 10) : insets.bottom;
+
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: ACCENT,
-        tabBarInactiveTintColor: '#666',
+        tabBarInactiveTintColor: '#5F6C65',
+        tabBarStyle: {
+          backgroundColor: '#FFFFFF',
+          borderTopColor: '#E1E6E3',
+          height: 60 + bottomPad,
+          paddingBottom: bottomPad,
+          paddingTop: 6,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '700',
+        },
         headerStyle: { backgroundColor: '#F4F5F3' },
-        headerTitleStyle: { color: ACCENT, fontWeight: '800' },
+        headerTitleStyle: { fontWeight: '800', color: '#141917' },
+        headerRight: () => <ProfileAvatarButton />,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Tổng quan',
-          tabBarLabel: 'Tổng quan',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} color={typeof color === 'string' ? color : ACCENT} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="library"
-        options={{
-          title: 'Thư viện đề',
-          tabBarLabel: 'Thư viện',
+          title: 'Hôm nay',
+          tabBarLabel: 'Hôm nay',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name={focused ? 'document-text' : 'document-text-outline'}
-              color={typeof color === 'string' ? color : ACCENT}
+              name={focused ? 'sunny' : 'sunny-outline'}
               size={size}
+              color={typeof color === 'string' ? color : ACCENT}
             />
           ),
         }}
@@ -40,41 +65,78 @@ export default function StudentTabsLayout() {
       <Tabs.Screen
         name="courses"
         options={{
-          title: 'Khóa học',
-          tabBarLabel: 'Khóa học',
+          title: 'Trên lớp',
+          tabBarLabel: 'Trên lớp',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'book' : 'book-outline'} color={typeof color === 'string' ? color : ACCENT} size={size} />
+            <Ionicons
+              name={focused ? 'school' : 'school-outline'}
+              size={size}
+              color={typeof color === 'string' ? color : ACCENT}
+            />
           ),
         }}
       />
       <Tabs.Screen
-        name="videos"
+        name="library"
         options={{
-          title: 'Kho video',
-          tabBarLabel: 'Video',
+          title: 'Ôn tập',
+          tabBarLabel: 'Ôn tập',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name={focused ? 'play-circle' : 'play-circle-outline'}
-              color={typeof color === 'string' ? color : ACCENT}
+              name={focused ? 'book' : 'book-outline'}
               size={size}
+              color={typeof color === 'string' ? color : ACCENT}
             />
           ),
+        }}
+      />
+
+      {/* Giữ route hợp lệ khi deep-link hoặc mở từ Avatar, không chiếm chỗ thanh tab đáy */}
+      <Tabs.Screen
+        name="videos"
+        options={{
+          href: null,
+          title: 'Video bài giảng',
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Hồ sơ',
-          tabBarLabel: 'Hồ sơ',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'person-circle' : 'person-circle-outline'}
-              color={typeof color === 'string' ? color : ACCENT}
-              size={size}
-            />
+          href: null,
+          title: 'Hồ sơ & Cài đặt',
+          headerRight: () => null,
+          headerLeft: () => (
+            <Pressable
+              onPress={() => router.replace('/(app)/(tabs)')}
+              hitSlop={10}
+              style={styles.backBtn}
+            >
+              <Ionicons name="arrow-back" size={22} color={ACCENT} />
+            </Pressable>
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  avatarBtn: {
+    marginRight: 14,
+  },
+  avatarRing: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: '#C5DDD1',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  backBtn: {
+    marginLeft: 14,
+    padding: 4,
+  },
+});

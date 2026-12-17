@@ -27,13 +27,13 @@ import {
   updatePushSettings,
   type PushSettings,
 } from '../../../lib/api';
-import { IntakeSurvey } from '../../../components/IntakeSurvey';
 import {
   StudentPlusModal,
   studentPlusBadgeInfo,
   useStudentPlusStatus,
 } from '../../../components/StudentPlusModal';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
+import { fmtShortVnDate } from '../../../lib/precisionCatalog';
 import { useAuth } from '../../../lib/auth';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
@@ -231,16 +231,38 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
-      {dashboard.data?.profile.grade === '10' ||
-      dashboard.data?.profile.grade === '11' ||
-      dashboard.data?.profile.grade === '12' ? (
-        <Card>
-          <IntakeSurvey
-            grade={dashboard.data.profile.grade}
-            doneLabel="Lưu khảo sát đầu vào"
-          />
-        </Card>
-      ) : null}
+      <Card>
+        <View style={styles.commitHeaderRow}>
+          <Text style={styles.itemTitle}>Lộ trình & Mốc học tập</Text>
+          <Pressable
+            onPress={() => router.push('/(app)/onboarding?edit=1')}
+            style={styles.editCommitBtn}
+          >
+            <Text style={styles.editCommitText}>Chỉnh sửa</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.meta}>
+          {[
+            dashboard.data?.profile.grade ? `Khối ${dashboard.data.profile.grade}` : 'Chưa chọn khối',
+            dashboard.data?.profile.recentMathScore !== null &&
+            dashboard.data?.profile.recentMathScore !== undefined
+              ? `Điểm gần nhất: ${String(dashboard.data.profile.recentMathScore).replace('.', ',')}đ`
+              : null,
+            dashboard.data?.profile.targetMathScore !== null &&
+            dashboard.data?.profile.targetMathScore !== undefined
+              ? `Mục tiêu: ${String(dashboard.data.profile.targetMathScore).replace('.', ',')}đ`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        {dashboard.data?.profile.upcomingExamDate ? (
+          <Text style={styles.meta}>
+            Kỳ thi tới: {dashboard.data.profile.upcomingExamKind || 'Định kỳ'} ·{' '}
+            {fmtShortVnDate(dashboard.data.profile.upcomingExamDate)}
+          </Text>
+        ) : null}
+      </Card>
       <SectionTitle>Lớp của tôi</SectionTitle>
       {myClasses.isPending ? (
         <LoadingState />
@@ -493,6 +515,19 @@ const styles = StyleSheet.create({
   name: { fontSize: 20, fontWeight: '800', color: '#0B6B4F' },
   meta: { fontSize: 14, color: '#5a665e' },
   itemTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420' },
+  commitHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  editCommitBtn: {
+    backgroundColor: '#E3EFE9',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  editCommitText: { fontSize: 12, fontWeight: '700', color: ACCENT },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   message: { fontSize: 14, color: '#33413a' },
   toggleRow: {

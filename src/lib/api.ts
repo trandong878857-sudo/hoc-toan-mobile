@@ -289,6 +289,14 @@ export type StudentProfile = {
   weakDomains?: string[];
   intakeCompleted?: boolean;
   intakeAiNote?: string;
+  // Hồ sơ cam kết 3 tab (migration 0066)
+  commitmentCompleted?: boolean;
+  targetMathScore?: number | null;
+  currentAlgebraCode?: string;
+  currentGeometryCode?: string;
+  progressAnchoredAt?: string | null;
+  upcomingExamKind?: string;
+  upcomingExamDate?: string;
 };
 
 export type StudentDashboardResponse = {
@@ -1006,6 +1014,7 @@ export async function listFormulaHandbook(
     grade?: string;
     tier?: FormulaCardTier;
     search?: string;
+    showAllArchive?: boolean;
     sessionToken?: string;
     accessCode?: string;
   },
@@ -1013,6 +1022,267 @@ export async function listFormulaHandbook(
 ): Promise<FormulaHandbookResponse> {
   return callAction<FormulaHandbookResponse>(
     'listFormulaHandbook',
+    { ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+// ===== Thông báo lớp & 3-Tab Precision Hub (migration 0066) =====
+export type StudentAnnouncement = {
+  id: number;
+  courseId: number;
+  courseTitle: string;
+  title: string;
+  body: string;
+  createdAt: string;
+};
+
+export async function listMyAnnouncements(
+  sessionToken: string,
+  signal?: AbortSignal,
+): Promise<{ announcements: StudentAnnouncement[] }> {
+  return callAction<{ announcements: StudentAnnouncement[] }>(
+    'listMyAnnouncements',
+    { sessionToken },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type UpcomingExamInfo = {
+  examKind: 'GK1' | 'HK1' | 'GK2' | 'HK2';
+  examDate: string;
+  daysToExam: number;
+  label: string;
+  schoolNote: string;
+};
+
+export type SaveStudentCommitmentProfileInput = {
+  sessionToken?: string;
+  accessCode?: string;
+  grade: StudentGrade;
+  province: string;
+  schoolName: string;
+  recentMathScore: number;
+  targetMathScore: number;
+  currentAlgebraCode?: string;
+  currentGeometryCode?: string;
+  upcomingExamKind?: 'GK1' | 'HK1' | 'GK2' | 'HK2';
+  upcomingExamDate?: string;
+  examInterests?: ExamInterest[];
+};
+
+export type SaveStudentCommitmentProfileResponse = {
+  ok: boolean;
+  profile: StudentProfile;
+  upcomingExam: UpcomingExamInfo;
+};
+
+export async function saveStudentCommitmentProfile(
+  input: SaveStudentCommitmentProfileInput,
+): Promise<SaveStudentCommitmentProfileResponse> {
+  return callAction<SaveStudentCommitmentProfileResponse>('saveStudentCommitmentProfile', {
+    ...input,
+  });
+}
+
+export type ClassroomBlueprint = {
+  id: number;
+  schoolName: string;
+  grade: string;
+  examKind: string;
+  examDate: string;
+  durationMinutes: number;
+  knowledgeCodes: string[];
+  mcCount: number;
+  tfCount: number;
+  saCount: number;
+  essayCount: number;
+  essayNote: string;
+  confirmCount: number;
+};
+
+export type ParseClassroomBlueprintResponse = {
+  blueprint: ClassroomBlueprint;
+  summaryLine: string;
+};
+
+export async function parseClassroomBlueprintWithAi(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  imageDataUrl?: string;
+  textNote?: string;
+  examKind?: 'KTTX' | 'GK1' | 'HK1' | 'GK2' | 'HK2' | 'THPT';
+  examDate?: string;
+}): Promise<ParseClassroomBlueprintResponse> {
+  return callAction<ParseClassroomBlueprintResponse>('parseClassroomBlueprintWithAi', {
+    ...input,
+  });
+}
+
+export type StudentTodayHubResponse = {
+  studentSummary: {
+    grade: string;
+    province: string;
+    schoolName: string;
+    recentMathScore: number | null;
+    targetMathScore: number | null;
+    commitmentCompleted: boolean;
+    currentAlgebraCode: string;
+    currentGeometryCode: string;
+    nextAlgebraTitle: string;
+    nextGeometryTitle: string;
+    upcomingExamKind: string;
+    upcomingExamDate: string;
+    upcomingExamLabel: string;
+    daysToExam: number;
+    schoolNote: string;
+  };
+  phase: 'ahead' | 'kttx' | 'sprint';
+  blueprintSource: 'tier1_blueprint' | 'tier2_past_exam' | 'tier3_class_pace';
+  blueprintSummary: string;
+  urgentClassTask: {
+    assignmentId: number;
+    taskId: number;
+    title: string;
+    instructions: string;
+    kind: 'video' | 'exam' | 'lesson_quiz' | 'custom';
+    dueOn: string | null;
+    examId: number | null;
+    videoId: number | null;
+    lessonId: number | null;
+  } | null;
+  aiBanner: {
+    headline: string;
+    subline: string;
+  };
+  step1Formulas: {
+    slug: string;
+    knowledgeCode: string;
+    grade: string;
+    tier: FormulaCardTier;
+    title: string;
+    formulaTex: string;
+    tipTex: string;
+    pEffective: number;
+    status: 'mastered' | 'fading' | 'need_review';
+    locked: boolean;
+  }[];
+  step2PastSchoolExam: {
+    libraryExamId: number;
+    title: string;
+    examType: string;
+    school: string;
+    province: string;
+    schoolYear: string;
+    questionCount: number;
+    difficultyLabel: string;
+  } | null;
+  step2PrimaryExam: {
+    sourceKind: 'library' | 'generated';
+    examId: number;
+    shareToken: string | null;
+    title: string;
+    subtitle: string;
+    questionCount: number;
+    durationMinutes: number;
+    difficultyLabel: string;
+    generatedPersonal: boolean;
+  } | null;
+  microDrill3Min: {
+    weakType: 'multiple_choice' | 'true_false' | 'short_answer';
+    weakTypeLabel: string;
+    reason: string;
+    questions: {
+      bankQuestionId: number;
+      questionType: 'multiple_choice' | 'true_false' | 'short_answer';
+      level: number;
+      lesson: string;
+      knowledgeCode: string;
+      promptTex: string;
+      options: string[];
+    }[];
+  };
+};
+
+export async function getStudentTodayHub(
+  input: { sessionToken?: string; accessCode?: string },
+  signal?: AbortSignal,
+): Promise<StudentTodayHubResponse> {
+  return callAction<StudentTodayHubResponse>(
+    'getStudentTodayHub',
+    { ...input },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export type StudentReviewHubResponse = {
+  studentGrade: '10' | '11' | '12';
+  schoolName: string;
+  province: string;
+  upcomingTerm: 'GK1' | 'HK1' | 'GK2' | 'HK2';
+  pastSchoolExamsByTerm: {
+    term: 'GK1' | 'HK1' | 'GK2' | 'HK2' | 'THPT' | 'VACT';
+    label: string;
+    isUpcoming: boolean;
+    exams: {
+      libraryExamId: number;
+      title: string;
+      examType: string;
+      school: string;
+      province: string;
+      schoolYear: string;
+      questionCount: number;
+      difficultyLabel: string;
+      isMySchool: boolean;
+      isMyProvince: boolean;
+    }[];
+  }[];
+  chapters: {
+    chapterNumber: number;
+    title: string;
+    lessonCodes: string[];
+    masteryPercent: number | null;
+    status: 'strong' | 'learning' | 'weak' | 'not_started';
+    formulas: {
+      slug: string;
+      knowledgeCode: string;
+      tier: FormulaCardTier;
+      title: string;
+      formulaTex: string;
+      tipTex: string;
+      pEffective: number;
+      locked: boolean;
+    }[];
+    videos: {
+      id: number;
+      title: string;
+      kind: 'solution' | 'lesson' | 'exam_prep' | 'vact';
+      summary: string;
+      lessonTitle: string | null;
+      url: string | null;
+      likeCount: number;
+      liked: boolean;
+      saved: boolean;
+      watched: boolean;
+      completed: boolean;
+    }[];
+    practiceExams: {
+      libraryExamId: number;
+      title: string;
+      examType: string;
+      schoolYear: string;
+      questionCount: number;
+      difficultyLabel: string;
+    }[];
+  }[];
+};
+
+export async function getStudentReviewHub(
+  input: { sessionToken?: string; accessCode?: string },
+  signal?: AbortSignal,
+): Promise<StudentReviewHubResponse> {
+  return callAction<StudentReviewHubResponse>(
+    'getStudentReviewHub',
     { ...input },
     { retryOnNetworkError: true, signal },
   );
