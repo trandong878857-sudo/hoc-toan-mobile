@@ -84,10 +84,46 @@ function extractTikz(tex: string, codes: string[]): string {
   });
 }
 
+const VI_DIACRITIC_RE = /[\u00C0-\u024F\u1E00-\u1EFF]/;
+const FORMULA_MATH_FUNCS = new Set([
+  'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'exp', 'det',
+]);
+
+/**
+ * Chuẩn hóa chuỗi "Công thức cần nhớ" (`formulaSummaryTex`):
+ * Nếu một dòng công thức chỉ bọc `$` một phần
+ * (vd: `u_n = u_1 + (n-1)d = 2 + 3(n-1) = 3n - 1 \quad $(n \in \mathbb{N}^*)$`)
+ * hoặc để trần hoàn toàn mà không có chữ tiếng Việt bên ngoài `\text{...}`,
+ * tự động gộp và bọc trọn `$...$` để KaTeX vẽ liền mạch 100%.
+ */
+export function normalizeFormulaSummaryTex(raw: string): string {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return '';
+  return trimmed
+    .split('\n')
+    .map((line) => {
+      const s = line.trim();
+      if (!s) return '';
+      if (/^Mẹo\s*:/i.test(s)) return s;
+      const withoutTextCmd = s.replace(/\\text\{[^{}]*\}/g, '');
+      if (VI_DIACRITIC_RE.test(withoutTextCmd)) return s;
+      const withoutCommands = withoutTextCmd.replace(/\\[A-Za-z]+/g, ' ');
+      const plainWords = withoutCommands.match(/[A-Za-z]{2,}/g) ?? [];
+      const hasProseWord = plainWords.some((w) => !FORMULA_MATH_FUNCS.has(w.toLowerCase()));
+      if (hasProseWord) return s;
+      const hasMath = /[_^=\\]/.test(s);
+      if (!hasMath) return s;
+      const stripped = s.replace(/^\$\$?|\$\$?$/g, '').replace(/\$/g, '').trim();
+      return stripped ? `$${stripped}$` : s;
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
 // JS chạy trong WebView: tách đoạn TeX và vẽ bằng KaTeX.
 // Ảnh trong nội dung có thể là đường dẫn tương đối /media/... của máy chủ:
 // đổi thành URL tuyệt đối trước khi chèn vào HTML.
-const RENDER_JS = String.raw`
+export const RENDER_JS = String.raw`
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function mediaUrl(u){
   if(/^(https?:|data:|blob:|\/\/)/i.test(u))return u;
@@ -123,15 +159,25 @@ function katexHtml(tex,display){
   try{return katex.renderToString(t,{displayMode:!!display,throwOnError:false,strict:'ignore',trust:false});}
   catch(e){return '<code class="raw">'+esc(tex)+'</code>';}
 }
-var NAKED=/^\\(displaystyle|d?frac|tfrac|sqrt|sin|cos|tan|cot|log|ln|lim|sum|prod|int|vec|overline|underline|widehat|widetilde|mathbb|mathcal|mathrm|mathbf|operatorname|infty|alpha|beta|gamma|delta|Delta|theta|lambda|mu|pi|rho|sigma|Sigma|phi|varphi|omega|Omega|leq|geq|neq|approx|times|cdot|pm|mp|in|notin|subset|subseteq|cup|cap|parallel|equiv|perp|big|Big|bigg|Bigg|left|right|to|rightarrow|leftarrow|Rightarrow|Leftrightarrow|forall|exists|varnothing|emptyset|begin)\b/;
 var VN_STOP_RE=/(?:^|\s)(?:và|hoặc|với\s+mọi|với|của|trên|trong|tại|khi|nên|thì|là|cắt|chéo\s+nhau|song\s+song|vuông\s+góc|khoảng|đoạn|hàm\s+số|đồ\s+thị|phương\s+trình|giá\s+trị|điểm|đường\s+thẳng|mặt\s+phẳng|thuộc|bằng|lớn\s+hơn|nhỏ\s+hơn|nhất|cho|có|không|để|biết|tìm|tính)(?=\s|$|[.,;:?!])/i;
+var VI_DIACRITIC_RE=/[\u00C0-\u024F\u1E00-\u1EFF]/;
+var MATH_FUNC_WORDS={sin:1,cos:1,tan:1,cot:1,sec:1,csc:1,log:1,ln:1,lim:1,max:1,min:1,mod:1,exp:1,det:1,arcsin:1,arccos:1,arctan:1};
+function isEscapedAt(s,idx){
+  var b=0;for(var k=idx-1;k>=0&&s[k]==='\\';k--)b++;
+  return b%2===1;
+}
+function cleanStrayTeXSpacing(s){
+  return String(s||'')
+    .replace(/\\qquad\b/g,'\u2001')
+    .replace(/\\quad\b/g,'\u2000')
+    .replace(/\s{2,}/g,' ');
+}
 function balanceDollars(raw){
   return String(raw||'').split('\n').map(function(line){
     var pos=[];
     for(var i=0;i<line.length;i++){
       if(line[i]!=='$')continue;
-      var sl=0;for(var k=i-1;k>=0&&line[k]==='\\';k--)sl++;
-      if(sl%2===1)continue;
+      if(isEscapedAt(line,i))continue;
       if(line[i+1]==='$'){i++;continue;}
       pos.push(i);
     }
@@ -155,82 +201,187 @@ function balanceDollars(raw){
     return line;
   }).join('\n');
 }
-function nakedEnd(s,start){
-  var i=start,sawGroup=false;
-  while(i<s.length){
-    var c=s[i];
-    if(c==='\\'){
-      var m=/^\\[a-zA-Z]+|^\\[,;:! ]/.exec(s.slice(i));
-      if(!m)break;
-      i+=m[0].length;continue;
+function readMathTokenForward(value,pos){
+  var n=value.length;
+  if(pos>=n)return -1;
+  var ch=value[pos];
+  if(ch==='\\'){
+    var beginEnv=/^\\begin\{([A-Za-z*]+)\}/.exec(value.slice(pos));
+    if(beginEnv&&beginEnv[1]){
+      var endTag='\\end{'+beginEnv[1]+'}';
+      var endIdx=value.indexOf(endTag,pos+beginEnv[0].length);
+      if(endIdx>=0)return endIdx+endTag.length;
     }
-    if(c==='{'){
-      var depth=0;
-      while(i<s.length){if(s[i]==='{')depth++;else if(s[i]==='}'){depth--;if(depth===0){i++;break;}}i++;}
-      sawGroup=true;continue;
-    }
-    if(c==='_'||c==='^'){
-      i++;
-      if(s[i]==='{'){var d=0;while(i<s.length){if(s[i]==='{')d++;else if(s[i]==='}'){d--;if(d===0){i++;break;}}i++;}}
-      else if(i<s.length)i++;
-      sawGroup=true;continue;
-    }
-    if(c===' '){
-      var rest=s.slice(i+1);
-      if(/^(?:\\[a-zA-Z]+|[=+\-*/<>|()[\]]|[0-9]+|[A-Za-z](?:[_^](?:\{[^{}]+\}|[A-Za-z0-9]))?(?=$|[\s.,;:?!)=+\-*/<>]))/.test(rest)&&!/^[A-Za-z]*[À-ỹ]/.test(rest)){
-        i++;continue;
+    var cmdM=/^\\(?:[A-Za-z]+|[,;:! ])/.exec(value.slice(pos));
+    if(!cmdM)return -1;
+    var cmd=cmdM[0];
+    if(/^\\(?:textbf|textit|emph|newline)$/.test(cmd))return -1;
+    var end=pos+cmd.length;
+    while(end<n&&value[end]==='{'){
+      var depth=0,i=end;
+      while(i<n){
+        if(value[i]==='{'&&!isEscapedAt(value,i))depth++;
+        else if(value[i]==='}'&&!isEscapedAt(value,i)){depth--;if(depth===0){i++;break;}}
+        i++;
       }
-      break;
+      if(depth!==0)break;
+      end=i;
     }
-    if(/[0-9+\-*/=<>()[\]|]/.test(c)){i++;continue;}
-    if(/[A-Za-z]/.test(c)){
-      var wm=/^[A-Za-zÀ-ỹ]+/.exec(s.slice(i));
-      if(wm&&wm[0].length===1){i++;continue;}
-      break;
+    return end;
+  }
+  if(ch==='{'){
+    var d=0,j=pos;
+    while(j<n){
+      if(value[j]==='{'&&!isEscapedAt(value,j))d++;
+      else if(value[j]==='}'&&!isEscapedAt(value,j)){d--;if(d===0)return j+1;}
+      j++;
     }
-    if((c==='.'||c===',')&&/[0-9]/.test(s[i-1]||'')&&/[0-9]/.test(s[i+1]||'')){i++;continue;}
+    return -1;
+  }
+  if(ch==='_'||ch==='^'){
+    if(pos+1>=n)return -1;
+    if(value[pos+1]==='{')return readMathTokenForward(value,pos+1);
+    var sub=/^[A-Za-z0-9*+-]/.exec(value.slice(pos+1));
+    return sub?pos+1+sub[0].length:-1;
+  }
+  if(/[0-9]/.test(ch)){
+    var nm=/^\d+(?:[.,]\d+)?/.exec(value.slice(pos));
+    return nm?pos+nm[0].length:pos+1;
+  }
+  if(/[A-Za-z]/.test(ch)){
+    if(/^(?:https?|mailto):/i.test(value.slice(pos)))return -1;
+    var wm=/^[A-Za-z]+/.exec(value.slice(pos));
+    var word=wm?wm[0]:'';
+    var afterWord=pos+word.length;
+    var nextCh=value[afterWord]||'';
+    if(VI_DIACRITIC_RE.test(nextCh))return -1;
+    if(word.length===1)return afterWord;
+    if(MATH_FUNC_WORDS[word.toLowerCase()])return afterWord;
+    if(word.length<=2&&(nextCh==='_'||nextCh==='^'))return afterWord;
+    return -1;
+  }
+  if(/[=+\-*/<>()[\]|!]/.test(ch))return pos+1;
+  return -1;
+}
+function hasStrongMathSignal(cand){
+  if(/\\[A-Za-z]+/.test(cand)){
+    var noSpace=cand.replace(/\\q?quad\b/g,'').trim();
+    if(!noSpace)return false;
+    return true;
+  }
+  if(/[A-Za-z0-9)\]}][_^](?:\{[^{}]+\}|[A-Za-z0-9*+-])/.test(cand))return true;
+  if(/=/.test(cand)){
+    var sides=cand.split('=').map(function(x){return x.trim();});
+    if(sides.length>=2&&sides.every(function(x){return x.length>0&&/[A-Za-z0-9]/.test(x);}))return true;
+  }
+  return false;
+}
+function trimUnbalancedBoundaryParens(text){
+  var start=0,end=text.length;
+  while(end>start){
+    var sl=text.slice(start,end);
+    var tr=/(\s*\\q?quad\s*)+$/.exec(sl);
+    if(tr){end-=tr[0].length;continue;}
+    if(/[.,;:?!\s]$/.test(sl)){end--;continue;}
     break;
   }
-  while(i>start&&/[\s.,;:?!]/.test(s[i-1]))i--;
-  return i;
+  while(start<end){
+    var sl2=text.slice(start,end);
+    var ld=/^(\s*\\q?quad\s*)+/.exec(sl2);
+    if(ld){start+=ld[0].length;continue;}
+    if(/^\s/.test(sl2)){start++;continue;}
+    break;
+  }
+  var open=0,minOpen=0;
+  for(var i=start;i<end;i++){
+    if(text[i]==='(')open++;
+    else if(text[i]===')'){open--;if(open<minOpen)minOpen=open;}
+  }
+  while(minOpen<0&&end>start&&text[end-1]===')'){end--;minOpen++;open++;}
+  while(open>0&&start<end&&text[start]==='('){start++;open--;}
+  return {lead:text.slice(0,start),core:text.slice(start,end),trail:text.slice(end)};
+}
+function escapeTextWithBreaks(t){
+  return esc(cleanStrayTeXSpacing(t)).replace(/\n/g,'<br/>');
+}
+function renderPlainChunkHtml(value){
+  if(!value)return '';
+  if(value.indexOf('\\')<0&&!/[_^=]/.test(value))return escapeTextWithBreaks(value);
+  var out='',textBuf='',cursor=0,n=value.length;
+  function flushText(){if(textBuf){out+=escapeTextWithBreaks(textBuf);textBuf='';}}
+  while(cursor<n){
+    if(/^(?:https?|mailto):\/\//i.test(value.slice(cursor))){
+      var urlEnd=cursor;
+      while(urlEnd<n&&!/\s/.test(value[urlEnd]))urlEnd++;
+      textBuf+=value.slice(cursor,urlEnd);
+      cursor=urlEnd;continue;
+    }
+    var firstEnd=readMathTokenForward(value,cursor);
+    var prevChar=cursor>0?value[cursor-1]:' ';
+    var atBoundary=cursor===0||!/[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF]/.test(prevChar);
+    if(firstEnd>cursor&&atBoundary){
+      var end=firstEnd;
+      while(end<n){
+        var probe=end;
+        while(probe<n&&value[probe]===' ')probe++;
+        if(probe<n&&(value[probe]===','||value[probe]===';')){
+          var probe2=probe+1;
+          while(probe2<n&&value[probe2]===' ')probe2++;
+          var nextTok2=readMathTokenForward(value,probe2);
+          if(nextTok2>probe2){end=nextTok2;continue;}
+        }
+        var nextTok=readMathTokenForward(value,probe);
+        if(nextTok>probe){end=nextTok;continue;}
+        break;
+      }
+      var rawSlice=value.slice(cursor,end);
+      var trimmed=trimUnbalancedBoundaryParens(rawSlice);
+      if(trimmed.core&&hasStrongMathSignal(trimmed.core)){
+        if(trimmed.lead)textBuf+=trimmed.lead;
+        flushText();
+        out+=katexHtml(trimmed.core,trimmed.core.indexOf('\\begin')>=0);
+        if(trimmed.trail)textBuf+=trimmed.trail;
+        cursor=end;continue;
+      }
+    }
+    textBuf+=value[cursor];
+    cursor++;
+  }
+  flushText();
+  return out;
 }
 function inlineHtml(s){
   s=balanceDollars(s);
-  var out='',i=0;
+  var out='',plainBuf='',i=0;
+  function flushPlain(){if(plainBuf){out+=renderPlainChunkHtml(plainBuf);plainBuf='';}}
   while(i<s.length){
     var rest=s.slice(i);
     var m;
     if((m=/^!\[([^\]]*)\]\(([^)\s]+)\)/.exec(rest))){
+      flushPlain();
       out+='<img class="mdimg" src="'+esc(mediaUrl(m[2]))+'" alt="'+esc(m[1])+'"/>';i+=m[0].length;continue;
     }
-    if(rest.indexOf('$$')===0){var e=s.indexOf('$$',i+2);if(e>0){out+=katexHtml(s.slice(i+2,e),true);i=e+2;continue;}}
-    if(rest.indexOf('\\[')===0){var e2=s.indexOf('\\]',i+2);if(e2>0){out+=katexHtml(s.slice(i+2,e2),true);i=e2+2;continue;}}
-    if(rest.indexOf('\\(')===0){var e3=s.indexOf('\\)',i+2);if(e3>0){out+=katexHtml(s.slice(i+2,e3),false);i=e3+2;continue;}}
-    if(s[i]==='$'&&s[i-1]!=='\\'){var e4=s.indexOf('$',i+1);if(e4>i+1){out+=katexHtml(s.slice(i+1,e4),false);i=e4+1;continue;}}
+    if(rest.indexOf('$$')===0&&!isEscapedAt(s,i)){var e=s.indexOf('$$',i+2);if(e>0){flushPlain();out+=katexHtml(s.slice(i+2,e),true);i=e+2;continue;}}
+    if(rest.indexOf('\\[')===0){var e2=s.indexOf('\\]',i+2);if(e2>0){flushPlain();out+=katexHtml(s.slice(i+2,e2),true);i=e2+2;continue;}}
+    if(rest.indexOf('\\(')===0){var e3=s.indexOf('\\)',i+2);if(e3>0){flushPlain();out+=katexHtml(s.slice(i+2,e3),false);i=e3+2;continue;}}
+    if(s[i]==='$'&&!isEscapedAt(s,i)){var e4=s.indexOf('$',i+1);while(e4>0&&isEscapedAt(s,e4))e4=s.indexOf('$',e4+1);if(e4>i+1){flushPlain();out+=katexHtml(s.slice(i+1,e4),false);i=e4+1;continue;}}
     if((m=/^\\(textbf|textit|emph)\{/.exec(rest))){
       var depth=0,end=-1;
       for(var p=m[0].length-1;p<rest.length;p++){if(rest[p]==='{')depth++;else if(rest[p]==='}'){depth--;if(depth===0){end=p;break;}}}
       if(end>0){
+        flushPlain();
         var inner=inlineHtml(rest.slice(m[0].length,end));
         out+=m[1]==='textbf'?'<strong>'+inner+'</strong>':'<em>'+inner+'</em>';
         i+=end+1;continue;
       }
     }
-    if(rest.indexOf('\\\\')===0){out+='<br/>';i+=2;continue;}
-    if((m=/^\*\*([^*]+)\*\*/.exec(rest))){out+='<strong>'+inlineHtml(m[1])+'</strong>';i+=m[0].length;continue;}
-    if((m=/^\*([^*]+)\*/.exec(rest))){out+='<em>'+inlineHtml(m[1])+'</em>';i+=m[0].length;continue;}
-    if((m=/^\x60([^\x60]+)\x60/.exec(rest))){out+='<code>'+esc(m[1])+'</code>';i+=m[0].length;continue;}
-    if((m=/^([A-Za-z](?:_[A-Za-z0-9]|\^[A-Za-z0-9])?\s*)(\\(?:parallel|equiv|perp|in|notin|subset|subseteq|leq|geq|neq|approx|to|rightarrow)\b)/.exec(rest))&&(i===0||/[\s(]/.test(s[i-1]))){
-      var endRel=nakedEnd(s,i+m[1].length);
-      if(endRel>i){out+=katexHtml(s.slice(i,endRel).trim(),false);i=endRel;continue;}
-    }
-    if(s[i]==='\\'&&NAKED.test(rest)){
-      var endN=nakedEnd(s,i);
-      if(endN>i){var tex=s.slice(i,endN).trim();out+=katexHtml(tex,tex.indexOf('\\begin')>=0);i=endN;continue;}
-    }
-    if(s[i]==='\n'){out+='<br/>';i++;continue;}
-    out+=esc(s[i]);i++;
+    if(rest.indexOf('\\\\')===0){flushPlain();out+='<br/>';i+=2;continue;}
+    if((m=/^\*\*([^*]+)\*\*/.exec(rest))){flushPlain();out+='<strong>'+inlineHtml(m[1])+'</strong>';i+=m[0].length;continue;}
+    if((m=/^\*([^*]+)\*/.exec(rest))){flushPlain();out+='<em>'+inlineHtml(m[1])+'</em>';i+=m[0].length;continue;}
+    if((m=/^\x60([^\x60]+)\x60/.exec(rest))){flushPlain();out+='<code>'+esc(m[1])+'</code>';i+=m[0].length;continue;}
+    plainBuf+=s[i];i++;
   }
+  flushPlain();
   return out;
 }
 function tabularHtml(block){

@@ -55,10 +55,12 @@ import {
   type AttemptQuestion,
   type AttemptResultItem,
   type ExamQuestionType,
+  type StudentDashboardResponse,
 } from '../../../../lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../../lib/auth';
 import { formatHundredths } from '../../../../lib/formatters';
+import { queryKeys } from '../../../../lib/queryKeys';
 
 // Làm bài qua link thi (link tự phục vụ từ thư viện đề). Điểm do máy chủ
 // chấm, app không tự tính. Nháp + guestToken/attemptId/deadline lưu
@@ -638,6 +640,10 @@ export default function TakeExamScreen() {
       }
       finishedRef.current = true;
       clearPendingSaves();
+      void queryClient.invalidateQueries({ queryKey: ['adaptiveMastery', student?.id] });
+      void queryClient.invalidateQueries({ queryKey: ['studentTodayHub'] });
+      void queryClient.invalidateQueries({ queryKey: ['studentReviewHub'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
       setResult({
         score: r.score,
         total: r.total,
@@ -664,6 +670,32 @@ export default function TakeExamScreen() {
   }, [clearPendingSaves, clearStored, flushSaves, sendSave]);
 
   const hasPassword = info.data?.hasPassword ?? false;
+  const cachedDashboard = queryClient.getQueryData<StudentDashboardResponse>(
+    queryKeys.dashboard(student?.id),
+  );
+  const derivedStudentName = useMemo(() => {
+    const raw = student?.name?.trim() || cachedDashboard?.student?.name?.trim();
+    if (raw) return raw;
+    const emailPrefix = student?.email?.split('@')[0]?.trim();
+    return emailPrefix || 'Học sinh';
+  }, [student, cachedDashboard]);
+
+  const derivedStudentClass = useMemo(() => {
+    const explicit =
+      student?.className?.trim() || cachedDashboard?.student?.className?.trim() || '';
+    if (explicit) return explicit;
+    const rawGrade =
+      cachedDashboard?.profile?.grade ||
+      student?.grade ||
+      (info.data?.grade ? info.data.grade.replace(/\D/g, '') : '');
+    const school = (
+      cachedDashboard?.student?.schoolName ||
+      student?.schoolName ||
+      ''
+    ).trim();
+    if (rawGrade) return school ? `Khối ${rawGrade} · ${school}` : `Khối ${rawGrade}`;
+    return school || 'Học sinh';
+  }, [student, cachedDashboard, info.data?.grade]);
 
   const start = useCallback(async () => {
     if (starting) return;
@@ -673,8 +705,8 @@ export default function TakeExamScreen() {
       const res = await startExamAttempt({
         token: linkToken,
         sessionToken: sessionToken ?? undefined,
-        guestName: student?.name,
-        guestClass: student?.className ?? undefined,
+        guestName: derivedStudentName,
+        guestClass: derivedStudentClass,
         guestToken: storedRef.current.guestToken,
         password: hasPassword ? password : undefined,
       });
@@ -756,7 +788,28 @@ export default function TakeExamScreen() {
     } finally {
       setStarting(false);
     }
-  }, [clearStored, hasPassword, linkToken, password, persist, sessionToken, showResultFromServer, starting, student]);
+  }, [clearStored, derivedStudentClass, derivedStudentName, hasPassword, linkToken, password, persist, sessionToken, showResultFromServer, starting]);
+
+  // Học sinh đã đăng nhập: tự động bỏ qua màn thông tin trung gian và vào thẳng
+  // bài luyện (hoặc cổng Khảo công thức đầu giờ nếu đề bật) — không bắt nhập lại
+  // Họ tên/Lớp và không cần bấm thêm bước "Bắt đầu làm bài" khi đề không có mật khẩu.
+  const autoStartedTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkToken || !sessionToken || !storedLoaded) return;
+    if (phase !== 'info' || starting || startError) return;
+    const examData = info.data;
+    if (!examData?.found || !examData.enabled) return;
+    const isClosedNow = !examData.windowOpen && !hasStoredAttempt;
+    if (isClosedNow || examData.hasPassword) return;
+    if (autoStartedTokenRef.current === linkToken) return;
+    autoStartedTokenRef.current = linkToken;
+    const gateMode = examData.formulaGateMode ?? 'recommended';
+    if (!hasStoredAttempt && gateMode !== 'off') {
+      setPhase('formula_gate');
+      return;
+    }
+    void start();
+  }, [hasStoredAttempt, info.data, linkToken, phase, sessionToken, start, startError, starting, storedLoaded]);
 
   useEffect(() => {
     if (phase !== 'taking' || unsyncedIdsRef.current.size === 0) return;
@@ -1465,6 +1518,15 @@ export default function TakeExamScreen() {
   }
 
   const closed = !examInfo.windowOpen && !hasStoredAttempt;
+  // Khi học sinh đã đăng nhập và đề không cần mật khẩu, đang tự động vào đề -> hiện
+  // vòng xoay chờ mượt thay vì chớp màn hình thông tin trung gian.
+  if (Boolean(sessionToken) && !closed && !examInfo.hasPassword && !startError && (starting || autoStartedTokenRef.current === linkToken)) {
+    return (
+      <Screen header>
+        <LoadingState />
+      </Screen>
+    );
+  }
   const openAtMs = toMs(examInfo.openAt);
   const closedMessage =
     openAtMs && nowMs < openAtMs

@@ -242,6 +242,8 @@ export type StudentSummary = {
   className?: string | null;
   email: string | null;
   hasPassword: boolean;
+  grade?: string | null;
+  schoolName?: string | null;
 };
 
 export type LoginResult = { sessionToken: string; student: StudentSummary };
@@ -552,6 +554,7 @@ export type AdaptiveResultInfo = {
     questionType: 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
     title: string;
     reason: string;
+    summary?: string;
     misconception: string;
     hint: string;
     errorCode: string;
@@ -563,6 +566,7 @@ export type AdaptiveResultInfo = {
       reason: string;
     }>;
   } | null;
+  prerequisiteLabel?: string;
   formulaSummaryTex: string;
   drill: {
     questionId: number;
@@ -1724,12 +1728,17 @@ export type StartAttemptResult = {
 export async function startExamAttempt(input: {
   token: string;
   sessionToken?: string;
+  accessCode?: string;
   guestName?: string;
   guestClass?: string;
   guestToken?: string;
   password?: string;
 }): Promise<StartAttemptResult> {
-  return callAction<StartAttemptResult>('startExamAttempt', { ...input });
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<StartAttemptResult>('startExamAttempt', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export async function saveExamAnswer(input: {

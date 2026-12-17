@@ -202,6 +202,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             className: verified.student.className ?? saved.student.className,
             email: verified.student.email ?? saved.student.email,
             hasPassword: verified.student.hasPassword,
+            grade: verified.profile?.grade || saved.student.grade || null,
+            schoolName: verified.student.schoolName || saved.student.schoolName || null,
           };
           applyToken(saved.token);
           setStudent(freshStudent);
@@ -256,7 +258,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           prev.name === next.name &&
           prev.className === next.className &&
           prev.email === next.email &&
-          prev.hasPassword === next.hasPassword
+          prev.hasPassword === next.hasPassword &&
+          prev.grade === next.grade &&
+          prev.schoolName === next.schoolName
         ) {
           return prev;
         }

@@ -8,7 +8,7 @@ import {
   type AdaptiveResultInfo,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { MathContent } from './MathContent';
+import { MathContent, normalizeFormulaSummaryTex } from './MathContent';
 import { ACCENT, CARD_BORDER, errorMessage } from './ui';
 
 type Props = {
@@ -65,9 +65,11 @@ function DrillItem({ drill }: { drill: AdaptiveResultInfo['drill'][number] }) {
       />
       {result ? (
         <View style={styles.drillResultBox}>
-          <Text style={[styles.drillVerdict, result.correct ? styles.textOk : styles.textErr]}>
-            {result.correct ? 'Chính xác' : `Đáp án đúng: ${result.answerTex}`}
-          </Text>
+          {result.correct ? (
+            <Text style={[styles.drillVerdict, styles.textOk]}>Chính xác</Text>
+          ) : (
+            <MathContent tex={`**Đáp án đúng:** ${result.answerTex}`} autoHeight />
+          )}
           {result.isRapidGuess ? (
             <Text style={styles.rapidNote}>
               Em trả lời nhanh bất thường nên lượt này chưa tính vào mức vững.
@@ -210,50 +212,50 @@ export function AdaptiveWrongHelp({ questionId, questionLabel, adaptive }: Props
     <View style={styles.container}>
       {questionLabel ? <Text style={styles.qLabel}>{questionLabel} · Gợi ý ôn lại</Text> : null}
 
-      {adaptive.diagnosis ? (
-        <View style={styles.reasonBox}>
-          <Text style={styles.reasonTitle}>{adaptive.diagnosis.title}</Text>
-          {adaptive.diagnosis.reason ? (
-            <Text style={styles.reasonText}>{adaptive.diagnosis.reason}</Text>
-          ) : null}
-          {adaptive.diagnosis.wrongStatements.length > 0
-            ? adaptive.diagnosis.wrongStatements.map((ws) => (
-                <View key={ws.index} style={styles.wrongStatement}>
-                  <Text style={styles.wrongStatementTitle}>
-                    Ý {ws.letter}: em chọn {ws.submitted}, đúng là {ws.expected}
-                  </Text>
-                  {ws.reason ? <Text style={styles.reasonText}>{ws.reason}</Text> : null}
-                </View>
-              ))
-            : null}
-          {adaptive.diagnosis.misconception ? (
-            <Text style={styles.misconception}>
-              Lỗi dễ nhầm: {adaptive.diagnosis.misconception}
-            </Text>
-          ) : null}
-          {adaptive.diagnosis.hint ? (
-            <Text style={styles.misconception}>Gợi ý: {adaptive.diagnosis.hint}</Text>
-          ) : null}
-        </View>
-      ) : adaptive.distractorReason ? (
-        <View style={styles.reasonBox}>
-          <Text style={styles.reasonTitle}>
-            Vì sao phương án {adaptive.distractorReason.option} chưa đúng
-          </Text>
-          <Text style={styles.reasonText}>{adaptive.distractorReason.reason}</Text>
-          {adaptive.distractorReason.misconception ? (
-            <Text style={styles.misconception}>
-              Lỗi dễ nhầm: {adaptive.distractorReason.misconception}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+      {(() => {
+        const lines: string[] = [];
+        if (adaptive.diagnosis) {
+          const title = adaptive.diagnosis.title?.trim();
+          if (title) lines.push(title.includes('*') ? title : `**${title}**`);
+          if (adaptive.diagnosis.reason?.trim()) lines.push(adaptive.diagnosis.reason.trim());
+          if (adaptive.diagnosis.summary?.trim()) lines.push(adaptive.diagnosis.summary.trim());
+          for (const ws of adaptive.diagnosis.wrongStatements) {
+            const head = `**Ý ${ws.letter}:** em chọn ${ws.submitted}, đúng là ${ws.expected}`;
+            lines.push(ws.reason?.trim() ? `${head}\n${ws.reason.trim()}` : head);
+          }
+          if (adaptive.diagnosis.misconception?.trim()) {
+            lines.push(`**Lỗi thường gặp:** ${adaptive.diagnosis.misconception.trim()}`);
+          }
+          if (adaptive.diagnosis.hint?.trim()) {
+            lines.push(`**Gợi ý sửa:** ${adaptive.diagnosis.hint.trim()}`);
+          }
+        } else if (adaptive.distractorReason) {
+          lines.push(`**Vì sao phương án ${adaptive.distractorReason.option} chưa đúng**`);
+          if (adaptive.distractorReason.reason?.trim()) {
+            lines.push(adaptive.distractorReason.reason.trim());
+          }
+          if (adaptive.distractorReason.misconception?.trim()) {
+            lines.push(`**Lỗi thường gặp:** ${adaptive.distractorReason.misconception.trim()}`);
+          }
+        }
+        if (adaptive.prerequisiteLabel?.trim()) {
+          lines.push(`**Kiến thức nền nên ôn:** ${adaptive.prerequisiteLabel.trim()}`);
+        }
+        if (lines.length === 0) return null;
+        return (
+          <View style={styles.reasonBox}>
+            <MathContent tex={lines.join('\n\n')} autoHeight />
+          </View>
+        );
+      })()}
 
       {adaptive.formulaSummaryTex ? (() => {
         const raw = adaptive.formulaSummaryTex.trim();
         const tipMatch = raw.match(/\nMẹo:\s*([\s\S]+)$/i);
-        const mainFormula = tipMatch ? raw.slice(0, tipMatch.index).trim() : raw;
-        const tipText = (tipMatch?.[1] ?? '').trim();
+        const mainFormula = normalizeFormulaSummaryTex(
+          tipMatch ? raw.slice(0, tipMatch.index).trim() : raw,
+        );
+        const tipText = normalizeFormulaSummaryTex((tipMatch?.[1] ?? '').trim());
         return (
           <View style={styles.formulaBox}>
             <Text style={styles.formulaTitle}>Công thức cần nhớ</Text>

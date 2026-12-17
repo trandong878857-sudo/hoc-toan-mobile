@@ -9,7 +9,7 @@ import {
   type PreExamFormulaDrillCard,
   type SubmitFormulaDrillAnswerResponse,
 } from '../lib/api';
-import { MathContent, type MathSection } from './MathContent';
+import { MathContent, normalizeFormulaSummaryTex, type MathSection } from './MathContent';
 import { ACCENT, Card, PrimaryButton, errorMessage } from './ui';
 
 export function formulaTierMeta(tier: FormulaCardTier): {
@@ -319,9 +319,12 @@ export function PreExamFormulaGate({
             tex={
               feedback.formulaRows && feedback.formulaRows.length > 0
                 ? feedback.formulaRows
-                    .map((r) => (r.label ? `**${r.label}**\n${r.tex}` : r.tex))
+                    .map((r) => {
+                      const norm = normalizeFormulaSummaryTex(r.tex);
+                      return r.label ? `**${r.label}**\n${norm}` : norm;
+                    })
                     .join('\n\n──────────────────\n\n')
-                : feedback.formulaTex
+                : normalizeFormulaSummaryTex(feedback.formulaTex)
             }
             autoHeight
           />
