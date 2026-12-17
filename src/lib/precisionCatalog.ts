@@ -383,3 +383,89 @@ export function fmtShortVnDate(iso: string | null | undefined): string {
   if (!m) return iso;
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
+
+export function fmtVnScore(v: number): string {
+  const rounded = Math.round(v * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
+}
+
+function roundHalfPoint(v: number): number {
+  return Math.round(v * 2) / 2;
+}
+
+export type TargetScoreLadder = {
+  recentScore: number;
+  minTarget: number;
+  maxTarget: number;
+  recommendedTarget: number;
+  presets: { value: number; tierLabel: string }[];
+  stages: { stage: number; from: number; to: number }[];
+  activeTarget: number;
+};
+
+export function computeTargetScoreLadder(
+  rawRecent: number,
+  chosenTarget?: number | null,
+): TargetScoreLadder {
+  const s = Math.max(0, Math.min(10, Math.round(rawRecent * 10) / 10));
+  const maxTarget =
+    s < 4.0 ? 5.5 : s >= 9.5 ? 10 : Math.min(10, Math.max(5.5, roundHalfPoint(s + 2.0)));
+  const minTarget =
+    s >= 9.5 ? 9.5 : Math.min(maxTarget, Math.max(4.5, roundHalfPoint(s + 0.5)));
+
+  const rawCandidates =
+    s >= 9.5
+      ? [{ value: 10, tierLabel: 'Giữ đỉnh' }]
+      : s < 4.0
+        ? [
+            { value: 4.5, tierLabel: 'Chắc gốc' },
+            { value: 5.0, tierLabel: 'Khuyên chọn' },
+            { value: 5.5, tierLabel: 'Bứt phá' },
+          ]
+        : s < 6.0
+          ? [
+              { value: Math.min(maxTarget, Math.max(5.0, roundHalfPoint(s + 1.0))), tierLabel: 'Chắc gốc' },
+              { value: Math.min(maxTarget, Math.max(5.5, roundHalfPoint(s + 1.5))), tierLabel: 'Khuyên chọn' },
+              { value: Math.min(maxTarget, Math.max(6.0, roundHalfPoint(s + 2.0))), tierLabel: 'Bứt phá' },
+            ]
+          : [
+              { value: Math.min(maxTarget, roundHalfPoint(s + 0.5)), tierLabel: 'Chắc gốc' },
+              { value: Math.min(maxTarget, roundHalfPoint(s + 1.0)), tierLabel: 'Khuyên chọn' },
+              { value: Math.min(maxTarget, roundHalfPoint(s + 1.5)), tierLabel: 'Bứt phá' },
+            ];
+
+  const seen = new Set<number>();
+  const presets: { value: number; tierLabel: string }[] = [];
+  for (const item of rawCandidates) {
+    const val = Math.max(minTarget, Math.min(maxTarget, item.value));
+    if (!seen.has(val)) {
+      seen.add(val);
+      presets.push({ value: val, tierLabel: item.tierLabel });
+    }
+  }
+  presets.sort((a, b) => a.value - b.value);
+
+  const recommendedTarget =
+    presets.find((p) => p.tierLabel === 'Khuyên chọn')?.value ??
+    presets[Math.min(1, presets.length - 1)]?.value ??
+    maxTarget;
+
+  const activeTarget =
+    typeof chosenTarget === 'number' && Number.isFinite(chosenTarget)
+      ? Math.max(minTarget, Math.min(maxTarget, Math.round(chosenTarget * 10) / 10))
+      : recommendedTarget;
+
+  const stages: { stage: number; from: number; to: number }[] = [
+    { stage: 1, from: s, to: activeTarget },
+  ];
+  let prev = activeTarget;
+  while (stages.length < 3 && prev < 10) {
+    const step = prev < 6.0 ? 1.5 : 1.0;
+    const next = Math.min(10, roundHalfPoint(prev + step));
+    if (next <= prev) break;
+    stages.push({ stage: stages.length + 1, from: prev, to: next });
+    prev = next;
+  }
+
+  return { recentScore: s, minTarget, maxTarget, recommendedTarget, presets, stages, activeTarget };
+}

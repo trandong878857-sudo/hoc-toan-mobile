@@ -35,8 +35,10 @@ import {
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import {
+  computeTargetScoreLadder,
   estimateDefaultAnchor,
   fmtShortVnDate,
+  fmtVnScore,
   isStartOfSchoolYear,
   lessonsForTrack,
   predictSchoolUpcomingExam,
@@ -253,17 +255,17 @@ function CommitmentForm({
     return Number.isFinite(n) && n >= 0 && n <= 10 ? Math.round(n * 10) / 10 : null;
   }, [recentScoreText]);
 
-  const targetPresets = useMemo(() => {
-    const base = parsedRecentScore ?? 6.5;
-    const set = new Set<number>([
-      Math.min(10, Math.round((base + 0.5) * 10) / 10),
-      Math.min(10, Math.round((base + 1) * 10) / 10),
-      Math.min(10, Math.round((base + 1.5) * 10) / 10),
-      8,
-      9,
-    ]);
-    return [...set].filter((v) => v >= 5 && v <= 10).sort((a, b) => a - b);
-  }, [parsedRecentScore]);
+  const ladder = useMemo(
+    () => computeTargetScoreLadder(parsedRecentScore ?? 6.0, targetScore),
+    [parsedRecentScore, targetScore],
+  );
+
+  // Giữ targetScore luôn nằm trong [minTarget, maxTarget] mỗi khi học sinh đổi điểm gần nhất
+  useEffect(() => {
+    if (targetScore < ladder.minTarget || targetScore > ladder.maxTarget) {
+      setTargetScore(ladder.recommendedTarget);
+    }
+  }, [ladder.minTarget, ladder.maxTarget, ladder.recommendedTarget, targetScore]);
 
   const saveMut = useMutation({
     mutationFn: () =>
@@ -273,7 +275,7 @@ function CommitmentForm({
         province: province.trim(),
         schoolName: schoolName.trim(),
         recentMathScore: parsedRecentScore as number,
-        targetMathScore: targetScore,
+        targetMathScore: ladder.activeTarget,
         currentAlgebraCode: startOfYear ? undefined : algCode,
         currentGeometryCode: startOfYear ? undefined : geoCode,
         upcomingExamKind: examKind,
@@ -435,21 +437,34 @@ function CommitmentForm({
         />
 
         <Text style={styles.fieldLabel}>
-          Mục tiêu điểm kỳ tới: <Text style={styles.targetHighlight}>{targetScore.toFixed(1).replace('.', ',')}đ</Text>
-          {parsedRecentScore !== null
-            ? ` (từ ${parsedRecentScore.toFixed(1).replace('.', ',')} → ${targetScore.toFixed(1).replace('.', ',')}đ)`
-            : ''}
+          Mục tiêu điểm cam kết ({fmtVnScore(ladder.minTarget)}–{fmtVnScore(ladder.maxTarget)}đ):{' '}
+          <Text style={styles.targetHighlight}>{fmtVnScore(ladder.activeTarget)}đ</Text>
         </Text>
         <View style={styles.chipRow}>
-          {targetPresets.map((val) => (
+          {ladder.presets.map((item) => (
             <Chip
-              key={val}
-              label={`${val.toFixed(1).replace('.', ',')}đ`}
-              active={Math.abs(targetScore - val) < 0.05}
-              onPress={() => setTargetScore(val)}
+              key={item.value}
+              label={
+                parsedRecentScore !== null
+                  ? `${fmtVnScore(parsedRecentScore)} → ${fmtVnScore(item.value)}đ`
+                  : `${fmtVnScore(item.value)}đ`
+              }
+              active={Math.abs(ladder.activeTarget - item.value) < 0.05}
+              onPress={() => setTargetScore(item.value)}
             />
           ))}
         </View>
+        {parsedRecentScore !== null ? (
+          <View style={styles.ladderBox}>
+            <Text style={styles.ladderText}>
+              <Text style={styles.ladderBold}>Lộ trình liên tiếp: </Text>
+              {ladder.stages
+                .map((st) => `Chặng ${st.stage}: ${fmtVnScore(st.from)} → ${fmtVnScore(st.to)}đ`)
+                .join('  ➔  ')}{' '}
+              (đạt mỗi chặng hệ thống tự nâng tiếp!)
+            </Text>
+          </View>
+        ) : null}
       </Card>
 
       {/* 3. Tiến độ trên lớp (chỉ hỏi từ 15/09 trở đi) */}
@@ -611,6 +626,15 @@ const styles = StyleSheet.create({
   heroSubtitle: { fontSize: 13, color: '#394740', lineHeight: 19 },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: '#141917' },
   targetHighlight: { color: ACCENT, fontWeight: '800' },
+  ladderBox: {
+    backgroundColor: '#EDF6F1',
+    borderWidth: 1,
+    borderColor: '#C5DDD1',
+    borderRadius: 10,
+    padding: 9,
+  },
+  ladderText: { fontSize: 12.5, color: '#2B3A33', lineHeight: 18 },
+  ladderBold: { fontWeight: '800', color: ACCENT },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   comboRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   input: {

@@ -339,10 +339,11 @@ body{margin:0;padding:4px 2px;font-family:-apple-system,Roboto,'Segoe UI',sans-s
 #root{overflow:hidden}
 .section{margin-bottom:18px}
 .badge{display:inline-block;background:#e3efe9;color:#0B6B4F;font-weight:700;font-size:13px;border-radius:8px;padding:2px 8px;margin-bottom:6px}
-.prompt{white-space:normal;word-wrap:break-word}
+.prompt{white-space:normal;word-wrap:break-word;line-height:2.05;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .options{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.option{display:flex;gap:8px;align-items:flex-start;text-align:left;width:100%;background:#fff;border:1.5px solid #d8ded9;border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.5;color:#1c2420;cursor:pointer}
-.option .letter{font-weight:800;color:#0B6B4F;flex-shrink:0}
+.option{display:flex;gap:8px;align-items:flex-start;text-align:left;width:100%;max-width:100%;min-width:0;background:#fff;border:1.5px solid #d8ded9;border-radius:10px;padding:10px 12px;font-size:15.5px;line-height:2.1;color:#1c2420;cursor:pointer}
+.option .letter{font-weight:800;color:#0B6B4F;flex-shrink:0;margin-top:2px}
+.option > span:last-child{min-width:0;max-width:100%;flex:1;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .option.selected{border-color:#0B6B4F;background:#e9f4ee}
 .option.correct{border-color:#0B6B4F;background:#dff0e6}
 .option.wrong{border-color:#c0392b;background:#fbeae8}
@@ -355,7 +356,7 @@ body{margin:0;padding:4px 2px;font-family:-apple-system,Roboto,'Segoe UI',sans-s
 table.tab{border-collapse:collapse;margin:10px auto}
 table.tab td{border:1px solid #b9c4bb;padding:6px 10px;text-align:center}
 code.raw{background:#f3e9e9;border-radius:4px;padding:1px 4px;font-size:14px;word-break:break-all}
-.katex{font-size:1.05em}
+.katex{font-size:1.03em;padding-block:3px;display:inline-block}
 .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
 `;
 

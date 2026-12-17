@@ -38,6 +38,7 @@ type Props = {
   formulaGateMode?: ExamFormulaGateMode;
   sessionToken?: string;
   mode?: 'pre-exam' | 'self-practice';
+  embedded?: boolean;
   startingExam?: boolean;
   onComplete: () => void;
   onSkip?: () => void;
@@ -49,6 +50,7 @@ export function PreExamFormulaGate({
   formulaGateMode: propGateMode,
   sessionToken,
   mode = 'pre-exam',
+  embedded = false,
   startingExam = false,
   onComplete,
   onSkip,
@@ -255,88 +257,96 @@ export function PreExamFormulaGate({
     (mode === 'pre-exam' && effectiveGateMode === 'recommended' && Boolean(onSkip)) ||
     (mode === 'self-practice' && Boolean(onSkip));
 
+  const innerContent = (
+    <>
+      <View style={styles.headRow}>
+        <Text style={styles.progressText}>
+          Khởi động công thức · Câu {progressStep}/{initialCount}
+        </Text>
+        {showSkip ? (
+          <Pressable
+            onPress={onSkip}
+            disabled={startingExam}
+            hitSlop={8}
+            style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.skipText}>
+              {mode === 'pre-exam' ? 'Bỏ qua, vào đề ngay' : 'Đóng ✕'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={styles.badgesRow}>
+        <View style={[styles.tierBadge, { backgroundColor: tier.bg }]}>
+          <Text style={[styles.tierText, { color: tier.fg }]}>{tier.label}</Text>
+        </View>
+        {isRetry ? (
+          <View style={styles.retryBadge}>
+            <Text style={styles.retryText}>Hỏi lại</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.barTrack}>
+        <View style={[styles.barFill, { width: `${pct}%` }]} />
+      </View>
+
+      <MathContent
+        sections={cardSections}
+        autoHeight
+        onSelectOption={(_sectionId, optionIndex) => handlePick(optionIndex)}
+      />
+
+      {submitAnswer.isPending ? (
+        <ActivityIndicator color={ACCENT} style={{ marginVertical: 4 }} />
+      ) : null}
+
+      {submitAnswer.isError ? (
+        <Text style={styles.errorText}>{errorMessage(submitAnswer.error)}</Text>
+      ) : null}
+
+      {feedback && feedback.correct ? (
+        <View style={styles.correctBanner}>
+          <Text style={styles.correctBannerText}>✓ Chính xác!</Text>
+        </View>
+      ) : null}
+
+      {feedback && !feedback.correct ? (
+        <View style={styles.rescueBox}>
+          <Text style={styles.rescueTitle}>Công thức chuẩn · {feedback.title}</Text>
+          <MathContent
+            tex={
+              feedback.formulaRows && feedback.formulaRows.length > 0
+                ? feedback.formulaRows
+                    .map((r) => (r.label ? `**${r.label}**\n${r.tex}` : r.tex))
+                    .join('\n\n──────────────────\n\n')
+                : feedback.formulaTex
+            }
+            autoHeight
+          />
+          {feedback.tipTex ? (
+            <View style={styles.tipBox}>
+              <Text style={styles.tipTitle}>💡 Mẹo nhớ</Text>
+              <MathContent tex={feedback.tipTex} autoHeight />
+            </View>
+          ) : null}
+          <PrimaryButton title="Đã nhớ, tiếp tục" onPress={() => advanceNext(true)} />
+        </View>
+      ) : null}
+    </>
+  );
+
+  if (embedded) {
+    return <View style={styles.embeddedWrap}>{innerContent}</View>;
+  }
+
   return (
     <ScrollView
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      <Card>
-        <View style={styles.headRow}>
-          <Text style={styles.progressText}>
-            Khởi động công thức · Câu {progressStep}/{initialCount}
-          </Text>
-          {showSkip ? (
-            <Pressable
-              onPress={onSkip}
-              disabled={startingExam}
-              hitSlop={8}
-              style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.7 }]}
-            >
-              <Text style={styles.skipText}>
-                {mode === 'pre-exam' ? 'Bỏ qua, vào đề ngay' : 'Đóng'}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.badgesRow}>
-          <View style={[styles.tierBadge, { backgroundColor: tier.bg }]}>
-            <Text style={[styles.tierText, { color: tier.fg }]}>{tier.label}</Text>
-          </View>
-          {isRetry ? (
-            <View style={styles.retryBadge}>
-              <Text style={styles.retryText}>Hỏi lại</Text>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.barTrack}>
-          <View style={[styles.barFill, { width: `${pct}%` }]} />
-        </View>
-
-        <MathContent
-          sections={cardSections}
-          autoHeight
-          onSelectOption={(_sectionId, optionIndex) => handlePick(optionIndex)}
-        />
-
-        {submitAnswer.isPending ? (
-          <ActivityIndicator color={ACCENT} style={{ marginVertical: 4 }} />
-        ) : null}
-
-        {submitAnswer.isError ? (
-          <Text style={styles.errorText}>{errorMessage(submitAnswer.error)}</Text>
-        ) : null}
-
-        {feedback && feedback.correct ? (
-          <View style={styles.correctBanner}>
-            <Text style={styles.correctBannerText}>✓ Chính xác!</Text>
-          </View>
-        ) : null}
-
-        {feedback && !feedback.correct ? (
-          <View style={styles.rescueBox}>
-            <Text style={styles.rescueTitle}>Công thức chuẩn · {feedback.title}</Text>
-            <MathContent
-              tex={
-                feedback.formulaRows && feedback.formulaRows.length > 0
-                  ? feedback.formulaRows
-                      .map((r) => (r.label ? `**${r.label}**\n${r.tex}` : r.tex))
-                      .join('\n\n──────────────────\n\n')
-                  : feedback.formulaTex
-              }
-              autoHeight
-            />
-            {feedback.tipTex ? (
-              <View style={styles.tipBox}>
-                <Text style={styles.tipTitle}>💡 Mẹo nhớ</Text>
-                <MathContent tex={feedback.tipTex} autoHeight />
-              </View>
-            ) : null}
-            <PrimaryButton title="Đã nhớ, tiếp tục" onPress={() => advanceNext(true)} />
-          </View>
-        ) : null}
-      </Card>
+      <Card>{innerContent}</Card>
     </ScrollView>
   );
 }
@@ -350,6 +360,9 @@ const styles = StyleSheet.create({
   wrap: {
     padding: 12,
     gap: 12,
+  },
+  embeddedWrap: {
+    gap: 10,
   },
   centerBox: {
     paddingVertical: 48,

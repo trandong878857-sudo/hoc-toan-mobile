@@ -342,6 +342,7 @@ export default function TodayScreen() {
               formulaGateMode="recommended"
               sessionToken={token ?? undefined}
               mode="self-practice"
+              embedded
               onComplete={handleFormulaComplete}
               onSkip={() => setFormulaGateOpen(false)}
             />
