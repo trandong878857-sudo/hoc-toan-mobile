@@ -212,6 +212,7 @@ export default function LessonScreen() {
                     key={item.questionId}
                     questionId={item.questionId}
                     questionLabel={`Câu ${idx + 1}`}
+                    questionPromptTex={questions.find((q) => q.id === item.questionId)?.prompt}
                     adaptive={item.adaptive}
                   />
                 ))}

@@ -43,6 +43,12 @@
         }
       ],
       [
+        "expo-audio",
+        {
+          "microphonePermission": "Cho phép Học Gì Học Đi dùng micro để ghi âm câu hỏi Toán trong mục Hỏi liền."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#F4F5F3",

@@ -1453,6 +1453,8 @@ export type StudentPlusSettings = {
   freeDeepQuestionsPerDay: number;
   plusDeepQuestionsPerDay: number;
   maxTurnsPerDeepQuestion: number;
+  freeQuickAskDailyLimit?: number;
+  plusQuickAskDailyLimit?: number;
   packages: StudentPlusPackage[];
   updatedAt: number;
 };
@@ -1471,6 +1473,9 @@ export type StudentPlusStatus = {
     essayAiGradesUsed: number;
     deepQuestionsCount?: number;
     deepQuestionKeys?: string[];
+    quickAskUsed?: number;
+    quickAskOffTopicCount?: number;
+    quickAskLockedUntil?: number | null;
   };
   limits: {
     freeExamsPerDay: number;
@@ -1484,6 +1489,8 @@ export type StudentPlusStatus = {
     freeDeepQuestionsPerDay?: number;
     plusDeepQuestionsPerDay?: number;
     maxTurnsPerDeepQuestion?: number;
+    freeQuickAskDailyLimit?: number;
+    plusQuickAskDailyLimit?: number;
   };
   packages: StudentPlusPackage[];
 };
@@ -3440,5 +3447,124 @@ export function adminMarkShuffleOrderPaid(
   orderCode: string,
 ): Promise<{ ok: boolean; creditsAdded: number }> {
   return callShuffleEndpoint('/api/docx-shuffle/admin/mark-paid', creds, { method: 'POST', body: { orderCode } });
+}
+
+// ============================================================================
+// PHÂN HỆ TAB "💬 HỎI LIỀN" ĐA PHƯƠNG THỨC (migration 0068)
+// ============================================================================
+export type QuickAskQuota = {
+  allowed: boolean;
+  reason?: 'LOCKED_OFF_TOPIC' | 'NEED_PLUS_UPGRADE' | 'PLUS_DAILY_CAP';
+  isPlus: boolean;
+  billingEnabled: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+  offTopicCount: number;
+  lockedUntil: number | null;
+  lockRemainingSec: number;
+};
+
+export type QuickAskThread = {
+  id: number;
+  title: string;
+  contextKind: 'general' | 'bank' | 'library' | 'lesson';
+  contextId: number | null;
+  updatedAt: number;
+};
+
+export type QuickAskMessage = {
+  id: number;
+  role: 'student' | 'tutor';
+  textContent: string;
+  imageUrl: string | null;
+  hasAudio: boolean;
+  audioDurationSec: number | null;
+  formulaSummaryTex: string;
+  isMathTopic: boolean;
+  multiProblemNoted: boolean;
+  createdAt: number;
+};
+
+export type QuickAskStateResponse = {
+  quota: QuickAskQuota;
+  threads: QuickAskThread[];
+  activeThreadId: number | null;
+  messages: QuickAskMessage[];
+};
+
+export type AskQuickMathTutorResult = {
+  ok: boolean;
+  threadId: number | null;
+  needPlusUpgrade: boolean;
+  lockedOffTopic: boolean;
+  isMathTopic: boolean;
+  multiProblemDetected: boolean;
+  studentMessageId: number | null;
+  tutorMessageId: number | null;
+  studentImageUrl: string | null;
+  transcriptSummary: string;
+  replyTex: string;
+  formulaSummaryTex: string;
+  quota: QuickAskQuota;
+};
+
+export async function getQuickAskState(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  threadId?: number;
+}): Promise<QuickAskStateResponse> {
+  return callAction<QuickAskStateResponse>('getQuickAskState', {
+    ...buildStudentCreds({ sessionToken: input.sessionToken, accessCode: input.accessCode }),
+    ...(input.threadId ? { threadId: input.threadId } : {}),
+  });
+}
+
+export async function createQuickAskThread(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  title?: string;
+  contextKind?: 'general' | 'bank' | 'library' | 'lesson';
+  contextId?: number;
+}): Promise<{ threadId: number; title: string }> {
+  return callAction('createQuickAskThread', {
+    ...buildStudentCreds({ sessionToken: input.sessionToken, accessCode: input.accessCode }),
+    ...(input.title ? { title: input.title } : {}),
+    contextKind: input.contextKind ?? 'general',
+    ...(input.contextId ? { contextId: input.contextId } : {}),
+  });
+}
+
+export async function deleteQuickAskThread(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  threadId: number;
+}): Promise<{ ok: true }> {
+  return callAction('deleteQuickAskThread', {
+    ...buildStudentCreds({ sessionToken: input.sessionToken, accessCode: input.accessCode }),
+    threadId: input.threadId,
+  });
+}
+
+export async function askQuickMathTutor(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  threadId?: number;
+  text?: string;
+  imageBase64?: string;
+  imageMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  audioBase64?: string;
+  audioMimeType?: 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/mpeg' | 'audio/wav';
+  audioDurationSec?: number;
+  contextKind?: 'general' | 'bank' | 'library' | 'lesson';
+  contextId?: number;
+  contextLabel?: string;
+}): Promise<AskQuickMathTutorResult> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<AskQuickMathTutorResult>('askQuickMathTutor', {
+    ...rest,
+    text: input.text ?? '',
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 

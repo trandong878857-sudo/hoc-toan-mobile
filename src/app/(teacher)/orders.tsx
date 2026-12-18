@@ -92,6 +92,8 @@ export default function TeacherOrdersScreen() {
   const [freeDeepQuestionsText, setFreeDeepQuestionsText] = useState('1');
   const [plusDeepQuestionsText, setPlusDeepQuestionsText] = useState('25');
   const [maxTurnsPerDeepText, setMaxTurnsPerDeepText] = useState('8');
+  const [freeQuickAskText, setFreeQuickAskText] = useState('3');
+  const [plusQuickAskText, setPlusQuickAskText] = useState('30');
   const [draftPlusPkgs, setDraftPlusPkgs] = useState<DraftPlusPkg[]>(() =>
     toDraftPlusPkgs(DEFAULT_PLUS_PKGS),
   );
@@ -152,6 +154,8 @@ export default function TeacherOrdersScreen() {
     setFreeDeepQuestionsText(String(s.freeDeepQuestionsPerDay ?? 1));
     setPlusDeepQuestionsText(String(s.plusDeepQuestionsPerDay ?? 25));
     setMaxTurnsPerDeepText(String(s.maxTurnsPerDeepQuestion ?? 8));
+    setFreeQuickAskText(String(s.freeQuickAskDailyLimit ?? 3));
+    setPlusQuickAskText(String(s.plusQuickAskDailyLimit ?? 30));
     setDraftPlusPkgs(toDraftPlusPkgs(s.packages?.length ? s.packages : DEFAULT_PLUS_PKGS));
   }, [plusAdmin.data]);
 
@@ -205,6 +209,8 @@ export default function TeacherOrdersScreen() {
         freeDeepQuestionsPerDay: Math.max(0, Math.min(50, Math.floor(Number(freeDeepQuestionsText) || 0))),
         plusDeepQuestionsPerDay: Math.max(1, Math.min(200, Math.floor(Number(plusDeepQuestionsText) || 25))),
         maxTurnsPerDeepQuestion: Math.max(2, Math.min(20, Math.floor(Number(maxTurnsPerDeepText) || 8))),
+        freeQuickAskDailyLimit: Math.max(0, Math.min(100, Math.floor(Number(freeQuickAskText) || 0))),
+        plusQuickAskDailyLimit: Math.max(1, Math.min(300, Math.floor(Number(plusQuickAskText) || 30))),
         packages,
       });
     },
@@ -508,6 +514,24 @@ export default function TeacherOrdersScreen() {
                     style={styles.pkgNumInput}
                     value={maxTurnsPerDeepText}
                     onChangeText={setMaxTurnsPerDeepText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Hỏi liền Free/ngày</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={freeQuickAskText}
+                    onChangeText={setFreeQuickAskText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Hỏi liền Plus/ngày</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={plusQuickAskText}
+                    onChangeText={setPlusQuickAskText}
                     keyboardType="number-pad"
                   />
                 </View>

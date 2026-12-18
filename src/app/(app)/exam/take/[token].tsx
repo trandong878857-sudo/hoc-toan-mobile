@@ -1208,6 +1208,9 @@ export default function TakeExamScreen() {
                       key={item.questionId}
                       questionId={item.questionId}
                       questionLabel={`Câu ${idx + 1}`}
+                      questionPromptTex={
+                        questions.find((q) => q.questionId === item.questionId)?.promptTex
+                      }
                       adaptive={item.adaptive}
                     />
                   ))
@@ -1240,6 +1243,7 @@ export default function TakeExamScreen() {
                             targetKind={targetKind}
                             targetId={row.item.questionId}
                             questionLabel={`Câu ${row.idx + 1} (Mức ${row.level})`}
+                            questionPromptTex={qById.get(row.item.questionId)?.promptTex}
                             explanationTex={row.expTex}
                             level={row.level}
                             onNeedPlus={(reason) => {

@@ -21,7 +21,7 @@ function ProfileAvatarButton() {
   );
 }
 
-// ĐÚNG 3 TAB ĐÁY cho Học sinh: "Hôm nay" · "Trên lớp" · "Ôn tập".
+// 4 TAB ĐÁY cho Học sinh: "Hôm nay" · "Hỏi liền" · "Trên lớp" · "Ôn tập".
 // Hồ sơ & Cài đặt/Plus/Nhắc học nằm ở nút Avatar tròn góc phải header.
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -40,7 +40,7 @@ export default function TabsLayout() {
           paddingTop: 6,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11.5,
           fontWeight: '700',
         },
         headerStyle: { backgroundColor: '#F4F5F3' },
@@ -56,6 +56,20 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? 'sunny' : 'sunny-outline'}
+              size={size}
+              color={typeof color === 'string' ? color : ACCENT}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="ask"
+        options={{
+          title: 'Hỏi liền',
+          tabBarLabel: 'Hỏi liền',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'}
               size={size}
               color={typeof color === 'string' ? color : ACCENT}
             />

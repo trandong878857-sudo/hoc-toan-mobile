@@ -14,6 +14,7 @@ import {
   type StepTutorTargetKind,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { openQuickAskWithContext } from '../lib/quickAskContext';
 import { MathContent } from './MathContent';
 import { StudentPlusModal, useStudentPlusStatus } from './StudentPlusModal';
 import { ACCENT, errorMessage } from './ui';
@@ -70,6 +71,7 @@ export type SolutionStepTutorProps = {
   targetId: number;
   isLessonVideo?: boolean;
   questionLabel?: string;
+  questionPromptTex?: string;
   explanationTex?: string;
   level?: number;
   videoTimestampSec?: number;
@@ -83,6 +85,7 @@ export function SolutionStepTutor({
   targetId,
   isLessonVideo,
   questionLabel,
+  questionPromptTex,
   explanationTex,
   level,
   videoTimestampSec,
@@ -413,6 +416,42 @@ export function SolutionStepTutor({
               </Text>
             </View>
           ) : null}
+
+          <View style={styles.quickAskJumpRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                const label = questionLabel
+                  ? `${questionLabel}`
+                  : typeof videoTimestampSec === 'number'
+                    ? `Video tại ${formatVideoSec(videoTimestampSec)}`
+                    : `Bài #${targetId}`;
+                const parts: string[] = [];
+                if (questionPromptTex?.trim()) {
+                  parts.push(`Đề bài:\n${questionPromptTex.trim()}`);
+                }
+                if (focusedStep.trim()) {
+                  parts.push(`Bước em đang vướng:\n${focusedStep.trim()}`);
+                } else if (explanationTex?.trim()) {
+                  parts.push(`Lời giải tham khảo:\n${explanationTex.trim().slice(0, 600)}`);
+                }
+                const promptText =
+                  parts.length > 0
+                    ? `Thầy/cô giải thích kỹ thêm giúp em ${label} này với ạ:\n\n${parts.join('\n\n')}`
+                    : `Thầy/cô giải thích kỹ thêm giúp em ${label} với ạ.`;
+                openQuickAskWithContext({
+                  promptText,
+                  contextKind:
+                    targetKind === 'video' ? (isLessonVideo ? 'lesson' : 'general') : targetKind,
+                  contextId: targetKind === 'video' && !isLessonVideo ? undefined : targetId,
+                  contextLabel: label,
+                });
+              }}
+              style={({ pressed }) => [styles.quickAskJumpBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.quickAskJumpText}>💬 Hỏi liền câu này</Text>
+            </Pressable>
+          </View>
         </>
       ) : (
         <View style={styles.understoodBox}>
@@ -727,6 +766,23 @@ const styles = StyleSheet.create({
   hintText: {
     fontSize: 12,
     color: '#5a665e',
+  },
+  quickAskJumpRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+  },
+  quickAskJumpBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#e8f4ee',
+    borderWidth: 1,
+    borderColor: '#9dd0b7',
+  },
+  quickAskJumpText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#085a42',
   },
   understoodBox: {
     flexDirection: 'row',

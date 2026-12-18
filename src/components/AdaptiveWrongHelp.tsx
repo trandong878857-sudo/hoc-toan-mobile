@@ -8,12 +8,14 @@ import {
   type AdaptiveResultInfo,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { openQuickAskWithContext } from '../lib/quickAskContext';
 import { MathContent, normalizeFormulaSummaryTex } from './MathContent';
 import { ACCENT, CARD_BORDER, errorMessage } from './ui';
 
 type Props = {
   questionId: number;
   questionLabel?: string;
+  questionPromptTex?: string;
   adaptive?: AdaptiveResultInfo | null;
 };
 
@@ -189,11 +191,37 @@ function SocraticChat({
 // Khối hỗ trợ thích ứng gắn dưới mỗi câu học sinh làm sai:
 // cảnh báo đoán nhanh RTE, lý do phương án nhiễu, tóm tắt công thức,
 // ôn nhanh 3 câu tương tự và Gia sư AI Socrates tối đa 4 lượt.
-export function AdaptiveWrongHelp({ questionId, questionLabel, adaptive }: Props) {
+export function AdaptiveWrongHelp({
+  questionId,
+  questionLabel,
+  questionPromptTex,
+  adaptive,
+}: Props) {
   const { token } = useAuth();
   const [showDrill, setShowDrill] = useState(false);
 
   if (!token || !adaptive) return null;
+
+  const handleOpenQuickAsk = () => {
+    const label = questionLabel ? `${questionLabel} (làm sai)` : `Câu #${questionId}`;
+    const trimmedPrompt = (questionPromptTex ?? '').trim();
+    const fallbackNote = [
+      adaptive.diagnosis?.title,
+      adaptive.diagnosis?.misconception ?? adaptive.distractorReason?.misconception,
+      adaptive.formulaSummaryTex,
+    ]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .join('\n');
+    const promptText = trimmedPrompt
+      ? `Em vừa làm sai ${questionLabel || 'câu này'}, thầy/cô giải thích từng bước giúp em với ạ:\n\n${trimmedPrompt}`
+      : `Em vừa làm sai ${questionLabel || `câu #${questionId}`}, thầy/cô giải thích lại giúp em với ạ.${fallbackNote ? `\n\nGợi ý đang hiện:\n${fallbackNote}` : ''}`;
+    openQuickAskWithContext({
+      promptText,
+      contextKind: adaptive.questionSource,
+      contextId: questionId,
+      contextLabel: label,
+    });
+  };
 
   if (adaptive.isRapidGuess) {
     return (
@@ -278,6 +306,13 @@ export function AdaptiveWrongHelp({ questionId, questionLabel, adaptive }: Props
             </Text>
           </Pressable>
         ) : null}
+        <Pressable
+          accessibilityRole="button"
+          style={styles.quickAskBtn}
+          onPress={handleOpenQuickAsk}
+        >
+          <Text style={styles.quickAskBtnText}>💬 Hỏi liền câu này</Text>
+        </Pressable>
       </View>
 
       {showDrill ? (
@@ -346,6 +381,16 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   outlineBtnText: { color: ACCENT, fontSize: 13, fontWeight: '700' },
+  quickAskBtn: {
+    backgroundColor: '#E8F4EE',
+    borderWidth: 1,
+    borderColor: '#9DD0B7',
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignSelf: 'flex-start',
+  },
+  quickAskBtnText: { color: '#085A42', fontSize: 13, fontWeight: '800' },
   smallBtn: {
     backgroundColor: ACCENT,
     borderRadius: 9,
