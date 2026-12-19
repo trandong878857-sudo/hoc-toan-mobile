@@ -26,8 +26,10 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
+import { CasioGuideButton, CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent, normalizeFormulaSummaryTex } from '../../../components/MathContent';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
+import { extractCasioKeysFromText } from '../../../lib/casioControl';
 import { ACCENT, CARD_BORDER, ErrorState, LoadingState, errorMessage } from '../../../components/ui';
 import {
   askQuickMathTutor,
@@ -144,6 +146,17 @@ function MessageBubble({ msg }: { msg: QuickAskMessage }) {
       ) : (
         <MathContent tex={combinedTutorTex} autoHeight />
       )}
+      {!isStudent ? (() => {
+        const casioKeys = extractCasioKeysFromText(
+          `${msg.textContent}\n${msg.formulaSummaryTex ?? ''}`,
+        );
+        if (casioKeys.length === 0) return null;
+        return (
+          <View style={{ marginTop: 4 }}>
+            <CasioGuideButton keys={casioKeys} guideTitle="Hướng dẫn Hỏi liền" />
+          </View>
+        );
+      })() : null}
     </View>
   );
 }
@@ -457,6 +470,7 @@ export default function QuickAskScreen() {
           ) : null}
         </View>
         <View style={styles.topActions}>
+          <CasioHeaderButton compact />
           {threads.length > 0 ? (
             <Pressable
               onPress={() => setHistoryOpen((v) => !v)}

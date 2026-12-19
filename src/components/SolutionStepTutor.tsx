@@ -14,7 +14,9 @@ import {
   type StepTutorTargetKind,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { extractCasioKeysFromText } from '../lib/casioControl';
 import { openQuickAskWithContext } from '../lib/quickAskContext';
+import { CasioGuideButton } from './CasioBottomSheet';
 import { MathContent } from './MathContent';
 import { StudentPlusModal, useStudentPlusStatus } from './StudentPlusModal';
 import { ACCENT, errorMessage } from './ui';
@@ -451,6 +453,12 @@ export function SolutionStepTutor({
             >
               <Text style={styles.quickAskJumpText}>💬 Hỏi liền câu này</Text>
             </Pressable>
+            {(() => {
+              const casioKeys = extractCasioKeysFromText(explanationTex);
+              return casioKeys.length > 0 ? (
+                <CasioGuideButton keys={casioKeys} guideTitle={questionLabel} />
+              ) : null;
+            })()}
           </View>
         </>
       ) : (
@@ -769,6 +777,8 @@ const styles = StyleSheet.create({
   },
   quickAskJumpRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'flex-start',
   },
   quickAskJumpBtn: {

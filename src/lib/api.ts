@@ -3568,3 +3568,27 @@ export async function askQuickMathTutor(input: {
   });
 }
 
+// ===== Cấu hình công khai Chế độ Thương mại & Máy tính Casio ảo =====
+
+export type PublicComplianceConfig = {
+  commerceMode: 'live' | 'review' | 'hidden';
+  enableStudentPlusSales: boolean;
+  enableTeacherPlanSales: boolean;
+  enableCourseSales: boolean;
+  enableCasioEmulator: boolean;
+  forceCasioInReview: boolean;
+  casioVisible: boolean;
+  updatedAt: number;
+};
+
+export async function getPublicComplianceConfig(
+  signal?: AbortSignal,
+): Promise<PublicComplianceConfig> {
+  return callAction<PublicComplianceConfig>(
+    'getPublicComplianceConfig',
+    {},
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+

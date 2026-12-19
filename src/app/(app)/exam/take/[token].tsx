@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdaptiveWrongHelp } from '../../../../components/AdaptiveWrongHelp';
+import { CasioHeaderButton } from '../../../../components/CasioBottomSheet';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
@@ -1127,7 +1128,10 @@ export default function TakeExamScreen() {
 
         {result && resultSections.length > 0 ? (
           <>
-            <SectionTitle>Xem lại bài làm</SectionTitle>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <SectionTitle>Xem lại bài làm</SectionTitle>
+              <CasioHeaderButton compact />
+            </View>
             <Card>
               <MathContent sections={resultSections} autoHeight />
             </Card>
@@ -1336,6 +1340,7 @@ export default function TakeExamScreen() {
                   {formatCountdown(remainingMs)}
                 </Text>
               ) : null}
+              <CasioHeaderButton compact />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={headerCollapsed ? 'Hiện phần đầu' : 'Ẩn phần đầu'}

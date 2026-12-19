@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BlueprintCaptureModal } from '../../../components/BlueprintCaptureModal';
+import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent } from '../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../components/PreExamFormulaGate';
 import { SolutionStepTutor } from '../../../components/SolutionStepTutor';
@@ -457,6 +458,9 @@ export default function TodayScreen() {
 
           {microDrillOpen ? (
             <View style={styles.microBody}>
+              <View style={{ alignItems: 'flex-end' }}>
+                <CasioHeaderButton compact />
+              </View>
               {hub.microDrill3Min.questions.map((q, idx) => {
                 const chosen = microAnswers[q.bankQuestionId] ?? '';
                 return (

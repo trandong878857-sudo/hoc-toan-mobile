@@ -8,7 +8,9 @@ import {
   type AdaptiveResultInfo,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { extractCasioKeysFromText } from '../lib/casioControl';
 import { openQuickAskWithContext } from '../lib/quickAskContext';
+import { CasioGuideButton, CasioHeaderButton } from './CasioBottomSheet';
 import { MathContent, normalizeFormulaSummaryTex } from './MathContent';
 import { ACCENT, CARD_BORDER, errorMessage } from './ui';
 
@@ -313,6 +315,20 @@ export function AdaptiveWrongHelp({
         >
           <Text style={styles.quickAskBtnText}>💬 Hỏi liền câu này</Text>
         </Pressable>
+        <CasioHeaderButton compact />
+        {(() => {
+          const hintBlob = [
+            adaptive.diagnosis?.reason,
+            adaptive.diagnosis?.hint,
+            adaptive.formulaSummaryTex,
+          ]
+            .filter(Boolean)
+            .join('\n');
+          const casioKeys = extractCasioKeysFromText(hintBlob);
+          return casioKeys.length > 0 ? (
+            <CasioGuideButton keys={casioKeys} guideTitle={questionLabel || `Câu #${questionId}`} />
+          ) : null;
+        })()}
       </View>
 
       {showDrill ? (

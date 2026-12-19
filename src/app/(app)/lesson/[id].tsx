@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AdaptiveWrongHelp } from '../../../components/AdaptiveWrongHelp';
+import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent, type MathSection } from '../../../components/MathContent';
 import { VideoPlayer } from '../../../components/VideoPlayer';
 import {
@@ -173,7 +174,10 @@ export default function LessonScreen() {
         }}
       />
 
-      <SectionTitle>Câu luyện</SectionTitle>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <SectionTitle>Câu luyện</SectionTitle>
+        <CasioHeaderButton compact />
+      </View>
       {questions.length === 0 ? (
         <EmptyState message="Bài này chưa có câu luyện." />
       ) : (
