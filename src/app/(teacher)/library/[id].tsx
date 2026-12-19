@@ -17,11 +17,13 @@ import {
   errorMessage,
 } from '../../../components/ui';
 import {
+  bulkUpdateLibraryExams,
   deleteExamLibraryItem,
   getExamLibraryItemTeacher,
   saveExamLibraryQuestion,
   setExamLibraryPublished,
   updateExamLibraryMeta,
+  type LibraryBulkStatusAction,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { ShareLinksSection } from '../exam/[id]';
@@ -72,10 +74,30 @@ export default function TeacherLibraryExamScreen() {
   };
   const onError = (titleText: string) => (err: unknown) => Alert.alert(titleText, errorMessage(err));
 
+  const isOwner = teacherAuth?.kind === 'owner' || item.data?.isOwner === true;
+
   const publish = useMutation({
     mutationFn: (published: boolean) => setExamLibraryPublished(creds, examId, published),
     onSuccess: invalidate,
     onError: onError('Chưa đổi được trạng thái đề'),
+  });
+  const visibilityAction = useMutation({
+    mutationFn: (action: LibraryBulkStatusAction) =>
+      bulkUpdateLibraryExams(creds, { action, ids: [examId] }),
+    onSuccess: async (_res, action) => {
+      await invalidate();
+      if (action === 'public') {
+        Alert.alert('Đã duyệt Công khai', 'Đề đã xuất hiện công khai trên Thư viện chung.');
+      } else if (action === 'request_public' || action === 'pending_public') {
+        Alert.alert(
+          'Đã gửi đề xuất',
+          'Đề đã chuyển sang trạng thái ⏳ Chờ Admin duyệt lên Thư viện chung.',
+        );
+      } else if (action === 'private') {
+        Alert.alert('Đã chuyển Riêng tư', 'Đề hiện chỉ dùng riêng trong tài khoản của bạn.');
+      }
+    },
+    onError: onError('Chưa đổi được phạm vi hiển thị'),
   });
   const saveMeta = useMutation({
     mutationFn: () =>
@@ -173,7 +195,14 @@ export default function TeacherLibraryExamScreen() {
   }
 
   const published = exam.status === 'published';
+  const visibility = exam.visibility ?? 'private';
   const totalQuestions = item.data.questions.length;
+  const visibilityLabel =
+    visibility === 'public'
+      ? '🌐 Công khai trên Thư viện chung'
+      : visibility === 'pending_public'
+        ? '⏳ Chờ Admin duyệt lên Thư viện chung'
+        : '🔒 Dùng riêng (Riêng tư)';
 
   return (
     <Screen header keyboard>
@@ -189,13 +218,89 @@ export default function TeacherLibraryExamScreen() {
         ) : null}
         {exam.shareCode ? <Text style={styles.muted}>Mã chia sẻ: {exam.shareCode}</Text> : null}
         <View style={styles.rowBetween}>
-          <Text style={styles.rowLabel}>{published ? 'Đang công khai' : 'Đang ẩn (nháp)'}</Text>
+          <Text style={styles.rowLabel}>{published ? 'Đã hoàn thiện (dùng được ngay)' : 'Bản nháp'}</Text>
           <Switch
             value={published}
             disabled={publish.isPending}
             onValueChange={(value) => publish.mutate(value)}
             trackColor={{ true: ACCENT }}
           />
+        </View>
+        <View style={styles.visibilityBox}>
+          <Text style={styles.visibilityTitle}>Phạm vi Thư viện chung</Text>
+          <Text style={styles.visibilityBadge}>{visibilityLabel}</Text>
+          {!published ? (
+            <Text style={styles.muted}>
+              Cần bật “Đã hoàn thiện” trước khi gửi duyệt hoặc công khai lên Thư viện chung.
+            </Text>
+          ) : isOwner ? (
+            <View style={{ gap: 8 }}>
+              {visibility !== 'public' ? (
+                <PrimaryButton
+                  title={
+                    visibilityAction.isPending
+                      ? 'Đang cập nhật…'
+                      : '✅ Duyệt Công khai lên Thư viện chung'
+                  }
+                  disabled={visibilityAction.isPending}
+                  onPress={() => visibilityAction.mutate('public')}
+                />
+              ) : null}
+              {visibility !== 'private' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={visibilityAction.isPending}
+                  onPress={() => visibilityAction.mutate('private')}
+                  style={styles.secondaryActionBtn}
+                >
+                  <Text style={styles.secondaryActionText}>
+                    {visibility === 'pending_public'
+                      ? 'Từ chối duyệt (Chuyển về Riêng tư)'
+                      : '🔒 Chuyển về Riêng tư'}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {visibility === 'private' ? (
+                <PrimaryButton
+                  title={
+                    visibilityAction.isPending
+                      ? 'Đang gửi…'
+                      : '📤 Đề xuất lên Thư viện chung (Chờ Admin duyệt)'
+                  }
+                  disabled={visibilityAction.isPending}
+                  onPress={() => visibilityAction.mutate('request_public')}
+                />
+              ) : null}
+              {visibility === 'pending_public' ? (
+                <>
+                  <Text style={styles.muted}>
+                    Đề đã gửi chờ Admin kiểm duyệt. Trong lúc chờ, bạn vẫn giao bài bằng link thi bình thường.
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={visibilityAction.isPending}
+                    onPress={() => visibilityAction.mutate('private')}
+                    style={styles.secondaryActionBtn}
+                  >
+                    <Text style={styles.secondaryActionText}>Hủy đề xuất (Chuyển về Riêng tư)</Text>
+                  </Pressable>
+                </>
+              ) : null}
+              {visibility === 'public' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={visibilityAction.isPending}
+                  onPress={() => visibilityAction.mutate('private')}
+                  style={styles.secondaryActionBtn}
+                >
+                  <Text style={styles.secondaryActionText}>🔒 Chuyển về Riêng tư</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          )}
         </View>
       </Card>
 
@@ -289,6 +394,25 @@ const styles = StyleSheet.create({
   muted: { fontSize: 14, color: '#5a665e' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowLabel: { flex: 1, fontSize: 15, color: '#1c2420' },
+  visibilityBox: {
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#e4ebe6',
+    gap: 8,
+  },
+  visibilityTitle: { fontSize: 13, fontWeight: '700', color: '#5a665e' },
+  visibilityBadge: { fontSize: 14.5, fontWeight: '800', color: '#0B533D' },
+  secondaryActionBtn: {
+    borderWidth: 1,
+    borderColor: '#cfd8d3',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    backgroundColor: '#f7faf8',
+  },
+  secondaryActionText: { fontSize: 14, fontWeight: '700', color: '#33413a' },
   dangerBtn: {
     borderWidth: 1.5,
     borderColor: '#c0392b',

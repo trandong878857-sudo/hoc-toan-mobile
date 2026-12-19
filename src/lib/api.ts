@@ -746,6 +746,17 @@ export async function listExamLibrary(
   );
 }
 
+/** Danh sách công khai cho khách chưa đăng nhập: chỉ trả các đề đã xuất bản và được Admin duyệt Công khai. */
+export async function listPublicExamLibrary(
+  signal?: AbortSignal,
+): Promise<ExamLibraryListResponse> {
+  return callAction<ExamLibraryListResponse>(
+    'listExamLibrary',
+    { limit: 1000, offset: 0, includePastTerms: true },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
 export type ExamLibraryQuestion = {
   id: number;
   position: number;
@@ -2722,6 +2733,28 @@ export async function setExamLibraryPublished(
   published: boolean,
 ): Promise<{ ok: boolean }> {
   return callAction('setExamLibraryPublished', { ...creds, id, published });
+}
+
+export type LibraryBulkStatusAction =
+  | 'approve'
+  | 'public'
+  | 'pending_public'
+  | 'request_public'
+  | 'private'
+  | 'delete';
+
+export async function bulkUpdateLibraryExams(
+  creds: TeacherCreds,
+  input: {
+    action: LibraryBulkStatusAction;
+    ids: number[];
+  },
+): Promise<{ ok: true; changed: number; skipped: number; total: number }> {
+  return callAction('bulkUpdateLibraryExams', {
+    ...creds,
+    action: input.action,
+    ids: input.ids,
+  });
 }
 
 export async function deleteExamLibraryItem(

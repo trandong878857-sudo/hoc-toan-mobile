@@ -331,7 +331,6 @@ export function useCasioEnabled(): boolean {
   useEffect(() => {
     if (!query.data) return;
     const vis = computeVisibleFromConfig(query.data);
-    setCachedVisible(vis);
     void AsyncStorage.setItem(CASIO_VISIBLE_CACHE_KEY, vis ? '1' : '0').catch(() => undefined);
   }, [query.data]);
 

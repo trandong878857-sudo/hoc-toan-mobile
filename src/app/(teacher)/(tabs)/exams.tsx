@@ -97,6 +97,7 @@ export default function TeacherExamsScreen() {
 
   const [search, setSearch] = useState('');
   const [examType, setExamType] = useState('');
+  const [visibilityFilter, setVisibilityFilter] = useState<'' | 'public' | 'pending_public' | 'private'>('');
   const [shareCode, setShareCode] = useState('');
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewExamByShareCode>> | null>(null);
 
@@ -682,6 +683,26 @@ export default function TeacherExamsScreen() {
             placeholder="Tên đề, trường, bài học"
           />
           <View style={styles.chipRow}>
+            <Chip label="Tất cả trạng thái" active={!visibilityFilter} onPress={() => setVisibilityFilter('')} />
+            <Chip
+              label="🌐 Công khai"
+              active={visibilityFilter === 'public'}
+              onPress={() => setVisibilityFilter(visibilityFilter === 'public' ? '' : 'public')}
+            />
+            <Chip
+              label="⏳ Chờ Admin duyệt"
+              active={visibilityFilter === 'pending_public'}
+              onPress={() =>
+                setVisibilityFilter(visibilityFilter === 'pending_public' ? '' : 'pending_public')
+              }
+            />
+            <Chip
+              label="🔒 Riêng tư"
+              active={visibilityFilter === 'private'}
+              onPress={() => setVisibilityFilter(visibilityFilter === 'private' ? '' : 'private')}
+            />
+          </View>
+          <View style={styles.chipRow}>
             <Chip label="Tất cả" active={!examType} onPress={() => setExamType('')} />
             {(library.data.facets.examTypes ?? []).map((type) => (
               <Chip
@@ -692,24 +713,43 @@ export default function TeacherExamsScreen() {
               />
             ))}
           </View>
-          <Text style={styles.muted}>{libraryExams.length} đề</Text>
-          {libraryExams.length === 0 ? (
-            <EmptyState message="Không thấy đề nào khớp." />
-          ) : (
-            libraryExams.slice(0, 100).map((exam) => (
-              <Card key={exam.id} onPress={() => router.push(`/(teacher)/library/${exam.id}`)}>
-                <Text style={styles.cardTitle}>{exam.title}</Text>
-                <Text style={styles.muted}>
-                  {exam.examType} · {exam.questionCount} câu · {exam.schoolYear}
-                  {exam.status === 'published' ? ' · Công khai' : ' · Nháp'}
-                </Text>
-                {exam.lessonSummary ? <Text style={styles.muted}>{exam.lessonSummary}</Text> : null}
-              </Card>
-            ))
-          )}
-          {libraryExams.length > 100 ? (
-            <Text style={styles.muted}>Đang hiện 100 đề đầu, hãy tìm kiếm để thu hẹp.</Text>
-          ) : null}
+          {(() => {
+            const visibleLibraryExams = visibilityFilter
+              ? libraryExams.filter((e) => (e.visibility ?? 'private') === visibilityFilter)
+              : libraryExams;
+            return (
+              <>
+                <Text style={styles.muted}>{visibleLibraryExams.length} đề</Text>
+                {visibleLibraryExams.length === 0 ? (
+                  <EmptyState message="Không thấy đề nào khớp." />
+                ) : (
+                  visibleLibraryExams.slice(0, 100).map((exam) => {
+                    const vis = exam.visibility ?? 'private';
+                    const visBadge =
+                      exam.status !== 'published'
+                        ? 'Nháp'
+                        : vis === 'public'
+                          ? '🌐 Công khai'
+                          : vis === 'pending_public'
+                            ? '⏳ Chờ Admin duyệt'
+                            : '🔒 Riêng tư';
+                    return (
+                      <Card key={exam.id} onPress={() => router.push(`/(teacher)/library/${exam.id}`)}>
+                        <Text style={styles.cardTitle}>{exam.title}</Text>
+                        <Text style={styles.muted}>
+                          {exam.examType} · {exam.questionCount} câu · {exam.schoolYear} · {visBadge}
+                        </Text>
+                        {exam.lessonSummary ? <Text style={styles.muted}>{exam.lessonSummary}</Text> : null}
+                      </Card>
+                    );
+                  })
+                )}
+                {visibleLibraryExams.length > 100 ? (
+                  <Text style={styles.muted}>Đang hiện 100 đề đầu, hãy tìm kiếm để thu hẹp.</Text>
+                ) : null}
+              </>
+            );
+          })()}
         </>
       )}
 

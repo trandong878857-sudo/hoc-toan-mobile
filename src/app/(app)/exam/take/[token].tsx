@@ -678,13 +678,15 @@ export default function TakeExamScreen() {
     queryKeys.dashboard(student?.id),
   );
   const derivedStudentName = useMemo(() => {
+    if (!sessionToken) return 'Khách làm thử';
     const raw = student?.name?.trim() || cachedDashboard?.student?.name?.trim();
     if (raw) return raw;
     const emailPrefix = student?.email?.split('@')[0]?.trim();
     return emailPrefix || 'Học sinh';
-  }, [student, cachedDashboard]);
+  }, [sessionToken, student, cachedDashboard]);
 
   const derivedStudentClass = useMemo(() => {
+    if (!sessionToken) return 'Tự do';
     const explicit =
       student?.className?.trim() || cachedDashboard?.student?.className?.trim() || '';
     if (explicit) return explicit;
@@ -699,7 +701,7 @@ export default function TakeExamScreen() {
     ).trim();
     if (rawGrade) return school ? `Khối ${rawGrade} · ${school}` : `Khối ${rawGrade}`;
     return school || 'Học sinh';
-  }, [student, cachedDashboard, info.data?.grade]);
+  }, [sessionToken, student, cachedDashboard, info.data?.grade]);
 
   const start = useCallback(async () => {
     if (starting) return;
@@ -1267,10 +1269,29 @@ export default function TakeExamScreen() {
           </>
         ) : null}
 
-        <PrimaryButton
-          title="Về thư viện đề"
-          onPress={() => router.replace('/(app)/(tabs)/library')}
-        />
+        {!sessionToken ? (
+          <Card>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: '#0B533D' }}>
+              🎉 Lưu kết quả & nhận lộ trình sửa lỗi sai cá nhân miễn phí
+            </Text>
+            <Text style={styles.meta}>
+              Đăng ký chỉ mất 15 giây để lưu lịch sử điểm, chẩn đoán lỗi sai AI và mở Sổ tay công thức sát kỳ thi của trường em.
+            </Text>
+            <PrimaryButton
+              title="Đăng ký miễn phí (15 giây) →"
+              onPress={() => router.replace('/login?register=1')}
+            />
+            <SecondaryButton
+              title="← Làm đề khác trong Thư viện"
+              onPress={() => router.replace('/public-library')}
+            />
+          </Card>
+        ) : (
+          <PrimaryButton
+            title="Về thư viện đề"
+            onPress={() => router.replace('/(app)/(tabs)/library')}
+          />
+        )}
       </Screen>
       <ScrollToTopButton
         visible={showResultTop}
@@ -1619,7 +1640,13 @@ export default function TakeExamScreen() {
       {!closed ? (
         <PrimaryButton
           title={
-            starting ? 'Đang mở…' : hasStoredAttempt ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'
+            starting
+              ? 'Đang mở…'
+              : hasStoredAttempt
+                ? 'Tiếp tục làm bài'
+                : !sessionToken
+                  ? '⚡ Bắt đầu làm thử ngay (Kèm Casio)'
+                  : 'Bắt đầu làm bài'
           }
           loading={starting}
           onPress={() => {
@@ -1628,7 +1655,7 @@ export default function TakeExamScreen() {
               return;
             }
             const gateMode = examInfo.formulaGateMode ?? 'recommended';
-            if (!hasStoredAttempt && gateMode !== 'off') {
+            if (sessionToken && !hasStoredAttempt && gateMode !== 'off') {
               setStartError(null);
               setPhase('formula_gate');
               return;
@@ -1638,8 +1665,21 @@ export default function TakeExamScreen() {
           disabled={starting}
         />
       ) : (
-        <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+        <PrimaryButton
+          title="Quay lại"
+          onPress={() =>
+            router.canGoBack()
+              ? router.back()
+              : router.replace(sessionToken ? '/(app)/(tabs)/library' : '/public-library')
+          }
+        />
       )}
+      {!sessionToken ? (
+        <SecondaryButton
+          title="← Về Thư viện đề chuẩn"
+          onPress={() => router.replace('/public-library')}
+        />
+      ) : null}
     </Screen>
   );
 }

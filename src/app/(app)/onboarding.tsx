@@ -136,7 +136,7 @@ function SelectModal({
 export default function OnboardingScreen() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const isEditMode = edit === '1';
-  const { token, student } = useAuth();
+  const { token, student, syncStudent } = useAuth();
 
   const dashboard = useQuery({
     queryKey: queryKeys.dashboard(student?.id),
@@ -168,7 +168,7 @@ function CommitmentForm({
   profile: StudentProfile | null;
   isEditMode: boolean;
 }) {
-  const { token, student } = useAuth();
+  const { token, student, syncStudent } = useAuth();
   const queryClient = useQueryClient();
   const allowLeaveRef = useRef(isEditMode);
 
@@ -286,6 +286,14 @@ function CommitmentForm({
     retry: false,
     onSuccess: (res) => {
       allowLeaveRef.current = true;
+      if (student) {
+        syncStudent({
+          ...student,
+          grade: res.profile.grade || grade,
+          province: res.profile.province || province.trim(),
+          schoolName: res.profile.schoolName || schoolName.trim(),
+        });
+      }
       queryClient.setQueryData<StudentDashboardResponse>(
         queryKeys.dashboard(student?.id),
         (prev) =>

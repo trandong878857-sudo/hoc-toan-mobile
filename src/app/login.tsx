@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
-import { Link } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -28,6 +28,7 @@ const GRADES: { value: StudentGrade; label: string }[] = [
 ];
 
 export default function LoginScreen() {
+  const { register } = useLocalSearchParams<{ register?: string }>();
   const { loginWithPassword, loginWithCode, registerStudentAccount } = useAuth();
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
@@ -37,7 +38,12 @@ export default function LoginScreen() {
   const [codeSent, setCodeSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
-  const [registering, setRegistering] = useState(false);
+  const [registering, setRegistering] = useState(register === '1');
+  const [lastRegisterParam, setLastRegisterParam] = useState(register);
+  if (register !== lastRegisterParam) {
+    setLastRegisterParam(register);
+    if (register === '1') setRegistering(true);
+  }
 
   // Trường Bước 1 Đăng ký học sinh miễn phí (lưu ngay vào server để không mất Khối/Tỉnh/Trường)
   const [regName, setRegName] = useState('');
@@ -124,6 +130,22 @@ export default function LoginScreen() {
               ? 'Bước 1/2 · Tạo tài khoản miễn phí — Khối lớp, Tỉnh và Trường sẽ được lưu ngay để sang Bước 2 chốt mục tiêu học tập.'
               : 'Cổng học sinh — Học Gì Học Đi'}
           </Text>
+
+          {/* Phễu trải nghiệm công khai không bắt đăng nhập (đạt chuẩn App Store / Google Play) */}
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => router.push('/public-library')}
+            style={({ pressed }) => [styles.guestCard, pressed && styles.guestCardPressed]}
+          >
+            <View style={styles.guestCardBadgeRow}>
+              <Text style={styles.guestCardBadge}>MIỄN PHÍ · KHÔNG CẦN ĐĂNG NHẬP</Text>
+            </View>
+            <Text style={styles.guestCardTitle}>📚 Xem Thư viện đề chuẩn & Làm thử ngay →</Text>
+            <Text style={styles.guestCardSub}>
+              Khám phá bộ đề Toán THPT đã kiểm duyệt · Bấm Casio fx-580/880 trực tiếp & chấm điểm tự động.
+            </Text>
+          </Pressable>
 
           {registering ? (
             <>
@@ -485,4 +507,36 @@ const styles = StyleSheet.create({
   },
   error: { color: '#B3261E', fontSize: 14 },
   link: { color: ACCENT, textAlign: 'center', marginTop: 8 },
+  guestCard: {
+    backgroundColor: '#E8F3EE',
+    borderWidth: 1.5,
+    borderColor: '#9ACAB6',
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+    marginBottom: 4,
+  },
+  guestCardPressed: { opacity: 0.85 },
+  guestCardBadgeRow: { flexDirection: 'row', alignItems: 'center' },
+  guestCardBadge: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: ACCENT,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  guestCardTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#0B533D',
+    marginTop: 2,
+  },
+  guestCardSub: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#2F5246',
+  },
 });

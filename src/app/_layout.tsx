@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CasioBottomSheet } from '../components/CasioBottomSheet';
 import { ACCENT } from '../components/PrimaryButton';
 import { isSessionExpiredError } from '../lib/api';
 import { AuthProvider, useAuth } from '../lib/auth';
@@ -80,20 +81,44 @@ function RootNavigator() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
-      <Stack.Protected guard={role === 'student'}>
-        <Stack.Screen name="(app)" />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'teacher'}>
-        <Stack.Screen name="(teacher)" />
-      </Stack.Protected>
-      <Stack.Protected guard={!role}>
-        <Stack.Screen name="login" />
-        <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="teacher-login" />
-        <Stack.Screen name="teacher-register" />
-      </Stack.Protected>
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
+        <Stack.Protected guard={role === 'student'}>
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'teacher'}>
+          <Stack.Screen name="(teacher)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!role}>
+          <Stack.Screen name="login" />
+          <Stack.Screen
+            name="public-library"
+            options={{
+              headerShown: true,
+              title: 'Thư viện Đề thi Chuẩn',
+              headerTintColor: ACCENT,
+              headerStyle: { backgroundColor: '#F4F5F3' },
+              headerTitleStyle: { fontWeight: '700' },
+            }}
+          />
+          <Stack.Screen
+            name="public-exam/[token]"
+            options={{
+              headerShown: true,
+              title: 'Làm thử đề thi',
+              headerTintColor: ACCENT,
+              headerStyle: { backgroundColor: '#F4F5F3' },
+              headerTitleStyle: { fontWeight: '700' },
+              headerBackVisible: false,
+            }}
+          />
+          <Stack.Screen name="forgot-password" />
+          <Stack.Screen name="teacher-login" />
+          <Stack.Screen name="teacher-register" />
+        </Stack.Protected>
+      </Stack>
+      <CasioBottomSheet />
+    </View>
   );
 }
 
