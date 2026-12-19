@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../lib/auth';
 import { extractCasioKeysFromText } from '../lib/casioControl';
 import { openQuickAskWithContext } from '../lib/quickAskContext';
-import { CasioGuideButton } from './CasioBottomSheet';
+import { CasioGuideButton, CasioHeaderButton } from './CasioBottomSheet';
 import { MathContent } from './MathContent';
 import { StudentPlusModal, useStudentPlusStatus } from './StudentPlusModal';
 import { ACCENT, errorMessage } from './ui';
@@ -245,19 +245,22 @@ export function SolutionStepTutor({
             </View>
           ) : null}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={() => {
-            if (onClose) onClose();
-            else {
-              setUserToggled(true);
-              setExpanded(false);
-            }
-          }}
-        >
-          <Text style={styles.closeText}>{onClose ? 'Đóng' : 'Thu gọn'}</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <CasioHeaderButton compact />
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              if (onClose) onClose();
+              else {
+                setUserToggled(true);
+                setExpanded(false);
+              }
+            }}
+          >
+            <Text style={styles.closeText}>{onClose ? 'Đóng' : 'Thu gọn'}</Text>
+          </Pressable>
+        </View>
       </View>
 
       <Text style={styles.sub}>

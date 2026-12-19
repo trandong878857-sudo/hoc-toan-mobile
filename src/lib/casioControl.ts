@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getPublicComplianceConfig, type PublicComplianceConfig } from './api';
 
 export type CasioModel = '580' | '880';
@@ -13,6 +13,139 @@ export type CasioControlCommand =
 
 type Listener = (cmd: CasioControlCommand) => void;
 const listeners = new Set<Listener>();
+
+// ---- Live bottom inset của ngăn kéo Casio để ScrollView đề bài không bị che ----
+let currentSheetInset = 0;
+const insetListeners = new Set<() => void>();
+
+export function setCasioSheetInset(nextPx: number): void {
+  const normalized = Number.isFinite(nextPx) ? Math.max(0, Math.round(nextPx)) : 0;
+  if (normalized === currentSheetInset) return;
+  currentSheetInset = normalized;
+  insetListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+  });
+}
+
+function subscribeInset(cb: () => void): () => void {
+  insetListeners.add(cb);
+  return () => {
+    insetListeners.delete(cb);
+  };
+}
+
+function getInsetSnapshot(): number {
+  return currentSheetInset;
+}
+
+/** Chiều cao hiện tại (px) của ngăn kéo Casio đang chiếm ở đáy màn hình (0 khi đóng). */
+export function useCasioSheetInset(): number {
+  return useSyncExternalStore(subscribeInset, getInsetSnapshot, getInsetSnapshot);
+}
+
+// ---- Cầu nối điền nhanh kết quả vào ô Trả lời ngắn đang mở / đang focus ----
+export type CasioAnswerTarget = {
+  id: string;
+  fill: (value: string) => void;
+  isFocused: () => boolean;
+};
+
+const answerTargets = new Map<string, CasioAnswerTarget>();
+const answerTargetListeners = new Set<() => void>();
+
+function notifyAnswerTargets(): void {
+  answerTargetListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+  });
+}
+
+export function registerCasioAnswerTarget(target: CasioAnswerTarget): () => void {
+  answerTargets.set(target.id, target);
+  notifyAnswerTargets();
+  return () => {
+    if (answerTargets.get(target.id) === target) {
+      answerTargets.delete(target.id);
+      notifyAnswerTargets();
+    }
+  };
+}
+
+export function getActiveCasioAnswerTarget(): {
+  target: CasioAnswerTarget;
+  focused: boolean;
+} | null {
+  const list = Array.from(answerTargets.values());
+  if (list.length === 0) return null;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].isFocused()) {
+      return { target: list[i], focused: true };
+    }
+  }
+  return { target: list[list.length - 1], focused: false };
+}
+
+/** Chuẩn hóa dữ liệu export từ bridge.js / màn hình LCD sang chuỗi kết quả sạch (đổi dấu trừ Unicode − -> -). */
+export function normalizeCasioExportedResult(data: unknown, fallbackText?: string): string {
+  const cleanMinus = (raw: string): string =>
+    raw
+      .replace(/[\u2212\u2013\u2014\uFE63\uFF0D]/g, '-')
+      .replace(/\u00D7/g, '*')
+      .replace(/\u00F7/g, '/')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  if (typeof data === 'number' && Number.isFinite(data)) {
+    return cleanMinus(String(data));
+  }
+  if (typeof data === 'string') {
+    return cleanMinus(data);
+  }
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (typeof obj.text === 'string' && obj.text.trim()) {
+      return cleanMinus(obj.text);
+    }
+    if (typeof obj.value === 'number' && Number.isFinite(obj.value)) {
+      return cleanMinus(String(obj.value));
+    }
+    if (typeof obj.value === 'string' && obj.value.trim()) {
+      return cleanMinus(obj.value);
+    }
+    if (Array.isArray(obj.solutions) && obj.solutions.length > 0) {
+      const parts = obj.solutions
+        .map((s) => {
+          if (typeof s === 'string' || typeof s === 'number') return cleanMinus(String(s));
+          if (s && typeof s === 'object') {
+            const item = s as Record<string, unknown>;
+            if (typeof item.text === 'string' && item.text.trim()) return cleanMinus(item.text);
+            if (typeof item.re === 'number') {
+              const im = typeof item.im === 'number' ? item.im : 0;
+              if (Math.abs(im) < 1e-12) return cleanMinus(String(item.re));
+              return cleanMinus(`${item.re}${im >= 0 ? '+' : ''}${im}i`);
+            }
+          }
+          return '';
+        })
+        .filter(Boolean);
+      if (parts.length > 0) return parts.join('; ');
+    }
+    if (typeof obj.expr === 'string' && obj.expr.trim()) {
+      return cleanMinus(obj.expr);
+    }
+  }
+  if (typeof fallbackText === 'string' && fallbackText.trim()) {
+    return cleanMinus(fallbackText);
+  }
+  return '';
+}
 
 const CASIO_VISIBLE_CACHE_KEY = 'ht:casio-visible-cache';
 

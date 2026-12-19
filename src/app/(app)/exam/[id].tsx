@@ -10,6 +10,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
+import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent, type MathSection } from '../../../components/MathContent';
 import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../components/StudentPlusModal';
@@ -211,7 +212,10 @@ export default function ExamDetailScreen() {
           disabled={starting || questions.length === 0}
         />
 
-        <SectionTitle>Xem trước đề</SectionTitle>
+        <View style={styles.sectionHeaderRow}>
+          <SectionTitle>Xem trước đề</SectionTitle>
+          <CasioHeaderButton compact />
+        </View>
         {questions.length === 0 ? (
           <EmptyState message="Đề chưa có câu hỏi." />
         ) : (
@@ -241,6 +245,12 @@ export default function ExamDetailScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   title: { fontSize: 20, fontWeight: '800', color: '#1c2420' },
   meta: { fontSize: 14, color: '#5a665e' },
 });

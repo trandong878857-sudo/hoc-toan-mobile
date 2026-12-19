@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdaptiveWrongHelp } from '../../../../components/AdaptiveWrongHelp';
 import { CasioHeaderButton } from '../../../../components/CasioBottomSheet';
+import { registerCasioAnswerTarget, useCasioSheetInset } from '../../../../lib/casioControl';
 import { MathContent, type MathSection } from '../../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
@@ -440,6 +441,8 @@ export default function TakeExamScreen() {
   useEffect(() => {
     sessionTokenRef.current = sessionToken;
   }, [sessionToken]);
+
+  const casioInset = useCasioSheetInset();
 
   const info = useQuery({
     queryKey: ['publicExam', linkToken],
@@ -1404,7 +1407,10 @@ export default function TakeExamScreen() {
 
             <ScrollView
               style={styles.flex}
-              contentContainerStyle={styles.questionScroll}
+              contentContainerStyle={[
+                styles.questionScroll,
+                casioInset > 0 && { paddingBottom: casioInset + 28 },
+              ]}
               keyboardShouldPersistTaps="handled"
             >
               <Card>
@@ -1471,26 +1477,55 @@ export default function TakeExamScreen() {
               ) : null}
 
               {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+
+              {/* Khi ngăn kéo Casio đang mở (60% / 76%), đưa cụm Câu trước / Câu sau / Nộp bài vào cuối ScrollView
+                  để toàn bộ 40% phía trên dành trọn cho việc đọc đề và học sinh vẫn cuộn tới nút Nộp bài mượt mà */}
+              {casioInset > 80 ? (
+                <View style={{ gap: 10, marginTop: 6 }}>
+                  <View style={styles.footerRow}>
+                    <SecondaryButton
+                      title="Câu trước"
+                      disabled={current === 0 || submitting}
+                      onPress={() => goToQuestion(current - 1)}
+                    />
+                    <SecondaryButton
+                      title="Câu sau"
+                      disabled={current >= questions.length - 1 || submitting}
+                      onPress={() => goToQuestion(current + 1)}
+                    />
+                  </View>
+                  <PrimaryButton
+                    title={submitting ? 'Đang nộp…' : 'Nộp bài'}
+                    loading={submitting}
+                    onPress={confirmSubmit}
+                    disabled={submitting}
+                  />
+                </View>
+              ) : null}
             </ScrollView>
 
-            <View style={styles.footerRow}>
-              <SecondaryButton
-                title="Câu trước"
-                disabled={current === 0 || submitting}
-                onPress={() => goToQuestion(current - 1)}
-              />
-              <SecondaryButton
-                title="Câu sau"
-                disabled={current >= questions.length - 1 || submitting}
-                onPress={() => goToQuestion(current + 1)}
-              />
-            </View>
-            <PrimaryButton
-              title={submitting ? 'Đang nộp…' : 'Nộp bài'}
-              loading={submitting}
-              onPress={confirmSubmit}
-              disabled={submitting}
-            />
+            {casioInset <= 80 ? (
+              <View style={{ gap: 10, paddingBottom: casioInset }}>
+                <View style={styles.footerRow}>
+                  <SecondaryButton
+                    title="Câu trước"
+                    disabled={current === 0 || submitting}
+                    onPress={() => goToQuestion(current - 1)}
+                  />
+                  <SecondaryButton
+                    title="Câu sau"
+                    disabled={current >= questions.length - 1 || submitting}
+                    onPress={() => goToQuestion(current + 1)}
+                  />
+                </View>
+                <PrimaryButton
+                  title={submitting ? 'Đang nộp…' : 'Nộp bài'}
+                  loading={submitting}
+                  onPress={confirmSubmit}
+                  disabled={submitting}
+                />
+              </View>
+            ) : null}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -1645,7 +1680,24 @@ function ShortAnswerInput({
 }) {
   const [cells, setCells] = useState<string[]>(() => shortAnswerCells(value));
   const [focused, setFocused] = useState<number | null>(null);
+  const focusedRef = useRef<number | null>(null);
+  focusedRef.current = focused;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const inputRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+
+  // Đăng ký ô Trả lời ngắn với ngăn kéo Casio để bấm "Chép KQ" điền nhanh kết quả
+  useEffect(() => {
+    return registerCasioAnswerTarget({
+      id: 'exam-short-answer',
+      isFocused: () => focusedRef.current !== null,
+      fill: (rawVal: string) => {
+        const nextCells = shortAnswerCells(rawVal);
+        setCells(nextCells);
+        onChangeRef.current(nextCells.join(''));
+      },
+    });
+  }, []);
 
   // Đồng bộ khi value đổi từ bên ngoài (khôi phục bài dở, nháp máy chủ ghi
   // đè) mà không phá vị trí ô đang gõ: chỉ nạp lại khi value khác chuỗi

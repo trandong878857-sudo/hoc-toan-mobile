@@ -29,7 +29,7 @@ import {
 import { CasioGuideButton, CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent, normalizeFormulaSummaryTex } from '../../../components/MathContent';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
-import { extractCasioKeysFromText } from '../../../lib/casioControl';
+import { extractCasioKeysFromText, useCasioSheetInset } from '../../../lib/casioControl';
 import { ACCENT, CARD_BORDER, ErrorState, LoadingState, errorMessage } from '../../../components/ui';
 import {
   askQuickMathTutor,
@@ -164,6 +164,7 @@ function MessageBubble({ msg }: { msg: QuickAskMessage }) {
 export default function QuickAskScreen() {
   const { token, student } = useAuth();
   const queryClient = useQueryClient();
+  const casioInset = useCasioSheetInset();
 
   const [selectedThreadId, setSelectedThreadId] = useState<number | undefined>(undefined);
   const [draftThreadActive, setDraftThreadActive] = useState(false);
@@ -583,7 +584,10 @@ export default function QuickAskScreen() {
         <ScrollView
           ref={scrollRef}
           style={styles.feed}
-          contentContainerStyle={styles.feedContent}
+          contentContainerStyle={[
+            styles.feedContent,
+            casioInset > 0 && { paddingBottom: 20 + casioInset },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           {messages.length === 0 ? (

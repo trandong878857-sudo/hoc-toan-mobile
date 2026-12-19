@@ -9,7 +9,9 @@ import {
   type PreExamFormulaDrillCard,
   type SubmitFormulaDrillAnswerResponse,
 } from '../lib/api';
+import { CasioHeaderButton } from './CasioBottomSheet';
 import { MathContent, normalizeFormulaSummaryTex, type MathSection } from './MathContent';
+import { useCasioSheetInset } from '../lib/casioControl';
 import { ACCENT, Card, PrimaryButton, errorMessage } from './ui';
 
 export function formulaTierMeta(tier: FormulaCardTier): {
@@ -79,6 +81,7 @@ export function PreExamFormulaGate({
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<SubmitFormulaDrillAnswerResponse | null>(null);
+  const casioInset = useCasioSheetInset();
   const cardShownAtRef = useRef<number>(Date.now());
   const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoCompletedRef = useRef(false);
@@ -263,18 +266,21 @@ export function PreExamFormulaGate({
         <Text style={styles.progressText}>
           Khởi động công thức · Câu {progressStep}/{initialCount}
         </Text>
-        {showSkip ? (
-          <Pressable
-            onPress={onSkip}
-            disabled={startingExam}
-            hitSlop={8}
-            style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.7 }]}
-          >
-            <Text style={styles.skipText}>
-              {mode === 'pre-exam' ? 'Bỏ qua, vào đề ngay' : 'Đóng ✕'}
-            </Text>
-          </Pressable>
-        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <CasioHeaderButton compact />
+          {showSkip ? (
+            <Pressable
+              onPress={onSkip}
+              disabled={startingExam}
+              hitSlop={8}
+              style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={styles.skipText}>
+                {mode === 'pre-exam' ? 'Bỏ qua, vào đề ngay' : 'Đóng ✕'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.badgesRow}>
@@ -346,7 +352,10 @@ export function PreExamFormulaGate({
 
   return (
     <ScrollView
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[
+        styles.scrollContent,
+        casioInset > 0 && { paddingBottom: 24 + casioInset },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <Card>{innerContent}</Card>

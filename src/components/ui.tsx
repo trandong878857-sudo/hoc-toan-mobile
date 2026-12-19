@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isSessionExpiredMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useCasioSheetInset } from '../lib/casioControl';
 import { ACCENT, PrimaryButton } from './PrimaryButton';
 
 export { ACCENT, PrimaryButton };
@@ -65,13 +66,17 @@ export function Screen({
   onScroll,
   scrollRef,
 }: ScreenProps) {
+  const casioInset = useCasioSheetInset();
   const content = scroll ? (
     <ScrollView
       ref={scrollRef}
       onScroll={onScroll}
       // Chỉ phát sự kiện cuộn liên tục khi màn hình thật sự cần theo dõi.
       scrollEventThrottle={onScroll ? 16 : undefined}
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[
+        styles.scrollContent,
+        casioInset > 0 && { paddingBottom: 32 + casioInset },
+      ]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
