@@ -95,6 +95,7 @@ export function isSessionExpiredError(err: unknown): boolean {
 
 const AUTH_FLOW_ACTIONS = new Set([
   'loginStudentWithPassword',
+  'registerStudent',
   'requestEmailLoginCode',
   'verifyEmailLoginCode',
   'requestPasswordReset',
@@ -243,6 +244,7 @@ export type StudentSummary = {
   email: string | null;
   hasPassword: boolean;
   grade?: string | null;
+  province?: string | null;
   schoolName?: string | null;
 };
 
@@ -256,6 +258,24 @@ export async function loginStudentWithPassword(
   password: string,
 ): Promise<LoginResult> {
   return callAction<LoginResult>('loginStudentWithPassword', { email, password });
+}
+
+export async function registerStudent(input: {
+  name: string;
+  email: string;
+  password: string;
+  grade: '10' | '11' | '12';
+  province?: string;
+  schoolName?: string;
+}): Promise<LoginResult> {
+  return callAction<LoginResult>('registerStudent', {
+    name: input.name.trim(),
+    email: input.email.trim(),
+    password: input.password,
+    grade: input.grade,
+    province: input.province?.trim() || undefined,
+    schoolName: input.schoolName?.trim() || undefined,
+  });
 }
 
 export async function requestEmailLoginCode(
@@ -633,6 +653,7 @@ export type ExamLibrarySummary = {
   province: string;
   schoolYear: string;
   status: 'draft' | 'published';
+  visibility?: 'public' | 'pending_public' | 'private';
   questionCount: number;
   subjects: string[];
   isFork: boolean;
@@ -686,6 +707,7 @@ export type DailyRecommendationCard = {
 
 export type ExamLibraryListResponse = {
   canManage: boolean;
+  isOwner?: boolean;
   exams: ExamLibrarySummary[];
   dailyRecommendations?: DailyRecommendationCard[];
   targetDifficultyTier?: string | null;
@@ -741,6 +763,7 @@ export type ExamLibraryQuestion = {
 
 export type ExamLibraryItemResponse = {
   canManage: boolean;
+  isOwner?: boolean;
   exam: {
     id: number;
     title: string;
@@ -749,6 +772,7 @@ export type ExamLibraryItemResponse = {
     province: string;
     schoolYear: string;
     status: string;
+    visibility?: 'public' | 'pending_public' | 'private';
     shareCode: string | null;
     isFork: boolean;
     createdAt: string;

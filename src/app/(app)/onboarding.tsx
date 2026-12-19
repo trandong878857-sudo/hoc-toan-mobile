@@ -182,9 +182,10 @@ function CommitmentForm({
     ...QUERY_PRESETS.catalog,
   });
 
+  const rawGrade = profile?.grade || student?.grade || '';
   const initialGrade: StudentGrade =
-    profile?.grade === '10' || profile?.grade === '11' || profile?.grade === '12'
-      ? profile.grade
+    rawGrade === '10' || rawGrade === '11' || rawGrade === '12'
+      ? rawGrade
       : '11';
 
   const initialRecent = profile?.recentMathScore ?? profile?.latestMathScore ?? null;
@@ -193,8 +194,8 @@ function CommitmentForm({
     (initialRecent !== null ? Math.min(10, Math.round((initialRecent + 1) * 10) / 10) : 8);
 
   const [grade, setGrade] = useState<StudentGrade>(initialGrade);
-  const [province, setProvince] = useState(profile?.province || 'Tây Ninh');
-  const [schoolName, setSchoolName] = useState(profile?.schoolName || '');
+  const [province, setProvince] = useState(profile?.province || student?.province || 'Tây Ninh');
+  const [schoolName, setSchoolName] = useState(profile?.schoolName || student?.schoolName || '');
   const [recentScoreText, setRecentScoreText] = useState(
     initialRecent !== null ? String(initialRecent).replace('.', ',') : '',
   );

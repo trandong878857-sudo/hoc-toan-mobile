@@ -292,16 +292,17 @@ export function extractCasioKeysFromText(rawText: string | null | undefined): st
 }
 
 function computeVisibleFromConfig(cfg: PublicComplianceConfig): boolean {
+  // Tách độc lập hoàn toàn với commerceMode ("review"):
+  // hiển thị trực tiếp theo casioVisible từ server (hoặc enableCasioEmulator !== false).
   if (typeof cfg.casioVisible === 'boolean') return cfg.casioVisible;
-  if (cfg.enableCasioEmulator === false) return false;
-  if (cfg.commerceMode === 'review' && !cfg.forceCasioInReview) return false;
-  return true;
+  return cfg.enableCasioEmulator !== false;
 }
 
 /**
  * Đồng bộ công tắc Admin từ https://hocgihocdi.online:
- * - Ẩn toàn bộ nút mở máy tính nếu Admin tắt enableCasioEmulator hoặc hệ thống đang ở chế độ "review" BCT.
- * - Khi mất mạng (offline): fallback dùng trạng thái cache gần nhất (mặc định bật nếu đã từng tải cache).
+ * - Hiển thị độc lập theo casioVisible / enableCasioEmulator (KHÔNG tự ẩn khi commerceMode === "review").
+ * - Chỉ ẩn khi Admin chủ động tắt enableCasioEmulator trên trang quản trị.
+ * - Khi mất mạng (offline): fallback dùng trạng thái cache gần nhất (mặc định bật).
  */
 export function useCasioEnabled(): boolean {
   const [cachedVisible, setCachedVisible] = useState<boolean | null>(null);
@@ -337,8 +338,5 @@ export function useCasioEnabled(): boolean {
   if (query.data) {
     return computeVisibleFromConfig(query.data);
   }
-  if (query.isError) {
-    return cachedVisible !== null ? cachedVisible : true;
-  }
-  return cachedVisible === true;
+  return cachedVisible !== null ? cachedVisible : true;
 }

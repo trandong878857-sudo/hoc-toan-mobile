@@ -16,13 +16,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
 import { ACCENT, PrimaryButton } from '../components/PrimaryButton';
 import TrangNguyenAvatar from '../components/TrangNguyenAvatar';
-import { requestEmailLoginCode } from '../lib/api';
+import { requestEmailLoginCode, type StudentGrade } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
 type Mode = 'password' | 'code';
 
+const GRADES: { value: StudentGrade; label: string }[] = [
+  { value: '10', label: 'Lớp 10' },
+  { value: '11', label: 'Lớp 11' },
+  { value: '12', label: 'Lớp 12' },
+];
+
 export default function LoginScreen() {
-  const { loginWithPassword, loginWithCode } = useAuth();
+  const { loginWithPassword, loginWithCode, registerStudentAccount } = useAuth();
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,13 +39,19 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [registering, setRegistering] = useState(false);
 
+  // Trường Bước 1 Đăng ký học sinh miễn phí (lưu ngay vào server để không mất Khối/Tỉnh/Trường)
+  const [regName, setRegName] = useState('');
+  const [regGrade, setRegGrade] = useState<StudentGrade>('12');
+  const [regProvince, setRegProvince] = useState('');
+  const [regSchoolName, setRegSchoolName] = useState('');
+
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  // Đăng nhập thành công thì Stack.Protected tự chuyển sang màn hình chính.
+  // Đăng nhập / đăng ký thành công thì Stack.Protected tự chuyển sang không gian học (hoặc onboarding).
   const passwordMutation = useMutation({
     mutationFn: () => loginWithPassword(email.trim(), password),
     onError: (e) => setError(e instanceof Error ? e.message : 'Đăng nhập thất bại. Hãy thử lại.'),
@@ -47,6 +59,18 @@ export default function LoginScreen() {
   const codeMutation = useMutation({
     mutationFn: () => loginWithCode(email.trim(), code),
     onError: (e) => setError(e instanceof Error ? e.message : 'Mã chưa đúng. Hãy thử lại.'),
+  });
+  const registerMutation = useMutation({
+    mutationFn: () =>
+      registerStudentAccount({
+        name: regName.trim(),
+        email: email.trim(),
+        password,
+        grade: regGrade,
+        province: regProvince.trim() || undefined,
+        schoolName: regSchoolName.trim() || undefined,
+      }),
+    onError: (e) => setError(e instanceof Error ? e.message : 'Chưa đăng ký được. Hãy thử lại.'),
   });
   const requestCodeMutation = useMutation({
     mutationFn: () => requestEmailLoginCode(email.trim()),
@@ -63,7 +87,16 @@ export default function LoginScreen() {
   });
 
   const busy =
-    passwordMutation.isPending || codeMutation.isPending || requestCodeMutation.isPending;
+    passwordMutation.isPending ||
+    codeMutation.isPending ||
+    requestCodeMutation.isPending ||
+    registerMutation.isPending;
+
+  const canSubmitRegister =
+    !busy &&
+    regName.trim().length >= 2 &&
+    email.trim().length > 0 &&
+    password.length >= 6;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -77,78 +110,68 @@ export default function LoginScreen() {
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.logoWrap}><View style={styles.logoTile}><Text style={styles.logoSigma}>∑</Text></View></View>
-          <View style={styles.avatarWrap}><TrangNguyenAvatar size={100} /></View>
+          <View style={styles.logoWrap}>
+            <View style={styles.logoTile}>
+              <Text style={styles.logoSigma}>∑</Text>
+            </View>
+          </View>
+          <View style={styles.avatarWrap}>
+            <TrangNguyenAvatar size={100} />
+          </View>
           <Text style={styles.title}>{registering ? 'Đăng ký học sinh' : 'Đăng nhập'}</Text>
           <Text style={styles.subtitle}>
             {registering
-              ? 'Học sinh mới nhập email để nhận mã 6 số tạo tài khoản và điền thông tin lớp học.'
+              ? 'Bước 1/2 · Tạo tài khoản miễn phí — Khối lớp, Tỉnh và Trường sẽ được lưu ngay để sang Bước 2 chốt mục tiêu học tập.'
               : 'Cổng học sinh — Học Gì Học Đi'}
           </Text>
-          <View style={styles.tabs} accessibilityRole="tablist">
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'password', disabled: busy }}
-              disabled={busy}
-              onPress={() => {
-                setMode('password');
-                setRegistering(false);
-                setError(null);
-              }}
-              style={[styles.tab, mode === 'password' && styles.tabActive]}
-            >
-              <Text style={mode === 'password' ? styles.tabTextActive : styles.tabText}>Mật khẩu</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'code', disabled: busy }}
-              disabled={busy}
-              onPress={() => {
-                setMode('code');
-                setError(null);
-              }}
-              style={[styles.tab, mode === 'code' && styles.tabActive]}
-            >
-              <Text style={mode === 'code' ? styles.tabTextActive : styles.tabText}>Mã qua email</Text>
-            </Pressable>
-          </View>
-          <Text style={styles.label}>
-            Email<Text style={styles.requiredStar}> *</Text>
-          </Text>
-          <TextInput
-            editable={!busy}
-            style={styles.input}
-            placeholder="Nhập email của em"
-            placeholderTextColor="#999"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              // Đổi email thì mã đã gửi không còn ý nghĩa.
-              setCodeSent(false);
-              setCode('');
-            }}
-          />
-          {mode === 'password' ? (
+
+          {registering ? (
             <>
               <Text style={styles.label}>
-                Mật khẩu<Text style={styles.requiredStar}> *</Text>
+                Họ và tên<Text style={styles.requiredStar}> *</Text>
+              </Text>
+              <TextInput
+                editable={!busy}
+                style={styles.input}
+                placeholder="Ví dụ: Nguyễn Văn A"
+                placeholderTextColor="#999"
+                autoCapitalize="words"
+                autoComplete="name"
+                value={regName}
+                onChangeText={setRegName}
+              />
+
+              <Text style={styles.label}>
+                Email đăng nhập<Text style={styles.requiredStar}> *</Text>
+              </Text>
+              <TextInput
+                editable={!busy}
+                style={styles.input}
+                placeholder="Nhập email của em"
+                placeholderTextColor="#999"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
+              />
+
+              <Text style={styles.label}>
+                Mật khẩu (từ 6 ký tự)<Text style={styles.requiredStar}> *</Text>
               </Text>
               <View style={styles.passwordRow}>
                 <TextInput
                   editable={!busy}
                   style={[styles.input, styles.passwordInput]}
-                  placeholder="Nhập mật khẩu"
+                  placeholder="Tạo mật khẩu từ 6 ký tự trở lên"
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  autoComplete="current-password"
-                  textContentType="password"
+                  autoComplete="new-password"
+                  textContentType="newPassword"
                   value={password}
                   onChangeText={setPassword}
                 />
@@ -165,70 +188,210 @@ export default function LoginScreen() {
                   />
                 </Pressable>
               </View>
+
+              <Text style={styles.label}>
+                Khối lớp đang học<Text style={styles.requiredStar}> *</Text>
+              </Text>
+              <View style={styles.tabs} accessibilityRole="radiogroup">
+                {GRADES.map((g) => {
+                  const active = regGrade === g.value;
+                  return (
+                    <Pressable
+                      key={g.value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active, disabled: busy }}
+                      disabled={busy}
+                      onPress={() => setRegGrade(g.value)}
+                      style={[styles.tab, active && styles.tabActive]}
+                    >
+                      <Text style={active ? styles.tabTextActive : styles.tabText}>{g.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.label}>Tỉnh / Thành phố (tùy chọn)</Text>
+              <TextInput
+                editable={!busy}
+                style={styles.input}
+                placeholder="Ví dụ: Tây Ninh"
+                placeholderTextColor="#999"
+                autoCapitalize="words"
+                value={regProvince}
+                onChangeText={setRegProvince}
+              />
+
+              <Text style={styles.label}>Trường THPT đang học (tùy chọn)</Text>
+              <TextInput
+                editable={!busy}
+                style={styles.input}
+                placeholder="Ví dụ: THPT Chuyên Hoàng Lê Kha"
+                placeholderTextColor="#999"
+                autoCapitalize="words"
+                value={regSchoolName}
+                onChangeText={setRegSchoolName}
+              />
+
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <PrimaryButton
+                title="Tạo tài khoản & Chốt mục tiêu →"
+                loading={registerMutation.isPending}
+                disabled={!canSubmitRegister}
+                onPress={() => {
+                  setError(null);
+                  registerMutation.mutate();
+                }}
+              />
             </>
           ) : (
             <>
+              <View style={styles.tabs} accessibilityRole="tablist">
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === 'password', disabled: busy }}
+                  disabled={busy}
+                  onPress={() => {
+                    setMode('password');
+                    setError(null);
+                  }}
+                  style={[styles.tab, mode === 'password' && styles.tabActive]}
+                >
+                  <Text style={mode === 'password' ? styles.tabTextActive : styles.tabText}>
+                    Mật khẩu
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === 'code', disabled: busy }}
+                  disabled={busy}
+                  onPress={() => {
+                    setMode('code');
+                    setError(null);
+                  }}
+                  style={[styles.tab, mode === 'code' && styles.tabActive]}
+                >
+                  <Text style={mode === 'code' ? styles.tabTextActive : styles.tabText}>
+                    Mã qua email
+                  </Text>
+                </Pressable>
+              </View>
               <Text style={styles.label}>
-                Mã xác thực<Text style={styles.requiredStar}> *</Text>
+                Email<Text style={styles.requiredStar}> *</Text>
               </Text>
-              <OtpSixDigitsInput
-                value={code}
+              <TextInput
+                editable={!busy}
+                style={styles.input}
+                placeholder="Nhập email của em"
+                placeholderTextColor="#999"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                keyboardType="email-address"
+                value={email}
                 onChangeText={(text) => {
-                  setCode(text);
-                  if (error) setError(null);
+                  setEmail(text);
+                  // Đổi email thì mã đã gửi không còn ý nghĩa.
+                  setCodeSent(false);
+                  setCode('');
                 }}
-                onComplete={() => {
-                  if (!busy && email.trim().length > 0) codeMutation.mutate();
-                }}
-                disabled={busy}
-                error={Boolean(error)}
               />
+              {mode === 'password' ? (
+                <>
+                  <Text style={styles.label}>
+                    Mật khẩu<Text style={styles.requiredStar}> *</Text>
+                  </Text>
+                  <View style={styles.passwordRow}>
+                    <TextInput
+                      editable={!busy}
+                      style={[styles.input, styles.passwordInput]}
+                      placeholder="Nhập mật khẩu"
+                      placeholderTextColor="#999"
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="current-password"
+                      textContentType="password"
+                      value={password}
+                      onChangeText={setPassword}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      onPress={() => setShowPassword((v) => !v)}
+                      style={styles.eyeButton}
+                    >
+                      <Ionicons
+                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={22}
+                        color="#5a665e"
+                      />
+                    </Pressable>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.label}>
+                    Mã xác thực<Text style={styles.requiredStar}> *</Text>
+                  </Text>
+                  <OtpSixDigitsInput
+                    value={code}
+                    onChangeText={(text) => {
+                      setCode(text);
+                      if (error) setError(null);
+                    }}
+                    onComplete={() => {
+                      if (!busy && email.trim().length > 0) codeMutation.mutate();
+                    }}
+                    disabled={busy}
+                    error={Boolean(error)}
+                  />
+                  <PrimaryButton
+                    title={
+                      cooldown > 0
+                        ? `Gửi lại mã sau ${cooldown}s`
+                        : codeSent
+                          ? 'Gửi lại mã'
+                          : 'Gửi mã qua email'
+                    }
+                    loading={requestCodeMutation.isPending}
+                    disabled={busy || cooldown > 0 || email.trim().length === 0}
+                    onPress={() => requestCodeMutation.mutate()}
+                  />
+                </>
+              )}
+              {error ? <Text style={styles.error}>{error}</Text> : null}
               <PrimaryButton
-                title={
-                  cooldown > 0
-                    ? `Gửi lại mã sau ${cooldown}s`
-                    : codeSent
-                      ? 'Gửi lại mã'
-                      : 'Gửi mã qua email'
+                title="Đăng nhập"
+                loading={
+                  mode === 'password' ? passwordMutation.isPending : codeMutation.isPending
                 }
-                loading={requestCodeMutation.isPending}
-                disabled={busy || cooldown > 0 || email.trim().length === 0}
-                onPress={() => requestCodeMutation.mutate()}
+                disabled={
+                  busy ||
+                  email.trim().length === 0 ||
+                  (mode === 'password' ? password.length === 0 : code.length !== 6)
+                }
+                onPress={() => {
+                  setError(null);
+                  if (mode === 'password') passwordMutation.mutate();
+                  else codeMutation.mutate();
+                }}
               />
             </>
           )}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <PrimaryButton
-            title={registering ? 'Đăng ký' : 'Đăng nhập'}
-            loading={
-              mode === 'password' ? passwordMutation.isPending : codeMutation.isPending
-            }
-            disabled={
-              busy ||
-              email.trim().length === 0 ||
-              (mode === 'password' ? password.length === 0 : code.length !== 6)
-            }
-            onPress={() => {
-              setError(null);
-              if (mode === 'password') passwordMutation.mutate();
-              else codeMutation.mutate();
-            }}
-          />
+
           <Pressable
             accessibilityRole="button"
             disabled={busy}
             onPress={() => {
-              if (registering) {
-                setMode('password');
-                setRegistering(false);
-              } else {
-                setMode('code');
-                setRegistering(true);
-              }
+              setRegistering((prev) => !prev);
+              setMode('password');
               setError(null);
             }}
           >
-            <Text style={styles.link}>{registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký học sinh mới'}</Text>
+            <Text style={styles.link}>
+              {registering ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký học sinh mới'}
+            </Text>
           </Pressable>
           <Link href="/forgot-password" style={styles.link}>
             Quên mật khẩu?
@@ -270,10 +433,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ddd',
   },
-  avatarWrap: { width: '100%', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  avatarWrap: {
+    width: '100%',
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' },
-  logoWrap: { width: '100%', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  logoTile: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#EEF2EF', borderWidth: 1, borderColor: '#DCE3DE', alignItems: 'center', justifyContent: 'center' },
+  logoWrap: {
+    width: '100%',
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  logoTile: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: '#EEF2EF',
+    borderWidth: 1,
+    borderColor: '#DCE3DE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   logoSigma: { fontSize: 32, fontWeight: '800', color: ACCENT },
   subtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 12 },
   tabs: { flexDirection: 'row', gap: 8 },

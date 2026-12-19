@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent } from '../../../components/MathContent';
 import { formulaTierMeta } from '../../../components/PreExamFormulaGate';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../components/StudentPlusModal';
@@ -235,22 +236,25 @@ export default function ReviewHubScreen() {
 
   return (
     <Screen tab refreshing={refreshing} onRefresh={onRefresh}>
-      {/* 1 ô tìm kiếm nhanh duy nhất ở đầu trang */}
-      <View style={styles.searchBar}>
-        <Ionicons name="search-outline" size={18} color="#6B7872" />
-        <TextInput
-          style={styles.searchInput}
-          value={search}
-          onChangeText={setSearch}
-          placeholder={`Tìm nhanh đề, chương, công thức, video Toán ${hub.studentGrade}…`}
-          placeholderTextColor="#8B9691"
-          clearButtonMode="while-editing"
-        />
-        {search.length > 0 ? (
-          <Pressable onPress={() => setSearch('')} hitSlop={8}>
-            <Ionicons name="close-circle" size={18} color="#8B9691" />
-          </Pressable>
-        ) : null}
+      {/* 1 ô tìm kiếm nhanh + nút mở Máy tính Casio ở đầu tab Ôn tập */}
+      <View style={styles.topSearchRow}>
+        <View style={[styles.searchBar, styles.searchBarFlex]}>
+          <Ionicons name="search-outline" size={18} color="#6B7872" />
+          <TextInput
+            style={styles.searchInput}
+            value={search}
+            onChangeText={setSearch}
+            placeholder={`Tìm nhanh đề, chương, công thức, video Toán ${hub.studentGrade}…`}
+            placeholderTextColor="#8B9691"
+            clearButtonMode="while-editing"
+          />
+          {search.length > 0 ? (
+            <Pressable onPress={() => setSearch('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color="#8B9691" />
+            </Pressable>
+          ) : null}
+        </View>
+        <CasioHeaderButton compact />
       </View>
 
       {/* KHU VỰC 1 (Ghim đầu trang): Đề thật các năm của trường & tỉnh em */}
@@ -627,6 +631,14 @@ export default function ReviewHubScreen() {
 }
 
 const styles = StyleSheet.create({
+  topSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchBarFlex: {
+    flex: 1,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -24,6 +24,7 @@ import {
   ownerLogin,
   ownerLogout,
   registerSessionExpiredHandler,
+  registerStudent,
   setOwnerCookieToken,
   studentLogout,
   teacherLogout,
@@ -66,6 +67,14 @@ type AuthState = {
   syncStudent: (next: StudentSummary) => void;
   loginWithPassword: (email: string, password: string) => Promise<void>;
   loginWithCode: (email: string, code: string) => Promise<void>;
+  registerStudentAccount: (input: {
+    name: string;
+    email: string;
+    password: string;
+    grade: '10' | '11' | '12';
+    province?: string;
+    schoolName?: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -287,6 +296,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [adoptSession],
   );
 
+  const registerStudentAccount = useCallback(
+    async (input: {
+      name: string;
+      email: string;
+      password: string;
+      grade: '10' | '11' | '12';
+      province?: string;
+      schoolName?: string;
+    }) => {
+      const res = await registerStudent(input);
+      const mergedStudent: StudentSummary = {
+        ...res.student,
+        grade: res.student.grade || input.grade,
+        province: res.student.province || input.province?.trim() || '',
+        schoolName: res.student.schoolName || input.schoolName?.trim() || '',
+      };
+      await adoptSession(res.sessionToken, mergedStudent, 'password');
+      try {
+        router.replace('/(app)/onboarding');
+      } catch {
+        // Stack.Protected sẽ đưa học sinh vào không gian học & Cổng cam kết
+      }
+    },
+    [adoptSession],
+  );
+
   const logout = useCallback(async () => {
     const currentToken = tokenRef.current;
     // Xóa phiên cục bộ + cache TRƯỚC để giao diện phản hồi ngay cả khi mất
@@ -397,6 +432,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncStudent,
       loginWithPassword,
       loginWithCode,
+      registerStudentAccount,
       logout,
     }),
     [
@@ -413,6 +449,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncStudent,
       loginWithPassword,
       loginWithCode,
+      registerStudentAccount,
       logout,
     ],
   );
