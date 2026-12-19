@@ -148,6 +148,28 @@ function stripDapAn(s){
   }
   return out;
 }
+function sanitizeMathForKatex(raw){
+  var out=String(raw||'')
+    .replace(/\u2022/g,' \\cdot ')
+    .replace(/\u00d7/g,' \\times ')
+    .replace(/\u00f7/g,' \\div ')
+    .replace(/\u2264/g,' \\le ')
+    .replace(/\u2265/g,' \\ge ')
+    .replace(/\u2260/g,' \\ne ')
+    .replace(/\u00b1/g,' \\pm ')
+    .replace(/\u221e/g,' \\infty ')
+    .replace(/\u2192/g,' \\to ')
+    .replace(/\u21d2/g,' \\Rightarrow ')
+    .replace(/\u21d4/g,' \\Leftrightarrow ')
+    .replace(/\u2212/g,'-')
+    .replace(/(^|[^\\A-Za-z])left\.\s*(?=\\)/g,'$1\\left.')
+    .replace(/\\text\{([^{}]*)\}/g,function(_m,inner){return '\\text{'+inner.replace(/#/g,'\\#')+'}';});
+  var lc=(out.match(/\\left(?![A-Za-z])/g)||[]).length;
+  var rc=(out.match(/\\right(?![A-Za-z])/g)||[]).length;
+  if(rc>lc){out=new Array(rc-lc+1).join('\\left.')+out;}
+  else if(lc>rc){out=out+new Array(lc-rc+1).join('\\right.');}
+  return out;
+}
 function katexHtml(tex,display){
   // Giới hạn: phần x tiến tới phải nằm DƯỚI chữ lim, kể cả công thức inline
   // (mặc định KaTeX đặt lệch sang phải như số mũ). Chèn \\limits ngay sau
@@ -155,8 +177,8 @@ function katexHtml(tex,display){
   // (?!\s*\\limits...) tránh nhân đôi khi đã có \\limits (kể cả cách khoảng
   // trắng). Khoảng trắng sau \\lim được giữ nguyên: \\lim \\limits không đổi,
   // \\lim _{x} thành \\lim\\limits _{x} (KaTeX vẫn hiểu).
-  var t=tex.replace(/\\lim(?![a-zA-Z])(?:\s*\\nolimits(?![a-zA-Z]))?(?!\s*\\limits(?![a-zA-Z]))/g,'\\lim\\limits');
-  try{return katex.renderToString(t,{displayMode:!!display,throwOnError:false,strict:'ignore',trust:false});}
+  var t=sanitizeMathForKatex(tex).replace(/\\lim(?![a-zA-Z])(?:\s*\\nolimits(?![a-zA-Z]))?(?!\s*\\limits(?![a-zA-Z]))/g,'\\lim\\limits');
+  try{return katex.renderToString(t,{displayMode:!!display,throwOnError:false,errorColor:'#b45309',strict:'ignore',trust:false});}
   catch(e){return '<code class="raw">'+esc(tex)+'</code>';}
 }
 var VN_STOP_RE=/(?:^|\s)(?:và|hoặc|với\s+mọi|với|của|trên|trong|tại|khi|nên|thì|là|cắt|chéo\s+nhau|song\s+song|vuông\s+góc|khoảng|đoạn|hàm\s+số|đồ\s+thị|phương\s+trình|giá\s+trị|điểm|đường\s+thẳng|mặt\s+phẳng|thuộc|bằng|lớn\s+hơn|nhỏ\s+hơn|nhất|cho|có|không|để|biết|tìm|tính)(?=\s|$|[.,;:?!])/i;
@@ -212,11 +234,21 @@ function readMathTokenForward(value,pos){
       var endIdx=value.indexOf(endTag,pos+beginEnv[0].length);
       if(endIdx>=0)return endIdx+endTag.length;
     }
-    var cmdM=/^\\(?:[A-Za-z]+|[,;:! ])/.exec(value.slice(pos));
+    var cmdM=/^\\(?:[A-Za-z]+|[,;:! {}|])/.exec(value.slice(pos));
     if(!cmdM)return -1;
     var cmd=cmdM[0];
     if(/^\\(?:textbf|textit|emph|newline)$/.test(cmd))return -1;
     var end=pos+cmd.length;
+    if(/^\\(?:left|right|middle|big|Big|bigg|Bigg|bigl|bigr|Bigl|Bigr|biggl|biggr|Biggl|Biggr)$/.test(cmd)){
+      var dl=end;
+      while(dl<n&&value[dl]===' ')dl++;
+      var dm=/^(?:\\(?:[{}|]|[A-Za-z]+)|[.|()[\]<>\/\\])/.exec(value.slice(dl));
+      if(dm)end=dl+dm[0].length;
+    }
+    if(end<n&&value[end]==='['){
+      var cb=value.indexOf(']',end+1);
+      if(cb>end&&cb-end<=24)end=cb+1;
+    }
     while(end<n&&value[end]==='{'){
       var depth=0,i=end;
       while(i<n){
@@ -282,7 +314,7 @@ function trimUnbalancedBoundaryParens(text){
     var sl=text.slice(start,end);
     var tr=/(\s*\\q?quad\s*)+$/.exec(sl);
     if(tr){end-=tr[0].length;continue;}
-    if(/[.,;:?!\s]$/.test(sl)){end--;continue;}
+    if(/[.,;:?!\s]$/.test(sl)&&!/\\(?:left|right)\s*\.$/.test(sl)){end--;continue;}
     break;
   }
   while(start<end){
@@ -507,8 +539,9 @@ body{margin:0;padding:4px 2px;font-family:-apple-system,Roboto,'Segoe UI',sans-s
 table.tab{border-collapse:collapse;margin:10px auto}
 table.tab td{border:1px solid #b9c4bb;padding:6px 10px;text-align:center}
 code.raw{background:#f3e9e9;border-radius:4px;padding:1px 4px;font-size:14px;word-break:break-all}
-.katex{font-size:1.03em;padding-block:3px;display:inline-block}
-.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.katex{font-size:1.03em;padding-block:3px;display:inline-block;max-width:100%}
+.katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;line-height:1.65}
+.katex-error{background:#fef3c7 !important;color:#92400e !important;padding:1px 4px;border-radius:4px}
 `;
 
 export function MathContent({ tex, sections, onSelectOption, autoHeight, style }: Props) {

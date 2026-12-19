@@ -840,9 +840,83 @@ export type SolutionVideo = {
   createdAt: string;
 };
 
+export type CasioSkillItem = {
+  id: number;
+  code: string;
+  topic: string;
+  badge: string;
+  title: string;
+  anchorQuestionId: number | null;
+  promptTex: string;
+  steps580Tex: string;
+  steps880Tex: string;
+  keys580: string[];
+  keys880: string[];
+  expectedTex: string;
+  tipTex: string;
+  videoId: number | null;
+  videoTitle: string | null;
+  videoUrl: string | null;
+  calculatorsJson?: string;
+  certaintyLevel?: 'exact' | 'heuristic_warning';
+  disclaimerShort?: string;
+  disclaimerTex?: string;
+  showOnStorefront: boolean;
+  sortOrder: number;
+  createdByTeacherId: number | null;
+  linkedQuestionCount: number;
+  updatedAt: string;
+};
+
+export type CasioTwinVideoItem = {
+  id: number;
+  code: string;
+  topic: string;
+  badge: string;
+  title: string;
+  promptTex: string;
+  expectedTex: string;
+  tipTex: string;
+  steps580Tex: string;
+  steps880Tex: string;
+  keys580: string[];
+  keys880: string[];
+  video580Url: string | null;
+  video880Url: string | null;
+  showOnStorefront: boolean;
+  sortOrder: number;
+  updatedAt: string;
+};
+
+export type CourseLessonVideoItem = {
+  id: number;
+  courseId: number;
+  courseTitle: string;
+  grade: string;
+  title: string;
+  summary: string;
+  url: string;
+  updatedAt: string;
+};
+
+export type UnifiedVideoLibraryResponse = {
+  videos: SolutionVideo[];
+  casioVideos?: CasioTwinVideoItem[];
+  courseLessonVideos?: CourseLessonVideoItem[];
+  totalVideoCount?: number;
+  casioClipCount?: number;
+};
+
+export async function listCasioSkills(
+  opts?: { storefrontOnly?: boolean; codes?: string[]; teacherToken?: string },
+  signal?: AbortSignal,
+): Promise<{ skills: CasioSkillItem[]; isOwner: boolean; viewerTeacherId: number | null }> {
+  return callAction('listCasioSkills', opts ?? {}, { retryOnNetworkError: true, signal });
+}
+
 export async function listSolutionVideos(
   signal?: AbortSignal,
-): Promise<{ videos: SolutionVideo[] }> {
+): Promise<UnifiedVideoLibraryResponse> {
   return callAction('listSolutionVideos', {}, { retryOnNetworkError: true, signal });
 }
 
@@ -1813,6 +1887,7 @@ export type AttemptResultItem = {
   isEssay?: boolean;
   essayGraded?: boolean;
   essayComment?: string;
+  casioSkillCodes?: string[];
   adaptive?: AdaptiveResultInfo;
 };
 
@@ -2807,7 +2882,7 @@ export async function forkExamByShareCode(
 export async function listSolutionVideosTeacher(
   teacherToken: string | undefined,
   signal?: AbortSignal,
-): Promise<{ videos: SolutionVideo[] }> {
+): Promise<UnifiedVideoLibraryResponse> {
   return callAction(
     'listSolutionVideos',
     teacherToken ? { teacherToken } : {},

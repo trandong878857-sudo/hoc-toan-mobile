@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CasioTwinVideoCard } from '../../components/CasioSkillComponents';
 import { VideoPlayer } from '../../components/VideoPlayer';
 import {
   ACCENT,
@@ -45,6 +46,8 @@ export default function TeacherVideosScreen() {
   const [summary, setSummary] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [playingId, setPlayingId] = useState<number | null>(null);
+  const [playingCourseLessonId, setPlayingCourseLessonId] = useState<number | null>(null);
+  const [categoryTab, setCategoryTab] = useState<'all' | 'casio' | 'solution' | 'lesson'>('all');
   // Giữ nguyên các trường không sửa trên mobile để không bị xóa khi lưu.
   const [keptFields, setKeptFields] = useState<{ track: string; questionTex: string; bankQuestionId: number | null }>({ track: '', questionTex: '', bankQuestionId: null });
 
@@ -113,6 +116,30 @@ export default function TeacherVideosScreen() {
     );
   }
 
+  const solList = videos.data?.videos ?? [];
+  const casioList = videos.data?.casioVideos ?? [];
+  const courseLessonList = videos.data?.courseLessonVideos ?? [];
+  const casioClipCount =
+    videos.data?.casioClipCount ??
+    casioList.reduce((sum, item) => sum + (item.video580Url ? 1 : 0) + (item.video880Url ? 1 : 0), 0);
+  const totalVideoCount =
+    videos.data?.totalVideoCount ?? solList.length + courseLessonList.length + casioClipCount;
+  const solutionCount = solList.filter((v) => v.kind === 'solution').length;
+  const lessonCount = solList.filter((v) => v.kind !== 'solution').length + courseLessonList.length;
+
+  const filteredSol = solList.filter((v) => {
+    if (categoryTab === 'casio') return false;
+    if (categoryTab === 'solution') return v.kind === 'solution';
+    if (categoryTab === 'lesson') return v.kind !== 'solution';
+    return true;
+  });
+  const showCasio = categoryTab === 'all' || categoryTab === 'casio';
+  const showCourseLessons = categoryTab === 'all' || categoryTab === 'lesson';
+  const hasAnyVisible =
+    (showCasio && casioList.length > 0) ||
+    (showCourseLessons && courseLessonList.length > 0) ||
+    filteredSol.length > 0;
+
   return (
     <Screen
       header
@@ -120,47 +147,85 @@ export default function TeacherVideosScreen() {
       refreshing={videos.isRefetching}
       onRefresh={() => void videos.refetch()}
     >
-      <SectionTitle>Kho video ({videos.data?.videos.length ?? 0})</SectionTitle>
+      <SectionTitle>Kho video ({totalVideoCount})</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+        <Chip label={`Tất cả (${totalVideoCount})`} active={categoryTab === 'all'} onPress={() => setCategoryTab('all')} />
+        <Chip label={`🧮 Casio 580 & 880 (${casioClipCount})`} active={categoryTab === 'casio'} onPress={() => setCategoryTab('casio')} />
+        <Chip label={`📝 Bài giải (${solutionCount})`} active={categoryTab === 'solution'} onPress={() => setCategoryTab('solution')} />
+        <Chip label={`📘 Bài học (${lessonCount})`} active={categoryTab === 'lesson'} onPress={() => setCategoryTab('lesson')} />
+      </ScrollView>
+
       {videos.isPending ? (
         <LoadingState />
       ) : videos.isError ? (
         <ErrorState message={errorMessage(videos.error)} onRetry={() => void videos.refetch()} />
-      ) : videos.data.videos.length === 0 ? (
-        <EmptyState message="Chưa có video nào." />
+      ) : !hasAnyVisible ? (
+        <EmptyState message="Chưa có video nào trong mục này." />
       ) : (
-        videos.data.videos.map((video) => (
-          <Card key={video.id}>
-            <Text style={styles.cardTitle}>{video.title}</Text>
-            <Text style={styles.muted}>
-              {KIND_OPTIONS.find((k) => k.value === video.kind)?.label ?? video.kind}
-              {video.lessonTitle ? ` · ${video.lessonTitle}` : ''}
-              {video.visibility === 'private' ? ' · Riêng tư' : ' · Công khai'}
-              {video.likeCount > 0 ? ` · ${video.likeCount} lượt thích` : ''}
-            </Text>
-            {video.summary ? <Text style={styles.muted}>{video.summary}</Text> : null}
-            {playingId === video.id && video.url ? <VideoPlayer url={video.url} /> : null}
-            <View style={styles.btnRow}>
-              {video.url ? (
-                <SmallButton
-                  label={playingId === video.id ? 'Đóng video' : 'Xem video'}
-                  onPress={() => setPlayingId(playingId === video.id ? null : video.id)}
-                />
-              ) : null}
-              <SmallButton label="Sửa" onPress={() => startEdit(video)} />
-              <SmallButton
-                label="Xóa"
-                danger
-                disabled={remove.isPending}
-                onPress={() =>
-                  Alert.alert('Xóa video?', `Xóa hẳn video “${video.title}”?`, [
-                    { text: 'Hủy', style: 'cancel' },
-                    { text: 'Xóa', style: 'destructive', onPress: () => remove.mutate(video.id) },
-                  ])
-                }
-              />
+        <View style={{ gap: 12 }}>
+          {showCasio && casioList.length > 0 ? (
+            <View style={{ gap: 10 }}>
+              <Text style={styles.fieldLabel}>🧮 Chuyên đề bấm máy Casio ({casioList.length} cặp 580/880)</Text>
+              {casioList.map((item) => (
+                <CasioTwinVideoCard key={item.code} item={item} />
+              ))}
             </View>
-          </Card>
-        ))
+          ) : null}
+
+          {showCourseLessons && courseLessonList.length > 0 ? (
+            <View style={{ gap: 10 }}>
+              <Text style={styles.fieldLabel}>📘 Video bài giảng Khóa học ({courseLessonList.length})</Text>
+              {courseLessonList.map((lv) => (
+                <Card key={`t-course-lv-${lv.id}`}>
+                  <Text style={styles.cardTitle}>{lv.title}</Text>
+                  <Text style={styles.muted}>{lv.grade} · {lv.courseTitle}</Text>
+                  {lv.summary ? <Text style={styles.muted}>{lv.summary}</Text> : null}
+                  {playingCourseLessonId === lv.id ? <VideoPlayer url={lv.url} /> : null}
+                  <View style={styles.btnRow}>
+                    <SmallButton
+                      label={playingCourseLessonId === lv.id ? 'Đóng video' : 'Xem video'}
+                      onPress={() => setPlayingCourseLessonId(playingCourseLessonId === lv.id ? null : lv.id)}
+                    />
+                  </View>
+                </Card>
+              ))}
+            </View>
+          ) : null}
+
+          {filteredSol.map((video) => (
+            <Card key={video.id}>
+              <Text style={styles.cardTitle}>{video.title}</Text>
+              <Text style={styles.muted}>
+                {KIND_OPTIONS.find((k) => k.value === video.kind)?.label ?? video.kind}
+                {video.lessonTitle ? ` · ${video.lessonTitle}` : ''}
+                {video.visibility === 'private' ? ' · Riêng tư' : ' · Công khai'}
+                {video.likeCount > 0 ? ` · ${video.likeCount} lượt thích` : ''}
+              </Text>
+              {video.summary ? <Text style={styles.muted}>{video.summary}</Text> : null}
+              {playingId === video.id && video.url ? <VideoPlayer url={video.url} /> : null}
+              <View style={styles.btnRow}>
+                {video.url ? (
+                  <SmallButton
+                    label={playingId === video.id ? 'Đóng video' : 'Xem video'}
+                    onPress={() => setPlayingId(playingId === video.id ? null : video.id)}
+                  />
+                ) : null}
+                <SmallButton label="Sửa" onPress={() => startEdit(video)} />
+                <SmallButton
+                  label="Xóa"
+                  danger
+                  disabled={remove.isPending}
+                  onPress={() =>
+                    Alert.alert('Xóa video?', `Xóa hẳn video “${video.title}”?`, [
+                      { text: 'Hủy', style: 'cancel' },
+                      { text: 'Xóa', style: 'destructive', onPress: () => remove.mutate(video.id) },
+                    ])
+                  }
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
       )}
 
       <SectionTitle>{editingId ? 'Sửa video' : 'Thêm video'}</SectionTitle>

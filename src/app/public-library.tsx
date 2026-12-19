@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CasioHeaderButton } from '../components/CasioBottomSheet';
+import { CasioBentoShowcase } from '../components/CasioSkillComponents';
 import {
   ACCENT,
   Card,
@@ -111,6 +112,8 @@ export default function PublicLibraryScreen() {
           </Pressable>
         </View>
       </Card>
+
+      <CasioBentoShowcase />
 
       <TextInput
         style={styles.searchInput}

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,12 +11,16 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ACCENT, Card, Chip, EmptyState, ErrorState, LoadingState, errorMessage } from '../../../components/ui';
+import { CasioTwinVideoCard } from '../../../components/CasioSkillComponents';
 import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
+import { VideoPlayer } from '../../../components/VideoPlayer';
+import { ACCENT, Card, Chip, EmptyState, ErrorState, LoadingState, errorMessage } from '../../../components/ui';
 import { getMyVideoMarks, listSolutionVideos, type SolutionVideo } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
+import { useCasioSheetInset } from '../../../lib/casioControl';
 import { normalizeVietnamese } from '../../../lib/formatters';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
@@ -27,13 +31,16 @@ const VIDEO_KIND_LABELS: Record<SolutionVideo['kind'], string> = {
   vact: 'V-ACT',
 };
 
-// Tab Kho video: tải danh sách 1 lần rồi tìm/lọc cục bộ (FlatList native).
+type VideoTab = 'all' | 'casio' | 'solution' | 'lesson';
+
 export default function VideosScreen() {
   const { token, student } = useAuth();
+  const casioInset = useCasioSheetInset();
   const [search, setSearch] = useState('');
-  const [kind, setKind] = useState<SolutionVideo['kind'] | null>(null);
+  const [tab, setTab] = useState<VideoTab>('all');
+  const [playingLessonId, setPlayingLessonId] = useState<number | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const listRef = useRef<FlatList<SolutionVideo>>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
 
   const videos = useQuery({
     queryKey: queryKeys.solutionVideos(),
@@ -52,17 +59,50 @@ export default function VideosScreen() {
     [marks.data],
   );
 
-  const filtered = useMemo(() => {
-    const needle = normalizeVietnamese(search);
-    return (videos.data?.videos ?? []).filter((video) => {
-      if (kind && video.kind !== kind) return false;
+  const solList = videos.data?.videos ?? [];
+  const casioList = videos.data?.casioVideos ?? [];
+  const courseLessonList = videos.data?.courseLessonVideos ?? [];
+  const casioClipCount =
+    videos.data?.casioClipCount ??
+    casioList.reduce((sum, item) => sum + (item.video580Url ? 1 : 0) + (item.video880Url ? 1 : 0), 0);
+  const totalVideoCount =
+    videos.data?.totalVideoCount ?? solList.length + courseLessonList.length + casioClipCount;
+  const solutionCount = solList.filter((v) => v.kind === 'solution').length;
+  const lessonCount = solList.filter((v) => v.kind !== 'solution').length + courseLessonList.length;
+
+  const needle = normalizeVietnamese(search);
+
+  const filteredCasio = useMemo(() => {
+    if (tab !== 'all' && tab !== 'casio') return [];
+    if (!needle) return casioList;
+    return casioList.filter((item) =>
+      normalizeVietnamese(`${item.title} ${item.topic} ${item.badge} ${item.code}`).includes(needle),
+    );
+  }, [casioList, needle, tab]);
+
+  const filteredCourseLessons = useMemo(() => {
+    if (tab !== 'all' && tab !== 'lesson') return [];
+    if (!needle) return courseLessonList;
+    return courseLessonList.filter((item) =>
+      normalizeVietnamese(`${item.title} ${item.courseTitle} ${item.grade}`).includes(needle),
+    );
+  }, [courseLessonList, needle, tab]);
+
+  const filteredSol = useMemo(() => {
+    if (tab === 'casio') return [];
+    return solList.filter((video) => {
+      if (tab === 'solution' && video.kind !== 'solution') return false;
+      if (tab === 'lesson' && video.kind === 'solution') return false;
       if (!needle) return true;
       return normalizeVietnamese(`${video.title} ${video.track} ${video.lessonTitle ?? ''}`).includes(needle);
     });
-  }, [videos.data, kind, search]);
+  }, [solList, needle, tab]);
+
+  const hasVisible =
+    filteredCasio.length > 0 || filteredCourseLessons.length > 0 || filteredSol.length > 0;
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = event.nativeEvent.contentOffset.y > 600;
+    const next = event.nativeEvent.contentOffset.y > 500;
     setShowScrollTop((prev) => (prev === next ? prev : next));
   };
 
@@ -71,23 +111,35 @@ export default function VideosScreen() {
       <View style={styles.content}>
         <TextInput
           style={styles.search}
-          placeholder="Tìm video…"
+          placeholder="Tìm video Casio, bài giảng, bài giải…"
           placeholderTextColor="#9aa39c"
           autoCapitalize="none"
           autoCorrect={false}
           value={search}
           onChangeText={setSearch}
         />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
-          <Chip label="Tất cả" active={kind === null} onPress={() => setKind(null)} />
-          {(Object.keys(VIDEO_KIND_LABELS) as SolutionVideo['kind'][]).map((value) => (
-            <Chip
-              key={value}
-              label={VIDEO_KIND_LABELS[value]}
-              active={kind === value}
-              onPress={() => setKind(kind === value ? null : value)}
-            />
-          ))}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
+          contentContainerStyle={styles.chips}
+        >
+          <Chip label={`Tất cả (${totalVideoCount})`} active={tab === 'all'} onPress={() => setTab('all')} />
+          <Chip
+            label={`🧮 Casio 580 & 880 (${casioClipCount})`}
+            active={tab === 'casio'}
+            onPress={() => setTab('casio')}
+          />
+          <Chip
+            label={`📝 Bài giải (${solutionCount})`}
+            active={tab === 'solution'}
+            onPress={() => setTab('solution')}
+          />
+          <Chip
+            label={`📘 Bài học (${lessonCount})`}
+            active={tab === 'lesson'}
+            onPress={() => setTab('lesson')}
+          />
         </ScrollView>
 
         {videos.isPending ? (
@@ -95,8 +147,8 @@ export default function VideosScreen() {
         ) : videos.isError ? (
           <ErrorState message={errorMessage(videos.error)} onRetry={() => void videos.refetch()} />
         ) : (
-          <FlatList
-            ref={listRef}
+          <ScrollView
+            ref={scrollRef}
             onScroll={onScroll}
             scrollEventThrottle={16}
             refreshControl={
@@ -110,33 +162,81 @@ export default function VideosScreen() {
                 tintColor={ACCENT}
               />
             }
-            data={filtered}
-            keyExtractor={(video) => String(video.id)}
-            contentContainerStyle={styles.list}
-            initialNumToRender={15}
-            windowSize={7}
-            ListEmptyComponent={<EmptyState message="Không tìm thấy video nào khớp." />}
-            renderItem={({ item }) => (
-              <Card onPress={() => router.push(`/(app)/video/${item.id}`)}>
-                <View style={styles.titleRow}>
-                  <Text style={styles.title}>{item.title}</Text>
-                  {savedIds.has(item.id) ? <Text style={styles.badge}>Đã lưu</Text> : null}
-                </View>
-                <Text style={styles.meta}>
-                  {[VIDEO_KIND_LABELS[item.kind], item.track, `${item.likeCount} lượt thích`]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              </Card>
+            contentContainerStyle={[styles.list, { paddingBottom: 24 + casioInset }]}
+          >
+            {!hasVisible ? (
+              <EmptyState message="Không tìm thấy video nào khớp bộ lọc." />
+            ) : (
+              <>
+                {filteredCasio.length > 0 ? (
+                  <View style={{ gap: 10 }}>
+                    <Text style={styles.sectionHeader}>
+                      🧮 Chuyên đề bấm máy Casio ({filteredCasio.length} cặp 580 &amp; 880)
+                    </Text>
+                    {filteredCasio.map((item) => (
+                      <CasioTwinVideoCard key={item.code} item={item} />
+                    ))}
+                  </View>
+                ) : null}
+
+                {filteredCourseLessons.length > 0 ? (
+                  <View style={{ gap: 10 }}>
+                    <Text style={styles.sectionHeader}>
+                      📘 Video bài giảng trong Khóa học ({filteredCourseLessons.length})
+                    </Text>
+                    {filteredCourseLessons.map((lv) => {
+                      const isPlaying = playingLessonId === lv.id;
+                      return (
+                        <Card key={`course-lv-${lv.id}`}>
+                          <Text style={styles.title}>{lv.title}</Text>
+                          <Text style={styles.meta}>
+                            {lv.grade} · {lv.courseTitle}
+                          </Text>
+                          {lv.summary ? <Text style={styles.meta}>{lv.summary}</Text> : null}
+                          {isPlaying ? <VideoPlayer url={lv.url} /> : null}
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => setPlayingLessonId(isPlaying ? null : lv.id)}
+                            style={styles.playPill}
+                          >
+                            <Text style={styles.playPillText}>
+                              {isPlaying ? 'Ẩn video' : '▶ Xem video bài giảng'}
+                            </Text>
+                          </Pressable>
+                        </Card>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {filteredSol.length > 0 ? (
+                  <View style={{ gap: 10 }}>
+                    <Text style={styles.sectionHeader}>
+                      📝 Video bài giải &amp; ôn thi ({filteredSol.length})
+                    </Text>
+                    {filteredSol.map((item) => (
+                      <Card key={item.id} onPress={() => router.push(`/(app)/video/${item.id}`)}>
+                        <View style={styles.titleRow}>
+                          <Text style={styles.title}>{item.title}</Text>
+                          {savedIds.has(item.id) ? <Text style={styles.badge}>Đã lưu</Text> : null}
+                        </View>
+                        <Text style={styles.meta}>
+                          {[VIDEO_KIND_LABELS[item.kind], item.track, `${item.likeCount} lượt thích`]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                      </Card>
+                    ))}
+                  </View>
+                ) : null}
+              </>
             )}
-          />
+          </ScrollView>
         )}
 
-        {/* Nút nổi trong khung nội dung 640px: bám mép phải nội dung
-            trên tablet ngang, không bị kéo rộng theo màn hình. */}
         <ScrollToTopButton
           visible={showScrollTop}
-          onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
         />
       </View>
     </SafeAreaView>
@@ -158,7 +258,8 @@ const styles = StyleSheet.create({
   },
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: 8, paddingRight: 4 },
-  list: { gap: 12, paddingBottom: 16 },
+  list: { gap: 14 },
+  sectionHeader: { fontSize: 14, fontWeight: '800', color: '#0B6B4F', marginTop: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title: { flex: 1, fontSize: 16, fontWeight: '700', color: '#1c2420' },
   badge: {
@@ -172,4 +273,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   meta: { fontSize: 14, color: '#5a665e' },
+  playPill: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 9,
+    backgroundColor: '#e3efe9',
+  },
+  playPillText: { fontSize: 13, fontWeight: '800', color: '#0B6B4F' },
 });

@@ -31,6 +31,7 @@ import { MathContent, type MathSection } from '../../../../components/MathConten
 import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import { SolutionStepTutor } from '../../../../components/SolutionStepTutor';
+import { CasioSkillReferenceStrip } from '../../../../components/CasioSkillComponents';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../../components/StudentPlusModal';
 import {
   ACCENT,
@@ -1262,6 +1263,27 @@ export default function TakeExamScreen() {
                           />
                         );
                       })}
+                    </View>
+                  );
+                })()
+              : null}
+            {!result.scoreHidden
+              ? (() => {
+                  const casioRows = result.results
+                    .map((item, idx) => ({ item, idx }))
+                    .filter((row) => (row.item.casioSkillCodes?.length ?? 0) > 0);
+                  if (casioRows.length === 0) return null;
+                  return (
+                    <View style={{ gap: 8 }}>
+                      <SectionTitle>🧮 Cách bấm máy nhanh theo từng câu</SectionTitle>
+                      {casioRows.map((row) => (
+                        <Card key={`casio-ref-${row.item.questionId}`}>
+                          <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#1C2420' }}>
+                            Câu {row.idx + 1}
+                          </Text>
+                          <CasioSkillReferenceStrip skillCodes={row.item.casioSkillCodes} />
+                        </Card>
+                      ))}
                     </View>
                   );
                 })()
