@@ -116,6 +116,16 @@ function RootNavigator() {
           <Stack.Screen name="teacher-login" />
           <Stack.Screen name="teacher-register" />
         </Stack.Protected>
+        <Stack.Screen
+          name="s/[type]/[slug]"
+          options={{
+            headerShown: true,
+            title: 'Nội dung chia sẻ',
+            headerTintColor: ACCENT,
+            headerStyle: { backgroundColor: '#F4F5F3' },
+            headerTitleStyle: { fontWeight: '700' },
+          }}
+        />
       </Stack>
       <CasioBottomSheet />
     </View>

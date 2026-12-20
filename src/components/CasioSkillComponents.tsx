@@ -15,6 +15,7 @@ import {
 } from '../lib/casioControl';
 import { MathContent } from './MathContent';
 import { ACCENT } from './PrimaryButton';
+import { ShareFrameButton } from './ShareFrameButton';
 import { VideoPlayer } from './VideoPlayer';
 
 /**
@@ -466,6 +467,13 @@ export function CasioTwinVideoCard({ item }: { item: CasioTwinVideoItem }) {
         >
           <Text style={styles.ghostBtnText}>{showDetail ? 'Thu gọn' : 'Đề & Đáp số'}</Text>
         </Pressable>
+        <ShareFrameButton
+          type="casio"
+          slug={item.code}
+          calc={model}
+          title={item.title}
+          compact
+        />
       </View>
     </View>
   );

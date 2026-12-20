@@ -3723,4 +3723,92 @@ export async function getPublicComplianceConfig(
   );
 }
 
+// ===== Chia sẻ Khung nội dung 3 tầng (/s/:loai/:slug) =====
+
+export type SharedFrameType = 'casio' | 'cau-hoi' | 'kien-thuc';
+
+export type SharedFormulaCardPreview = {
+  slug: string;
+  title: string;
+  tier: 'core' | 'fast_trick' | 'param_m';
+  formulaTex: string;
+  tipTex: string;
+};
+
+export type SharedFrameFound = {
+  found: true;
+  type: SharedFrameType;
+  slug: string;
+  canonicalPath: string;
+  tier: 'public' | 'login' | 'paid';
+  unlocked: boolean;
+  requiredTier?: 'login' | 'paid';
+  viewerRole: 'guest' | 'student_free' | 'student_plus' | 'teacher' | 'owner';
+  title: string;
+  grade: string;
+  topicName: string;
+  badge: string;
+  stem: string;
+  sharedStemTex?: string;
+  questionType?: 'multiple_choice' | 'true_false' | 'short_answer' | 'essay';
+  choices: string[];
+  activeCalc: '580' | '880';
+  certaintyLevel?: 'exact' | 'heuristic_warning';
+  teaserLine?: string;
+  correctAnswer?: string;
+  solution?: string;
+  steps580?: string;
+  steps880?: string;
+  keys580?: string[];
+  keys880?: string[];
+  warningNote?: string;
+  videoUrl580?: string;
+  videoUrl880?: string;
+  casioSkillCode?: string;
+  formulaCards?: SharedFormulaCardPreview[];
+};
+
+export type SharedFrameResponse =
+  | SharedFrameFound
+  | {
+      found: false;
+      reason: string;
+    };
+
+export async function getSharedFrame(
+  input: {
+    type: SharedFrameType;
+    slug: string;
+    calc?: '580' | '880';
+    sessionToken?: string | null;
+    teacherToken?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<SharedFrameResponse> {
+  const payload: Record<string, unknown> = {
+    type: input.type,
+    slug: input.slug,
+  };
+  if (input.calc === '580' || input.calc === '880') payload.calc = input.calc;
+  if (input.teacherToken) {
+    payload.teacherToken = input.teacherToken;
+  } else if (input.sessionToken) {
+    Object.assign(payload, buildStudentCreds({ sessionToken: input.sessionToken }));
+  }
+  return callAction<SharedFrameResponse>('getSharedFrame', payload, {
+    retryOnNetworkError: true,
+    signal,
+  });
+}
+
+export async function getQuestionShareSlug(input: {
+  questionId: number;
+  calc?: '580' | '880';
+}): Promise<{ shareable: boolean; slug: string | null; path: string | null }> {
+  return callAction('getQuestionShareSlug', {
+    questionId: input.questionId,
+    ...(input.calc ? { calc: input.calc } : {}),
+  });
+}
+
 

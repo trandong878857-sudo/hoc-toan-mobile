@@ -32,6 +32,7 @@ import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import { SolutionStepTutor } from '../../../../components/SolutionStepTutor';
 import { CasioSkillReferenceStrip } from '../../../../components/CasioSkillComponents';
+import { ShareFrameButton } from '../../../../components/ShareFrameButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../../components/StudentPlusModal';
 import {
   ACCENT,
@@ -1278,9 +1279,19 @@ export default function TakeExamScreen() {
                       <SectionTitle>🧮 Cách bấm máy nhanh theo từng câu</SectionTitle>
                       {casioRows.map((row) => (
                         <Card key={`casio-ref-${row.item.questionId}`}>
-                          <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#1C2420' }}>
-                            Câu {row.idx + 1}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#1C2420' }}>
+                              Câu {row.idx + 1}
+                            </Text>
+                            {row.item.questionKey?.startsWith('bank:') && row.item.questionId > 0 ? (
+                              <ShareFrameButton
+                                type="cau-hoi"
+                                questionId={row.item.questionId}
+                                title={`Câu ${row.idx + 1}`}
+                                compact
+                              />
+                            ) : null}
+                          </View>
                           <CasioSkillReferenceStrip skillCodes={row.item.casioSkillCodes} />
                         </Card>
                       ))}

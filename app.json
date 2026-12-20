@@ -9,10 +9,30 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "online.hocgihocdi.app"
+      "bundleIdentifier": "online.hocgihocdi.app",
+      "associatedDomains": [
+        "applinks:hocgihocdi.online"
+      ]
     },
     "android": {
       "package": "online.hocgihocdi.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/s"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#F4F5F3",
         "foregroundImage": "./assets/android-icon-foreground.png",

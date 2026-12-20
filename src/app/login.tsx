@@ -28,7 +28,9 @@ const GRADES: { value: StudentGrade; label: string }[] = [
 ];
 
 export default function LoginScreen() {
-  const { register } = useLocalSearchParams<{ register?: string }>();
+  const { register, returnTo } = useLocalSearchParams<{ register?: string; returnTo?: string }>();
+  const safeReturnTo =
+    typeof returnTo === 'string' && returnTo.startsWith('/s/') ? returnTo : null;
   const { loginWithPassword, loginWithCode, registerStudentAccount } = useAuth();
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
@@ -57,13 +59,22 @@ export default function LoginScreen() {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  // Đăng nhập / đăng ký thành công thì Stack.Protected tự chuyển sang không gian học (hoặc onboarding).
+  // Đăng nhập / đăng ký thành công: nếu có returnTo (/s/...) thì mở lại ngay khung chia sẻ để tự mở khóa.
+  const navigateReturnIfNeeded = () => {
+    if (safeReturnTo) {
+      setTimeout(() => {
+        router.replace(safeReturnTo as never);
+      }, 60);
+    }
+  };
   const passwordMutation = useMutation({
     mutationFn: () => loginWithPassword(email.trim(), password),
+    onSuccess: navigateReturnIfNeeded,
     onError: (e) => setError(e instanceof Error ? e.message : 'Đăng nhập thất bại. Hãy thử lại.'),
   });
   const codeMutation = useMutation({
     mutationFn: () => loginWithCode(email.trim(), code),
+    onSuccess: navigateReturnIfNeeded,
     onError: (e) => setError(e instanceof Error ? e.message : 'Mã chưa đúng. Hãy thử lại.'),
   });
   const registerMutation = useMutation({
@@ -76,6 +87,7 @@ export default function LoginScreen() {
         province: regProvince.trim() || undefined,
         schoolName: regSchoolName.trim() || undefined,
       }),
+    onSuccess: navigateReturnIfNeeded,
     onError: (e) => setError(e instanceof Error ? e.message : 'Chưa đăng ký được. Hãy thử lại.'),
   });
   const requestCodeMutation = useMutation({

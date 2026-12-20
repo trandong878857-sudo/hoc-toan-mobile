@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent } from '../../../components/MathContent';
 import { formulaTierMeta } from '../../../components/PreExamFormulaGate';
+import { ShareFrameButton } from '../../../components/ShareFrameButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../components/StudentPlusModal';
 import {
   ACCENT,
@@ -421,9 +422,19 @@ export default function ReviewHubScreen() {
                   {/* A. Công thức chương */}
                   {ch.formulas.length > 0 ? (
                     <View style={styles.subBlock}>
-                      <Text style={styles.subBlockTitle}>
-                        📐 Công thức trọng tâm ({ch.formulas.length})
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <Text style={styles.subBlockTitle}>
+                          📐 Công thức trọng tâm ({ch.formulas.length})
+                        </Text>
+                        {ch.formulas[0] ? (
+                          <ShareFrameButton
+                            type="kien-thuc"
+                            slug={ch.formulas[0].slug}
+                            title={`${ch.title} — ${ch.formulas[0].title}`}
+                            compact
+                          />
+                        ) : null}
+                      </View>
                       {unlockedFormulas.length > 0 ? (
                         <MathContent
                           sections={unlockedFormulas.map((f) => {
