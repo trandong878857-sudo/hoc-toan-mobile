@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
+import { ChapterCasioSkillsBlock, StudentCasioVideoHub } from '../../../components/CasioSkillComponents';
 import { MathContent } from '../../../components/MathContent';
 import { formulaTierMeta } from '../../../components/PreExamFormulaGate';
 import { ShareFrameButton } from '../../../components/ShareFrameButton';
@@ -194,10 +195,13 @@ export default function ReviewHubScreen() {
         const practiceExams = ch.practiceExams.filter((e) =>
           e.title.toLowerCase().includes(normalizedSearch),
         );
-        if (formulas.length === 0 && videos.length === 0 && practiceExams.length === 0) {
+        const casioSkills = (ch.casioSkills ?? []).filter((s) =>
+          `${s.title} ${s.topic} ${s.badge}`.toLowerCase().includes(normalizedSearch),
+        );
+        if (formulas.length === 0 && videos.length === 0 && practiceExams.length === 0 && casioSkills.length === 0) {
           return null;
         }
-        return { ...ch, formulas, videos, practiceExams };
+        return { ...ch, formulas, videos, practiceExams, casioSkills };
       })
       .filter((c): c is StudentReviewHubResponse['chapters'][number] => c !== null);
   }, [reviewQuery.data?.chapters, normalizedSearch]);
@@ -257,6 +261,17 @@ export default function ReviewHubScreen() {
         </View>
         <CasioHeaderButton compact />
       </View>
+
+      {/* ĐIỂM CHẠM 1: Phòng bấm máy & Video Casio song ánh ngay đầu tab Ôn tập */}
+      <StudentCasioVideoHub
+        studentGrade={hub.studentGrade}
+        searchQuery={search}
+        sessionToken={token ?? undefined}
+        onOpenPlus={(reason) => {
+          setPlusReason(reason);
+          setPlusOpen(true);
+        }}
+      />
 
       {/* KHU VỰC 1 (Ghim đầu trang): Đề thật các năm của trường & tỉnh em */}
       <View style={styles.zoneHeader}>
@@ -464,6 +479,21 @@ export default function ReviewHubScreen() {
                           </Text>
                         </Pressable>
                       ) : null}
+                    </View>
+                  ) : null}
+
+                  {/* A.5. Kỹ năng bấm máy chương này (Điểm chạm 2) */}
+                  {(ch.casioSkills ?? []).length > 0 ? (
+                    <View style={styles.subBlock}>
+                      <ChapterCasioSkillsBlock
+                        skills={ch.casioSkills ?? []}
+                        remainingFreeUnlocksToday={hub.casioHub?.remainingFreeUnlocksToday ?? 0}
+                        sessionToken={token ?? undefined}
+                        onOpenPlus={(reason) => {
+                          setPlusReason(reason);
+                          setPlusOpen(true);
+                        }}
+                      />
                     </View>
                   ) : null}
 

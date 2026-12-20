@@ -840,12 +840,21 @@ export type SolutionVideo = {
   createdAt: string;
 };
 
+export type CasioAccessTier = 'storefront' | 'free_member' | 'plus';
+
 export type CasioSkillItem = {
   id: number;
   code: string;
   topic: string;
   badge: string;
   title: string;
+  grade?: number | null;
+  chapterNumber?: number | null;
+  accessTier?: CasioAccessTier;
+  locked?: boolean;
+  lockReason?: 'login_required' | 'plus_required' | null;
+  unlockedToday?: boolean;
+  previewStepTex?: string;
   anchorQuestionId: number | null;
   promptTex: string;
   steps580Tex: string;
@@ -907,11 +916,52 @@ export type UnifiedVideoLibraryResponse = {
   casioClipCount?: number;
 };
 
+export type CasioSkillsCatalogResponse = {
+  skills: CasioSkillItem[];
+  isOwner: boolean;
+  viewerTeacherId: number | null;
+  viewerRole?: 'guest' | 'student_free' | 'student_plus' | 'teacher' | 'owner';
+  remainingFreeUnlocksToday?: number;
+  freeCasioPlusUnlocksPerDay?: number;
+  lockAdvancedCasio?: boolean;
+};
+
 export async function listCasioSkills(
-  opts?: { storefrontOnly?: boolean; codes?: string[]; teacherToken?: string },
+  opts?: {
+    storefrontOnly?: boolean;
+    grade?: number;
+    codes?: string[];
+    teacherToken?: string;
+    sessionToken?: string;
+    accessCode?: string;
+  },
   signal?: AbortSignal,
-): Promise<{ skills: CasioSkillItem[]; isOwner: boolean; viewerTeacherId: number | null }> {
-  return callAction('listCasioSkills', opts ?? {}, { retryOnNetworkError: true, signal });
+): Promise<CasioSkillsCatalogResponse> {
+  const { sessionToken, accessCode, ...rest } = opts ?? {};
+  const payload =
+    sessionToken || accessCode
+      ? { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) }
+      : rest;
+  return callAction('listCasioSkills', payload, { retryOnNetworkError: true, signal });
+}
+
+export async function unlockCasioSkillForToday(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  code: string;
+}): Promise<{
+  unlocked: boolean;
+  alreadyUnlocked: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+  code: string;
+}> {
+  const { sessionToken, accessCode, code } = input;
+  return callAction('unlockCasioSkillForToday', {
+    code,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
 }
 
 export async function listSolutionVideos(
@@ -1496,8 +1546,40 @@ export type StudentReviewHubResponse = {
       questionCount: number;
       difficultyLabel: string;
     }[];
+    casioSkills?: {
+      id: number;
+      code: string;
+      topic: string;
+      badge: string;
+      title: string;
+      grade: number | null;
+      chapterNumber: number | null;
+      accessTier: CasioAccessTier;
+      locked: boolean;
+      lockReason: 'login_required' | 'plus_required' | null;
+      unlockedToday: boolean;
+      previewStepTex: string;
+      promptTex: string;
+      steps580Tex: string;
+      steps880Tex: string;
+      keys580: string[];
+      keys880: string[];
+      expectedTex: string;
+      tipTex: string;
+      videoUrl: string | null;
+      calculatorsJson: string;
+      certaintyLevel: 'exact' | 'heuristic_warning';
+      disclaimerShort: string;
+      disclaimerTex: string;
+    }[];
     bankQuestionCount?: number;
   }[];
+  casioHub?: {
+    remainingFreeUnlocksToday: number;
+    freeCasioPlusUnlocksPerDay: number;
+    lockAdvancedCasio: boolean;
+    isPlus: boolean;
+  };
 };
 
 export async function getStudentReviewHub(
@@ -1555,6 +1637,8 @@ export type StudentPlusSettings = {
   freeExplanationsPerDay: number;
   freeAiTurnsPerDay: number;
   lockAdvancedFormulas: boolean;
+  lockAdvancedCasio?: boolean;
+  freeCasioPlusUnlocksPerDay?: number;
   plusAiTurnsPerDay: number;
   plusEssayAiGradesPerDay: number;
   stepTutorEnabled: boolean;

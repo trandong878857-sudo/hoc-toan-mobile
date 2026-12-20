@@ -1,11 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import { Fragment, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   listCasioSkills,
+  unlockCasioSkillForToday,
+  type CasioAccessTier,
   type CasioSkillItem,
   type CasioTwinVideoItem,
+  type StudentReviewHubResponse,
 } from '../lib/api';
 import {
   highlightCasioKeys,
@@ -17,6 +21,8 @@ import { MathContent } from './MathContent';
 import { ACCENT } from './PrimaryButton';
 import { ShareFrameButton } from './ShareFrameButton';
 import { VideoPlayer } from './VideoPlayer';
+
+const PREFERRED_MODEL_KEY = 'ht-preferred-casio-model';
 
 /**
  * Tách chuỗi hướng dẫn bấm máy (`stepsTex`) theo mũi tên \to / → / -> thành từng dòng
@@ -256,13 +262,24 @@ export function CasioSkillReferenceStrip({ skillCodes }: { skillCodes?: string[]
               </Text>
               <Text style={styles.modalTitle}>{activeSkill?.title}</Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setActiveCode(null)}
-              style={styles.modalCloseBtn}
-            >
-              <Text style={styles.modalCloseText}>Đóng ✕</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {activeSkill ? (
+                <ShareFrameButton
+                  type="casio"
+                  slug={activeSkill.code}
+                  calc={model}
+                  title={activeSkill.title}
+                  compact
+                />
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setActiveCode(null)}
+                style={styles.modalCloseBtn}
+              >
+                <Text style={styles.modalCloseText}>Đóng ✕</Text>
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView contentContainerStyle={styles.modalBody}>
@@ -606,6 +623,7 @@ export function CasioBentoShowcase() {
         : spec.fallbackKeys;
       return {
         spec,
+        matched,
         promptTex: matched?.promptTex || spec.fallbackPrompt,
         expectedTex: matched?.expectedTex || spec.fallbackExpected,
         tipTex: matched?.tipTex || spec.fallbackTip,
@@ -658,10 +676,21 @@ export function CasioBentoShowcase() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bentoScroll}>
         {resolved.map((entry) => (
           <View key={entry.spec.id} style={styles.bentoCard}>
-            <View style={styles.twinBadges}>
-              <Text style={styles.topicPill}>{entry.spec.grade}</Text>
-              <Text style={styles.twinPill}>⏱ ~45s</Text>
-              <Text style={styles.twinPill}>{entry.spec.tag}</Text>
+            <View style={styles.twinTopRow}>
+              <View style={styles.twinBadges}>
+                <Text style={styles.topicPill}>{entry.spec.grade}</Text>
+                <Text style={styles.twinPill}>⏱ ~45s</Text>
+                <Text style={styles.twinPill}>{entry.spec.tag}</Text>
+              </View>
+              {entry.matched?.code ? (
+                <ShareFrameButton
+                  type="casio"
+                  slug={entry.matched.code}
+                  calc={model}
+                  title={entry.spec.title}
+                  compact
+                />
+              ) : null}
             </View>
             <Text style={styles.bentoCardTitle}>{entry.spec.title}</Text>
             <Text style={styles.bentoCardSub} numberOfLines={3}>{entry.spec.subtitle}</Text>
@@ -689,7 +718,7 @@ export function CasioBentoShowcase() {
         {/* Ô 6: Mở trực tiếp bàn phím giả lập Casio song song */}
         <View style={[styles.bentoCard, styles.bentoLaunchpad]}>
           <View style={styles.twinBadges}>
-            <Text style={styles.topicPill}>2 ĐỜI MÁY THẬT</Text>
+            <Text style={styles.topicPill}>2 ĐỜI MÁY CASIO</Text>
           </View>
           <Text style={styles.bentoCardTitle}>🧮 Giả lập Casio song song</Text>
           <Text style={styles.bentoCardSub}>
@@ -727,9 +756,20 @@ export function CasioBentoShowcase() {
               </Text>
               <Text style={styles.modalTitle}>{activePreview?.spec.title}</Text>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setPreviewId(null)} style={styles.modalCloseBtn}>
-              <Text style={styles.modalCloseText}>Đóng ✕</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {activePreview?.matched?.code ? (
+                <ShareFrameButton
+                  type="casio"
+                  slug={activePreview.matched.code}
+                  calc={model}
+                  title={activePreview.spec.title}
+                  compact
+                />
+              ) : null}
+              <Pressable accessibilityRole="button" onPress={() => setPreviewId(null)} style={styles.modalCloseBtn}>
+                <Text style={styles.modalCloseText}>Đóng ✕</Text>
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView contentContainerStyle={styles.modalBody}>
@@ -807,6 +847,556 @@ export function CasioBentoShowcase() {
           </ScrollView>
         </SafeAreaView>
       </Modal>
+    </View>
+  );
+}
+
+function tierBadgeMeta(tier: CasioAccessTier | undefined, unlockedToday?: boolean) {
+  if (tier === 'plus') {
+    return unlockedToday
+      ? { label: '🎁 Đã mở hôm nay', bg: '#DCFCE7', color: '#15803D' }
+      : { label: '⚡ Học Tốt Plus', bg: '#FEF3C7', color: '#B45309' };
+  }
+  if (tier === 'free_member') {
+    return { label: '📘 Thành viên Free', bg: '#DBEAFE', color: '#1D4ED8' };
+  }
+  return { label: '🏠 Miễn phí', bg: '#DCFCE7', color: '#047857' };
+}
+
+/**
+ * ĐIỂM CHẠM 1 (Mobile): Phòng bấm máy & Video Casio song ánh ngay đầu tab Ôn tập.
+ */
+export function StudentCasioVideoHub({
+  studentGrade,
+  searchQuery = '',
+  sessionToken,
+  onOpenPlus,
+}: {
+  studentGrade: '10' | '11' | '12';
+  searchQuery?: string;
+  sessionToken?: string;
+  onOpenPlus: (reason?: string) => void;
+}) {
+  const casioVisible = useCasioEnabled();
+  const queryClient = useQueryClient();
+  const [gradeFilter, setGradeFilter] = useState<'10' | '11' | '12' | 'all'>(studentGrade);
+  const [model, setModelState] = useState<CasioModel>('580');
+  const [expandedAll, setExpandedAll] = useState(false);
+  const [activeSkillCode, setActiveSkillCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    setGradeFilter(studentGrade);
+  }, [studentGrade]);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(PREFERRED_MODEL_KEY)
+      .then((val) => {
+        if (val === '580' || val === '880') setModelState(val);
+      })
+      .catch(() => {});
+  }, []);
+
+  const setModel = (next: CasioModel) => {
+    setModelState(next);
+    void AsyncStorage.setItem(PREFERRED_MODEL_KEY, next).catch(() => {});
+  };
+
+  const catalog = useQuery({
+    queryKey: ['studentCasioHub', sessionToken ?? ''],
+    queryFn: ({ signal }) =>
+      listCasioSkills({ storefrontOnly: false, sessionToken: sessionToken || undefined }, signal),
+    enabled: casioVisible && Boolean(sessionToken),
+    staleTime: 60_000,
+  });
+
+  const unlockMut = useMutation({
+    mutationFn: (code: string) =>
+      unlockCasioSkillForToday({ sessionToken: sessionToken || undefined, code }),
+    onSuccess: (res) => {
+      if (res.unlocked) {
+        Alert.alert(
+          'Đã mở chuyên đề Casio hôm nay!',
+          'Em có thể xem trọn video 580/880 và bật đèn dẫn phím ngay bây giờ.',
+        );
+        void queryClient.invalidateQueries({ queryKey: ['studentCasioHub'] });
+        void queryClient.invalidateQueries({ queryKey: ['studentReviewHub'] });
+      } else {
+        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí chuyên đề Casio Plus.');
+      }
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('NEED_PLUS_UPGRADE')) {
+        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí chuyên đề Casio Plus.');
+        return;
+      }
+      Alert.alert('Chưa mở được', msg);
+    },
+  });
+
+  const skills = catalog.data?.skills ?? [];
+  const remainingToday = catalog.data?.remainingFreeUnlocksToday ?? 0;
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return skills.filter((s) => {
+      if (gradeFilter !== 'all' && s.grade && String(s.grade) !== gradeFilter) return false;
+      if (!q) return true;
+      return `${s.title} ${s.topic} ${s.badge} ${s.code}`.toLowerCase().includes(q);
+    });
+  }, [skills, gradeFilter, searchQuery]);
+
+  if (!casioVisible) return null;
+  if (!catalog.isPending && skills.length === 0) return null;
+
+  const visibleSkills = expandedAll || searchQuery.trim() ? filtered : filtered.slice(0, 4);
+  const activeSkill = activeSkillCode ? skills.find((s) => s.code === activeSkillCode) ?? null : null;
+  const activeParsed = activeSkill && !activeSkill.locked ? parseSkillCalculators(activeSkill) : null;
+  const activeVideoUrl = activeParsed
+    ? (model === '580' ? (activeParsed.video580Url || activeParsed.video880Url) : (activeParsed.video880Url || activeParsed.video580Url))
+    : null;
+  const activeSteps = activeParsed
+    ? (model === '580' ? (activeParsed.steps580 || activeParsed.steps880) : (activeParsed.steps880 || activeParsed.steps580))
+    : '';
+  const activeKeys = activeParsed
+    ? (model === '580' ? (activeParsed.keys580.length ? activeParsed.keys580 : activeParsed.keys880) : (activeParsed.keys880.length ? activeParsed.keys880 : activeParsed.keys580))
+    : [];
+
+  return (
+    <View style={styles.hubWrap}>
+      <View style={styles.hubHead}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.hubTitle}>🧮 Phòng bấm máy &amp; Video Casio song ánh</Text>
+          <Text style={styles.hubSub}>
+            Video 9:16 song song fx-580VN X &amp; fx-880BTG kèm đèn dẫn phím theo chương trình Toán THPT.
+          </Text>
+        </View>
+        <View style={styles.modelTabs}>
+          <Pressable
+            accessibilityRole="tab"
+            onPress={() => setModel('580')}
+            style={[styles.modelTab, model === '580' && styles.modelTabActive]}
+          >
+            <Text style={[styles.modelTabText, model === '580' && styles.modelTabTextActive]}>580</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            onPress={() => setModel('880')}
+            style={[styles.modelTab, model === '880' && styles.modelTabActive]}
+          >
+            <Text style={[styles.modelTabText, model === '880' && styles.modelTabTextActive]}>880</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.gradeFilterRow}>
+        {(['10', '11', '12', 'all'] as const).map((g) => (
+          <Pressable
+            key={g}
+            onPress={() => {
+              setGradeFilter(g);
+              setExpandedAll(false);
+            }}
+            style={[styles.gradeChip, gradeFilter === g && styles.gradeChipActive]}
+          >
+            <Text style={[styles.gradeChipText, gradeFilter === g && styles.gradeChipTextActive]}>
+              {g === 'all' ? `Tất cả (${skills.length})` : `Toán ${g}`}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {filtered.length === 0 ? (
+        <Text style={styles.hubSub}>Không có chuyên đề Casio khớp bộ lọc hiện tại.</Text>
+      ) : (
+        <View style={{ gap: 8 }}>
+          {visibleSkills.map((skill) => {
+            const tb = tierBadgeMeta(skill.accessTier, skill.unlockedToday);
+            const parsed = !skill.locked ? parseSkillCalculators(skill) : null;
+            const keys = parsed
+              ? (model === '580' ? (parsed.keys580.length ? parsed.keys580 : parsed.keys880) : (parsed.keys880.length ? parsed.keys880 : parsed.keys580))
+              : [];
+            return (
+              <View key={skill.code} style={[styles.hubCard, skill.locked && styles.hubCardLocked]}>
+                <View style={styles.twinTopRow}>
+                  <View style={styles.twinBadges}>
+                    <Text style={[styles.tierPill, { backgroundColor: tb.bg, color: tb.color }]}>
+                      {tb.label}
+                    </Text>
+                    {skill.grade ? <Text style={styles.twinPill}>Toán {skill.grade}</Text> : null}
+                    {skill.badge ? <Text style={styles.twinPill}>{skill.badge}</Text> : null}
+                  </View>
+                  <ShareFrameButton
+                    type="casio"
+                    slug={skill.code}
+                    calc={model}
+                    title={skill.title}
+                    compact
+                  />
+                </View>
+
+                <Text style={styles.hubCardTitle}>{skill.title}</Text>
+
+                {skill.locked ? (
+                  <View style={styles.lockedBox}>
+                    {skill.previewStepTex ? (
+                      <View style={styles.previewStepBox}>
+                        <Text style={styles.previewStepLabel}>Định hướng bước 1:</Text>
+                        <Text style={styles.previewStepText}>{cleanStepTokenForNative(skill.previewStepTex)}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.twinActions}>
+                      {remainingToday > 0 ? (
+                        <Pressable
+                          disabled={unlockMut.isPending}
+                          onPress={() => unlockMut.mutate(skill.code)}
+                          style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            {unlockMut.isPending ? 'Đang mở…' : `🎁 Mở miễn phí hôm nay (còn ${remainingToday})`}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        onPress={() => onOpenPlus('Mở trọn bộ chuyên đề Casio Thực chiến cùng Học Tốt Plus.')}
+                        style={({ pressed }) => [
+                          remainingToday > 0 ? styles.secondaryBtn : styles.primaryBtn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={remainingToday > 0 ? styles.secondaryBtnText : styles.primaryBtnText}>
+                          ⚡ Mở khóa Plus
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.twinActions}>
+                    <Pressable
+                      onPress={() => setActiveSkillCode(skill.code)}
+                      style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.primaryBtnText}>▶ Xem video &amp; cách bấm</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        if (keys.length > 0) {
+                          highlightCasioKeys(keys, { model, label: skill.title });
+                        } else {
+                          openCasioSheet({ model });
+                        }
+                      }}
+                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.secondaryBtnText}>✨ Bấm thử {model}</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {!searchQuery.trim() && filtered.length > 4 ? (
+        <Pressable onPress={() => setExpandedAll((v) => !v)} style={styles.expandToggleBtn}>
+          <Text style={styles.expandToggleText}>
+            {expandedAll ? 'Thu gọn bớt ▴' : `Xem tất cả ${filtered.length} chuyên đề Casio ▾`}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <Modal
+        visible={Boolean(activeSkill)}
+        animationType="slide"
+        onRequestClose={() => setActiveSkillCode(null)}
+      >
+        <SafeAreaView style={styles.modalSafe}>
+          <View style={styles.modalHead}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTopic}>
+                {activeSkill?.topic}{activeSkill?.badge ? ` · ${activeSkill.badge}` : ''}
+              </Text>
+              <Text style={styles.modalTitle}>{activeSkill?.title}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {activeSkill ? (
+                <ShareFrameButton
+                  type="casio"
+                  slug={activeSkill.code}
+                  calc={model}
+                  title={activeSkill.title}
+                  compact
+                />
+              ) : null}
+              <Pressable onPress={() => setActiveSkillCode(null)} style={styles.modalCloseBtn}>
+                <Text style={styles.modalCloseText}>Đóng ✕</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalBody}>
+            <View style={styles.modelSwitchRow}>
+              <Text style={styles.modelSwitchLabel}>Đời máy:</Text>
+              <View style={styles.modelTabs}>
+                <Pressable
+                  onPress={() => setModel('580')}
+                  style={[styles.modelTab, model === '580' && styles.modelTabActive]}
+                >
+                  <Text style={[styles.modelTabText, model === '580' && styles.modelTabTextActive]}>fx-580VN X</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setModel('880')}
+                  style={[styles.modelTab, model === '880' && styles.modelTabActive]}
+                >
+                  <Text style={[styles.modelTabText, model === '880' && styles.modelTabTextActive]}>fx-880BTG</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {activeVideoUrl ? <VideoPlayer url={activeVideoUrl} /> : null}
+
+            {activeSkill?.promptTex ? (
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionLabel}>Bài tập mẫu</Text>
+                <MathContent tex={activeSkill.promptTex} autoHeight />
+              </View>
+            ) : null}
+
+            <CasioStepsChips
+              label={`Thao tác ${model === '580' ? 'fx-580VN X' : 'fx-880BTG'}`}
+              stepsTex={activeSteps}
+            />
+
+            {activeSkill?.expectedTex ? (
+              <View style={styles.answerCard}>
+                <Text style={styles.answerLabel}>Đáp số:</Text>
+                <MathContent tex={activeSkill.expectedTex} autoHeight />
+              </View>
+            ) : null}
+
+            {activeSkill?.tipTex ? (
+              <View style={styles.tipCard}>
+                <Text style={styles.tipLabel}>💡 Mẹo nhớ:</Text>
+                <MathContent tex={activeSkill.tipTex} autoHeight />
+              </View>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => {
+                  const title = activeSkill?.title ?? 'Hướng dẫn bấm máy';
+                  setActiveSkillCode(null);
+                  if (activeKeys.length > 0) {
+                    highlightCasioKeys(activeKeys, { model, label: title });
+                  } else {
+                    openCasioSheet({ model });
+                  }
+                }}
+                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.primaryBtnText}>✨ Hướng dẫn bấm máy {model}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setActiveSkillCode(null);
+                  openCasioSheet({ model });
+                }}
+                style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.secondaryBtnText}>🧮 Mở máy tính</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    </View>
+  );
+}
+
+type ChapterCasioSkill = NonNullable<StudentReviewHubResponse['chapters'][number]['casioSkills']>[number];
+
+/**
+ * ĐIỂM CHẠM 2 (Mobile): Mục con "🧮 Kỹ năng bấm máy chương này" nằm ngay trong từng Chương SGK.
+ */
+export function ChapterCasioSkillsBlock({
+  skills,
+  remainingFreeUnlocksToday = 0,
+  sessionToken,
+  onOpenPlus,
+}: {
+  skills: ChapterCasioSkill[];
+  remainingFreeUnlocksToday?: number;
+  sessionToken?: string;
+  onOpenPlus: (reason?: string) => void;
+}) {
+  const casioVisible = useCasioEnabled();
+  const queryClient = useQueryClient();
+  const [model, setModel] = useState<CasioModel>('580');
+  const [openCode, setOpenCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(PREFERRED_MODEL_KEY)
+      .then((val) => {
+        if (val === '580' || val === '880') setModel(val);
+      })
+      .catch(() => {});
+  }, []);
+
+  const unlockMut = useMutation({
+    mutationFn: (code: string) =>
+      unlockCasioSkillForToday({ sessionToken: sessionToken || undefined, code }),
+    onSuccess: (res) => {
+      if (res.unlocked) {
+        Alert.alert('Đã mở chuyên đề Casio hôm nay!', 'Em có thể xem trọn video và bật đèn dẫn phím ngay.');
+        void queryClient.invalidateQueries({ queryKey: ['studentCasioHub'] });
+        void queryClient.invalidateQueries({ queryKey: ['studentReviewHub'] });
+      } else {
+        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí.');
+      }
+    },
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('NEED_PLUS_UPGRADE')) {
+        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí.');
+        return;
+      }
+      Alert.alert('Chưa mở được', msg);
+    },
+  });
+
+  if (!casioVisible || !skills.length) return null;
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.chapterCasioHeading}>🧮 Kỹ năng bấm máy chương này ({skills.length})</Text>
+      {skills.map((skill) => {
+        const tb = tierBadgeMeta(skill.accessTier, skill.unlockedToday);
+        const isOpen = openCode === skill.code;
+        const parsed = !skill.locked
+          ? parseSkillCalculators({
+              ...skill,
+              anchorQuestionId: null,
+              videoId: null,
+              videoTitle: null,
+              showOnStorefront: skill.accessTier === 'storefront',
+              sortOrder: 0,
+              createdByTeacherId: null,
+              linkedQuestionCount: 0,
+              updatedAt: '',
+            })
+          : null;
+        const videoUrl = parsed
+          ? (model === '580' ? (parsed.video580Url || parsed.video880Url) : (parsed.video880Url || parsed.video580Url))
+          : null;
+        const stepsTex = parsed
+          ? (model === '580' ? (parsed.steps580 || parsed.steps880) : (parsed.steps880 || parsed.steps580))
+          : '';
+        const keys = parsed
+          ? (model === '580' ? (parsed.keys580.length ? parsed.keys580 : parsed.keys880) : (parsed.keys880.length ? parsed.keys880 : parsed.keys580))
+          : [];
+
+        return (
+          <View key={skill.code} style={[styles.hubCard, skill.locked && styles.hubCardLocked]}>
+            <View style={styles.twinTopRow}>
+              <View style={styles.twinBadges}>
+                <Text style={[styles.tierPill, { backgroundColor: tb.bg, color: tb.color }]}>
+                  {tb.label}
+                </Text>
+                {skill.badge ? <Text style={styles.twinPill}>{skill.badge}</Text> : null}
+              </View>
+              <ShareFrameButton
+                type="casio"
+                slug={skill.code}
+                calc={model}
+                title={skill.title}
+                compact
+              />
+            </View>
+
+            <Text style={styles.hubCardTitle}>{skill.title}</Text>
+
+            {skill.locked ? (
+              <View style={styles.lockedBox}>
+                {skill.previewStepTex ? (
+                  <View style={styles.previewStepBox}>
+                    <Text style={styles.previewStepLabel}>Định hướng bước 1:</Text>
+                    <Text style={styles.previewStepText}>{cleanStepTokenForNative(skill.previewStepTex)}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.twinActions}>
+                  {remainingFreeUnlocksToday > 0 ? (
+                    <Pressable
+                      disabled={unlockMut.isPending}
+                      onPress={() => unlockMut.mutate(skill.code)}
+                      style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {unlockMut.isPending ? 'Đang mở…' : '🎁 Mở miễn phí hôm nay'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    onPress={() => onOpenPlus('Mở khóa chuyên đề Casio Thực chiến cùng Học Tốt Plus.')}
+                    style={({ pressed }) => [
+                      remainingFreeUnlocksToday > 0 ? styles.secondaryBtn : styles.primaryBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={remainingFreeUnlocksToday > 0 ? styles.secondaryBtnText : styles.primaryBtnText}>
+                      ⚡ Mở khóa Plus
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <>
+                <View style={styles.twinActions}>
+                  <Pressable
+                    onPress={() => setOpenCode(isOpen ? null : skill.code)}
+                    style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {isOpen ? 'Thu gọn ▴' : '▶ Xem video & cách bấm'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      if (keys.length > 0) {
+                        highlightCasioKeys(keys, { model, label: skill.title });
+                      } else {
+                        openCasioSheet({ model });
+                      }
+                    }}
+                    style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.secondaryBtnText}>✨ Bấm thử {model}</Text>
+                  </Pressable>
+                </View>
+
+                {isOpen ? (
+                  <View style={{ gap: 8, marginTop: 4 }}>
+                    {videoUrl ? <VideoPlayer url={videoUrl} /> : null}
+                    <CasioStepsChips label={model === '580' ? 'fx-580VN X' : 'fx-880BTG'} stepsTex={stepsTex} />
+                    {skill.expectedTex ? (
+                      <View style={styles.answerCard}>
+                        <Text style={styles.answerLabel}>Đáp số:</Text>
+                        <MathContent tex={skill.expectedTex} autoHeight />
+                      </View>
+                    ) : null}
+                    {skill.tipTex ? (
+                      <View style={styles.tipCard}>
+                        <Text style={styles.tipLabel}>💡 Mẹo nhớ:</Text>
+                        <MathContent tex={skill.tipTex} autoHeight />
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+              </>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -1014,4 +1604,64 @@ const styles = StyleSheet.create({
   bentoCardTitle: { fontSize: 15, fontWeight: '800', color: '#1C2420', lineHeight: 20 },
   bentoCardSub: { fontSize: 13, color: '#4B5750', lineHeight: 18, flex: 1 },
   bentoCardActions: { flexDirection: 'row', gap: 6, marginTop: 4 },
+
+  hubWrap: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#DCE4DF',
+    padding: 12,
+    gap: 10,
+  },
+  hubHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  hubTitle: { fontSize: 15.5, fontWeight: '800', color: '#1C2420' },
+  hubSub: { fontSize: 12.5, color: '#5A665E', lineHeight: 17.5, marginTop: 2 },
+  gradeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  gradeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#F1F5F3',
+    borderWidth: 1,
+    borderColor: '#DCE4DF',
+  },
+  gradeChipActive: { backgroundColor: ACCENT, borderColor: ACCENT },
+  gradeChipText: { fontSize: 12.5, fontWeight: '700', color: '#2E3A34' },
+  gradeChipTextActive: { color: '#FFFFFF' },
+  hubCard: {
+    backgroundColor: '#F8FAF9',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DCE4DF',
+    padding: 10,
+    gap: 7,
+  },
+  hubCardLocked: {
+    borderStyle: 'dashed',
+    borderColor: '#F59E0B',
+    backgroundColor: '#FFFDF7',
+  },
+  hubCardTitle: { fontSize: 14.5, fontWeight: '800', color: '#1C2420', lineHeight: 19.5 },
+  tierPill: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  lockedBox: { gap: 7 },
+  previewStepBox: {
+    backgroundColor: '#EEF4F9',
+    borderRadius: 8,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: '#CFE0EF',
+    gap: 2,
+  },
+  previewStepLabel: { fontSize: 11.5, fontWeight: '800', color: '#0B6B4F' },
+  previewStepText: { fontSize: 12.5, color: '#1C2420', lineHeight: 18 },
+  expandToggleBtn: { alignItems: 'center', paddingVertical: 6 },
+  expandToggleText: { fontSize: 13, fontWeight: '700', color: ACCENT },
+  chapterCasioHeading: { fontSize: 13.5, fontWeight: '800', color: '#1C2420' },
 });

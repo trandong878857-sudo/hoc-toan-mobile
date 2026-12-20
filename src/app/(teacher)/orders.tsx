@@ -82,6 +82,8 @@ export default function TeacherOrdersScreen() {
   const [plusBillingEnabled, setPlusBillingEnabled] = useState(true);
   const [plusAutoFreeEnrolled, setPlusAutoFreeEnrolled] = useState(true);
   const [plusLockFormulas, setPlusLockFormulas] = useState(true);
+  const [plusLockCasio, setPlusLockCasio] = useState(true);
+  const [freeCasioUnlocksText, setFreeCasioUnlocksText] = useState('1');
   const [freeExamsText, setFreeExamsText] = useState('1');
   const [freeExplText, setFreeExplText] = useState('3');
   const [freeAiText, setFreeAiText] = useState('3');
@@ -144,6 +146,8 @@ export default function TeacherOrdersScreen() {
     setPlusBillingEnabled(Boolean(s.billingEnabled));
     setPlusAutoFreeEnrolled(Boolean(s.autoFreeForEnrolled));
     setPlusLockFormulas(Boolean(s.lockAdvancedFormulas));
+    setPlusLockCasio(s.lockAdvancedCasio ?? true);
+    setFreeCasioUnlocksText(String(s.freeCasioPlusUnlocksPerDay ?? 1));
     setFreeExamsText(String(s.freeExamsPerDay ?? 1));
     setFreeExplText(String(s.freeExplanationsPerDay ?? 3));
     setFreeAiText(String(s.freeAiTurnsPerDay ?? 3));
@@ -199,6 +203,8 @@ export default function TeacherOrdersScreen() {
         billingEnabled: plusBillingEnabled,
         autoFreeForEnrolled: plusAutoFreeEnrolled,
         lockAdvancedFormulas: plusLockFormulas,
+        lockAdvancedCasio: plusLockCasio,
+        freeCasioPlusUnlocksPerDay: Math.max(0, Math.min(20, Math.floor(Number(freeCasioUnlocksText) || 0))),
         freeExamsPerDay: Math.max(0, Math.min(100, Math.floor(Number(freeExamsText) || 0))),
         freeExplanationsPerDay: Math.max(0, Math.min(200, Math.floor(Number(freeExplText) || 0))),
         freeAiTurnsPerDay: Math.max(0, Math.min(100, Math.floor(Number(freeAiText) || 0))),
@@ -416,6 +422,18 @@ export default function TeacherOrdersScreen() {
 
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
+                  <Text style={styles.settingTitle}>Khóa chuyên đề Casio Thực chiến (tầng Plus)</Text>
+                  <Text style={styles.meta}>Tầng Mặt tiền &amp; Thành viên Free luôn miễn phí</Text>
+                </View>
+                <Switch
+                  value={plusLockCasio}
+                  onValueChange={setPlusLockCasio}
+                  trackColor={{ true: ACCENT }}
+                />
+              </View>
+
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.settingTitle}>Bật Trợ giảng bài khó &amp; Video</Text>
                   <Text style={styles.meta}>Học sinh hỏi sâu bước chưa hiểu trên lời giải &amp; video</Text>
                 </View>
@@ -523,6 +541,15 @@ export default function TeacherOrdersScreen() {
                     style={styles.pkgNumInput}
                     value={freeQuickAskText}
                     onChangeText={setFreeQuickAskText}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={styles.pkgNumCol}>
+                  <Text style={styles.pkgNumLabel}>Casio Plus thử/ngày</Text>
+                  <TextInput
+                    style={styles.pkgNumInput}
+                    value={freeCasioUnlocksText}
+                    onChangeText={setFreeCasioUnlocksText}
                     keyboardType="number-pad"
                   />
                 </View>
