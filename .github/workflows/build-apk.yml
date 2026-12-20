@@ -7,6 +7,11 @@ on:
         description: "Tên tệp APK xuất ra (không cần .apk)"
         required: true
         default: "lan-thu-1"
+      build_legacy_32bit:
+        description: "Xuất thêm bản phụ armeabi-v7a cho máy 32-bit đời cũ"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build-apk:
@@ -58,19 +63,57 @@ jobs:
       - name: Sinh thư mục Android native
         run: npx expo prebuild --platform android --clean --non-interactive
 
-      - name: Build APK release
+      - name: Build APK release (arm64-v8a)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
-      - name: Đổi tên tệp APK
+      - name: Đổi tên và báo cáo dung lượng APK (arm64-v8a)
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk "${{ inputs.apk_name }}.apk"
+          APK_OUT="${{ inputs.apk_name }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+          SIZE_BYTES=$(stat -c%s "$APK_OUT")
+          SIZE_MB=$(awk "BEGIN { printf \"%.2f\", $SIZE_BYTES / 1048576 }")
+          echo "=========================================="
+          echo "APK (arm64-v8a): $APK_OUT"
+          echo "Dung lượng: ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
+          echo "=========================================="
+          {
+            echo "## Kết quả đóng gói Android APK"
+            echo ""
+            echo "| Tệp đầu ra | Kiến trúc | Dung lượng |"
+            echo "| --- | --- | ---: |"
+            echo "| \`$APK_OUT\` | \`arm64-v8a\` | **${SIZE_MB} MB** (${SIZE_BYTES} bytes) |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Xuất tệp APK để tải về
+      - name: Xuất tệp APK (arm64-v8a) để tải về
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.apk_name }}
           path: ${{ inputs.apk_name }}.apk
+          retention-days: 14
+
+      - name: Build thêm bản phụ 32-bit (armeabi-v7a) khi được yêu cầu
+        if: ${{ inputs.build_legacy_32bit == true }}
+        working-directory: android
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a --no-daemon
+
+      - name: Đổi tên và báo cáo dung lượng APK phụ (armeabi-v7a)
+        if: ${{ inputs.build_legacy_32bit == true }}
+        run: |
+          APK_32="${{ inputs.apk_name }}-armeabi-v7a.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK_32"
+          SIZE_BYTES=$(stat -c%s "$APK_32")
+          SIZE_MB=$(awk "BEGIN { printf \"%.2f\", $SIZE_BYTES / 1048576 }")
+          echo "APK phụ (armeabi-v7a): $APK_32 — ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
+          echo "| \`$APK_32\` | \`armeabi-v7a\` | **${SIZE_MB} MB** (${SIZE_BYTES} bytes) |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Xuất tệp APK phụ (armeabi-v7a)
+        if: ${{ inputs.build_legacy_32bit == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.apk_name }}-armeabi-v7a
+          path: ${{ inputs.apk_name }}-armeabi-v7a.apk
           retention-days: 14

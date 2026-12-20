@@ -1,6 +1,6 @@
 // Nút tròn nổi góc dưới phải để cuộn nhanh về đầu danh sách dài.
 // Ẩn hẳn khi visible=false để không chắn thao tác chạm ở góc màn hình.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet } from 'react-native';
 
 export function ScrollToTopButton({

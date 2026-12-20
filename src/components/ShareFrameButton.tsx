@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text } from 'react-native';
 import { getQuestionShareSlug, type SharedFrameType } from '../lib/api';

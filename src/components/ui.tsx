@@ -1,6 +1,6 @@
 // Thành phần giao diện dùng chung: tông xanh lá #0B6B4F trên nền #F4F5F3,
 // chữ tối giản, nội dung giới hạn 640px căn giữa trên màn hình rộng.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState, type ReactNode, type RefObject } from 'react';
 import {
