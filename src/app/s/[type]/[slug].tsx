@@ -276,8 +276,13 @@ export default function SharedFrameScreen() {
 
                       {data.warningNote ? (
                         <View style={styles.warningBox}>
-                          <Text style={styles.warningTitle}>⚠️ Lưu ý quan trọng</Text>
-                          <MathContent tex={data.warningNote} />
+                          <Text style={styles.warningTitle}>⚠️ Cảnh báo giới hạn của phép bấm dò</Text>
+                          <MathContent
+                            tex={data.warningNote
+                              .trim()
+                              .replace(/^Cảnh\s+báo\s+giới\s+hạn\s*(?:\\?&|và)\s*miễn\s+trừ\s+sư\s+phạm\s*:\s*/i, '')
+                              .trim()}
+                          />
                         </View>
                       ) : null}
 

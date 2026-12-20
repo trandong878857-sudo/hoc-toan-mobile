@@ -192,6 +192,14 @@ function cleanStrayTeXSpacing(s){
   return String(s||'')
     .replace(/\\qquad\b/g,'\u2001')
     .replace(/\\quad\b/g,'\u2000')
+    .replace(/\\ldots\b/g,'…')
+    .replace(/\\dots\b/g,'…')
+    .replace(/\\&/g,'&')
+    .replace(/\\%/g,'%')
+    .replace(/\\_/g,'_')
+    .replace(/\\#/g,'#')
+    .replace(/\\\$/g,'$')
+    .replace(/~+/g,function(m,off,str){return off>0&&str[off-1]==='/'?m:new Array(m.length+1).join(' ');})
     .replace(/\s{2,}/g,' ');
 }
 function balanceDollars(raw){
@@ -237,7 +245,7 @@ function readMathTokenForward(value,pos){
     var cmdM=/^\\(?:[A-Za-z]+|[,;:! {}|])/.exec(value.slice(pos));
     if(!cmdM)return -1;
     var cmd=cmdM[0];
-    if(/^\\(?:textbf|textit|emph|newline)$/.test(cmd))return -1;
+    if(/^\\(?:textbf|textit|emph|newline|dots|ldots)$/.test(cmd))return -1;
     var end=pos+cmd.length;
     if(/^\\(?:left|right|middle|big|Big|bigg|Bigg|bigl|bigr|Bigl|Bigr|biggl|biggr|Biggl|Biggr)$/.test(cmd)){
       var dl=end;
@@ -297,7 +305,7 @@ function readMathTokenForward(value,pos){
 }
 function hasStrongMathSignal(cand){
   if(/\\[A-Za-z]+/.test(cand)){
-    var noSpace=cand.replace(/\\q?quad\b/g,'').trim();
+    var noSpace=cand.replace(/\\(?:q?quad|l?dots)\b/g,'').trim();
     if(!noSpace)return false;
     return true;
   }
@@ -347,6 +355,13 @@ function renderPlainChunkHtml(value){
       while(urlEnd<n&&!/\s/.test(value[urlEnd]))urlEnd++;
       textBuf+=value.slice(cursor,urlEnd);
       cursor=urlEnd;continue;
+    }
+    if(value[cursor]==='\\'){
+      var escM=/^\\(?:[&%_#$]|l?dots\b)/.exec(value.slice(cursor));
+      if(escM){
+        textBuf+=escM[0];
+        cursor+=escM[0].length;continue;
+      }
     }
     var firstEnd=readMathTokenForward(value,cursor);
     var prevChar=cursor>0?value[cursor-1]:' ';
