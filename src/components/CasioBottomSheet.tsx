@@ -106,10 +106,10 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
     document.head.appendChild(rnStyle);
   } catch (e) {}
 
-  // Chỉ rung Haptics khi học sinh thực sự chạm đúng phần tử .key (KHÔNG rung khi kéo thanh trượt)
+  // Chỉ rung Haptics khi học sinh thực sự kích hoạt phần tử .key (KHÔNG rung khi kéo thanh trượt)
   var KEY_SEL = '.key, #keypad .key, button[data-key], button[data-action], button[data-digit]';
   var lastVibrateAt = 0;
-  document.addEventListener('pointerdown', function(ev) {
+  function vibrateKey(ev) {
     try {
       var keyEl = ev.target && ev.target.closest ? ev.target.closest(KEY_SEL) : null;
       if (!keyEl) return;
@@ -118,7 +118,8 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       lastVibrateAt = now;
       postRN({ type: 'CASIO_KEY' });
     } catch (e) {}
-  }, true);
+  }
+  document.addEventListener('click', vibrateKey, true);
 
   // Fallback setViewMode + Sticky Mini-LCD khi tải từ Netlify gốc (nếu proxy chưa tiêm #ht-casio-patch-script)
   var hasProxyPatch = Boolean(document.getElementById('ht-casio-patch-script'));
@@ -1084,14 +1085,15 @@ export function CasioBottomSheet() {
                     cacheEnabled={true}
                     domStorageEnabled={true}
                     javaScriptEnabled={true}
-                    scrollEnabled={true}
-                    nestedScrollEnabled={true}
-                    showsVerticalScrollIndicator={true}
+                    scrollEnabled={viewMode !== 'fit'}
+                    nestedScrollEnabled={viewMode !== 'fit'}
+                    showsVerticalScrollIndicator={viewMode !== 'fit'}
                     showsHorizontalScrollIndicator={false}
                     bounces={false}
                     overScrollMode="never"
-                    scalesPageToFit={true}
+                    scalesPageToFit={false}
                     setBuiltInZoomControls={false}
+                    setDisplayZoomControls={false}
                     injectedJavaScript={buildCasioInjectedJs(m, viewMode)}
                     onMessage={handleWebViewMessage}
                     onLoadEnd={() => {
