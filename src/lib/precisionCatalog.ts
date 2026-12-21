@@ -302,7 +302,7 @@ export function estimateDefaultAnchor(grade: GradeCode, now: Date = new Date()):
 
 export function predictSchoolUpcomingExam(
   grade: GradeCode,
-  schoolName: string,
+  _schoolName: string,
   now: Date = new Date(),
 ): {
   examKind: ExamKindCode;
@@ -311,12 +311,6 @@ export function predictSchoolUpcomingExam(
   schoolNote: string;
   hasVerifiedSchoolDate: boolean;
 } {
-  const normalizedSchool = schoolName
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-  const isHLK = normalizedSchool.includes('hoang le kha');
-
   const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
   const candidates: {
     examKind: ExamKindCode;
@@ -332,24 +326,13 @@ export function predictSchoolUpcomingExam(
       schoolNote: 'Dự đoán sớm 1 tuần an toàn (19/10–31/10)',
       hasVerifiedSchoolDate: false,
     },
-    isHLK
-      ? {
-          examKind: 'HK1',
-          examDate: `${y}-12-28`,
-          label: 'Kiểm tra Học kỳ I',
-          schoolNote:
-            grade === '12'
-              ? 'THPT Chuyên Hoàng Lê Kha · Toán: Sáng T2 28/12 (7h25 · 90 phút)'
-              : 'THPT Chuyên Hoàng Lê Kha · Toán: Sáng T2 28/12 (7h25 · 60 phút)',
-          hasVerifiedSchoolDate: true,
-        }
-      : {
-          examKind: 'HK1',
-          examDate: `${y}-12-28`,
-          label: 'Kiểm tra Học kỳ I',
-          schoolNote: 'Dự đoán sớm 1 tuần an toàn (28/12–09/01)',
-          hasVerifiedSchoolDate: false,
-        },
+    {
+      examKind: 'HK1',
+      examDate: `${y}-12-28`,
+      label: 'Kiểm tra Học kỳ I',
+      schoolNote: 'Ngày thi dự kiến theo khung năm học chung (28/12–09/01)',
+      hasVerifiedSchoolDate: false,
+    },
     {
       examKind: 'GK2',
       examDate: grade === '12' ? `${y + 1}-03-01` : `${y + 1}-03-08`,

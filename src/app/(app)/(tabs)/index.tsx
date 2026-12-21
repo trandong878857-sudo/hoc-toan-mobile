@@ -296,7 +296,9 @@ export default function TodayScreen() {
 
         <View style={styles.goalActions}>
           <Pressable style={styles.blueprintBtn} onPress={() => setBlueprintOpen(true)}>
-            <Text style={styles.blueprintBtnText}>📸 Gửi cấu trúc cô dặn</Text>
+            <Text style={styles.blueprintBtnText}>
+              📸 Gửi cấu trúc bài thi {s.upcomingExamKind || 'HK1'}
+            </Text>
           </Pressable>
           <Pressable
             style={styles.editAnchorBtn}

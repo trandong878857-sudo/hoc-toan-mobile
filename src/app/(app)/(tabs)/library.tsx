@@ -61,6 +61,8 @@ export default function ReviewHubScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [showOtherSchools, setShowOtherSchools] = useState(false);
+  const [schoolSectionOpen, setSchoolSectionOpen] = useState(false);
+  const [chaptersSectionOpen, setChaptersSectionOpen] = useState(false);
   const [openTerms, setOpenTerms] = useState<Record<string, boolean>>({});
   const [openChapters, setOpenChapters] = useState<Record<number, boolean>>({});
   const [plusOpen, setPlusOpen] = useState(false);
@@ -262,27 +264,29 @@ export default function ReviewHubScreen() {
         <CasioHeaderButton compact />
       </View>
 
-      {/* ĐIỂM CHẠM 1: Phòng bấm máy & Video Casio song ánh ngay đầu tab Ôn tập */}
-      <StudentCasioVideoHub
-        studentGrade={hub.studentGrade}
-        searchQuery={search}
-        sessionToken={token ?? undefined}
-        onOpenPlus={(reason) => {
-          setPlusReason(reason);
-          setPlusOpen(true);
-        }}
-      />
+      {/* KHỐI 1: 🏛️ Đề thi trường & tỉnh em (mặc định thu gọn) */}
+      <Card>
+        <Pressable
+          style={styles.accordionHeader}
+          onPress={() => setSchoolSectionOpen((v) => !v)}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.zoneTitle}>🏛️ Đề thi trường &amp; tỉnh em</Text>
+            <Text style={styles.zoneSub}>
+              {filteredTerms.reduce((sum, g) => sum + g.exams.length, 0)} đề Toán {hub.studentGrade}
+              {hub.schoolName ? ` · ${hub.schoolName}` : ''}
+            </Text>
+          </View>
+          <Ionicons
+            name={Boolean(normalizedSearch) || schoolSectionOpen ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color="#5B6661"
+          />
+        </Pressable>
+      </Card>
 
-      {/* KHU VỰC 1 (Ghim đầu trang): Đề thật các năm của trường & tỉnh em */}
-      <View style={styles.zoneHeader}>
-        <Text style={styles.zoneTitle}>🏛️ Đề thật các năm của trường & tỉnh em</Text>
-        <Text style={styles.zoneSub}>
-          Khóa cứng Toán {hub.studentGrade}
-          {hub.schoolName ? ` · ${hub.schoolName}` : ''}
-          {hub.province ? ` (${hub.province})` : ''}
-        </Text>
-      </View>
-
+      {Boolean(normalizedSearch) || schoolSectionOpen ? (
+        <>
       {filteredTerms.length === 0 ? (
         <Card>
           <Text style={styles.meta}>
@@ -373,16 +377,31 @@ export default function ReviewHubScreen() {
           </Text>
         </Pressable>
       ) : null}
+        </>
+      ) : null}
 
-      {/* KHU VỰC 2 (Bên dưới): Danh sách Chương SGK của khối đang học */}
-      <View style={[styles.zoneHeader, { marginTop: 8 }]}>
-        <Text style={styles.zoneTitle}>📚 Các chương Toán {hub.studentGrade}</Text>
-        <Text style={styles.zoneSub}>
-          Mở từng chương để xem chung Mức vững BKT, Công thức, Video bài giải & Đề rèn chương.
-        </Text>
-      </View>
+      {/* KHỐI 2: 📚 Ôn tập các chương Toán {grade} (mặc định thu gọn) */}
+      <Card>
+        <Pressable
+          style={styles.accordionHeader}
+          onPress={() => setChaptersSectionOpen((v) => !v)}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.zoneTitle}>📚 Ôn tập các chương Toán {hub.studentGrade}</Text>
+            <Text style={styles.zoneSub}>
+              {filteredChapters.length} chương SGK · Công thức, video &amp; luyện tập từng chương
+            </Text>
+          </View>
+          <Ionicons
+            name={Boolean(normalizedSearch) || chaptersSectionOpen ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color="#5B6661"
+          />
+        </Pressable>
+      </Card>
 
-      {filteredChapters.length === 0 ? (
+      {Boolean(normalizedSearch) || chaptersSectionOpen ? (
+        filteredChapters.length === 0 ? (
         <EmptyState message="Không tìm thấy chương nào khớp từ khóa." />
       ) : (
         filteredChapters.map((ch, idx) => {
@@ -660,7 +679,20 @@ export default function ReviewHubScreen() {
             </Card>
           );
         })
-      )}
+      )
+      ) : null}
+
+      {/* KHỐI 3: 🧮 Phòng bấm máy & Video (mặc định thu gọn) */}
+      <StudentCasioVideoHub
+        studentGrade={hub.studentGrade}
+        searchQuery={search}
+        sessionToken={token ?? undefined}
+        defaultCollapsed
+        onOpenPlus={(reason) => {
+          setPlusReason(reason);
+          setPlusOpen(true);
+        }}
+      />
 
       <StudentPlusModal
         visible={plusOpen}

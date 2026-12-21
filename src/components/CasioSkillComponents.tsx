@@ -642,9 +642,9 @@ export function CasioBentoShowcase() {
     <View style={styles.bentoWrap}>
       <View style={styles.bentoHeader}>
         <Text style={styles.bentoKicker}>⚡ MIỄN PHÍ TRẢI NGHIỆM NGAY</Text>
-        <Text style={styles.bentoTitle}>Tuyệt kỹ Casio Thực chiến 30s</Text>
+        <Text style={styles.bentoTitle}>Hướng dẫn Bấm máy Thực chiến 30s</Text>
         <Text style={styles.bentoSub}>
-          Xem video 9:16 song ánh và bấm thử trực tiếp trên máy ảo fx-580VN X &amp; fx-880BTG.
+          Xem video 9:16 cho cả 2 đời máy 580 &amp; 880 và bấm thử trực tiếp ngay trên điện thoại.
         </Text>
         <View style={styles.bentoTopActions}>
           <View style={styles.modelTabs}>
@@ -864,23 +864,26 @@ function tierBadgeMeta(tier: CasioAccessTier | undefined, unlockedToday?: boolea
 }
 
 /**
- * ĐIỂM CHẠM 1 (Mobile): Phòng bấm máy & Video Casio song ánh ngay đầu tab Ôn tập.
+ * Khối "🧮 Phòng bấm máy & Video" đặt trong bản đồ tổng quan 3 mục của tab Ôn tập.
  */
 export function StudentCasioVideoHub({
   studentGrade,
   searchQuery = '',
   sessionToken,
   onOpenPlus,
+  defaultCollapsed = true,
 }: {
   studentGrade: '10' | '11' | '12';
   searchQuery?: string;
   sessionToken?: string;
   onOpenPlus: (reason?: string) => void;
+  defaultCollapsed?: boolean;
 }) {
   const casioVisible = useCasioEnabled();
   const queryClient = useQueryClient();
   const [gradeFilter, setGradeFilter] = useState<'10' | '11' | '12' | 'all'>(studentGrade);
   const [model, setModelState] = useState<CasioModel>('580');
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [expandedAll, setExpandedAll] = useState(false);
   const [activeSkillCode, setActiveSkillCode] = useState<string | null>(null);
 
@@ -915,19 +918,19 @@ export function StudentCasioVideoHub({
     onSuccess: (res) => {
       if (res.unlocked) {
         Alert.alert(
-          'Đã mở chuyên đề Casio hôm nay!',
-          'Em có thể xem trọn video 580/880 và bật đèn dẫn phím ngay bây giờ.',
+          'Đã mở bài hướng dẫn bấm máy hôm nay!',
+          'Em có thể xem trọn video 580 & 880 và bật đèn dẫn phím ngay bây giờ.',
         );
         void queryClient.invalidateQueries({ queryKey: ['studentCasioHub'] });
         void queryClient.invalidateQueries({ queryKey: ['studentReviewHub'] });
       } else {
-        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí chuyên đề Casio Plus.');
+        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí bài hướng dẫn bấm máy Plus.');
       }
     },
     onError: (err) => {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('NEED_PLUS_UPGRADE')) {
-        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí chuyên đề Casio Plus.');
+        onOpenPlus('Hôm nay em đã dùng hết lượt mở thử miễn phí bài hướng dẫn bấm máy Plus.');
         return;
       }
       Alert.alert('Chưa mở được', msg);
@@ -962,53 +965,65 @@ export function StudentCasioVideoHub({
     ? (model === '580' ? (activeParsed.keys580.length ? activeParsed.keys580 : activeParsed.keys880) : (activeParsed.keys880.length ? activeParsed.keys880 : activeParsed.keys580))
     : [];
 
+  const isExpanded = Boolean(searchQuery.trim()) || !collapsed;
+
   return (
     <View style={styles.hubWrap}>
-      <View style={styles.hubHead}>
+      <Pressable
+        style={styles.hubHead}
+        accessibilityRole="button"
+        onPress={() => setCollapsed((v) => !v)}
+      >
         <View style={{ flex: 1 }}>
-          <Text style={styles.hubTitle}>🧮 Phòng bấm máy &amp; Video Casio song ánh</Text>
+          <Text style={styles.hubTitle}>🧮 Phòng bấm máy &amp; Video</Text>
           <Text style={styles.hubSub}>
-            Video 9:16 song song fx-580VN X &amp; fx-880BTG kèm đèn dẫn phím theo chương trình Toán THPT.
+            {skills.length > 0
+              ? `${skills.length} bài hướng dẫn 2 đời máy 580 & 880 · Bấm để ${isExpanded ? 'thu gọn' : 'mở xem'}`
+              : 'Hướng dẫn 2 đời máy 580 & 880 kèm video minh họa'}
           </Text>
         </View>
-        <View style={styles.modelTabs}>
-          <Pressable
-            accessibilityRole="tab"
-            onPress={() => setModel('580')}
-            style={[styles.modelTab, model === '580' && styles.modelTabActive]}
-          >
-            <Text style={[styles.modelTabText, model === '580' && styles.modelTabTextActive]}>580</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
-            onPress={() => setModel('880')}
-            style={[styles.modelTab, model === '880' && styles.modelTabActive]}
-          >
-            <Text style={[styles.modelTabText, model === '880' && styles.modelTabTextActive]}>880</Text>
-          </Pressable>
-        </View>
-      </View>
+        <Text style={styles.expandToggleText}>{isExpanded ? '▴' : '▾'}</Text>
+      </Pressable>
 
-      <View style={styles.gradeFilterRow}>
-        {(['10', '11', '12', 'all'] as const).map((g) => (
-          <Pressable
-            key={g}
-            onPress={() => {
-              setGradeFilter(g);
-              setExpandedAll(false);
-            }}
-            style={[styles.gradeChip, gradeFilter === g && styles.gradeChipActive]}
-          >
-            <Text style={[styles.gradeChipText, gradeFilter === g && styles.gradeChipTextActive]}>
-              {g === 'all' ? `Tất cả (${skills.length})` : `Toán ${g}`}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {isExpanded ? (
+        <>
+          <View style={[styles.modelTabs, { alignSelf: 'flex-start', marginBottom: 8 }]}>
+            <Pressable
+              accessibilityRole="tab"
+              onPress={() => setModel('580')}
+              style={[styles.modelTab, model === '580' && styles.modelTabActive]}
+            >
+              <Text style={[styles.modelTabText, model === '580' && styles.modelTabTextActive]}>fx-580VN X</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              onPress={() => setModel('880')}
+              style={[styles.modelTab, model === '880' && styles.modelTabActive]}
+            >
+              <Text style={[styles.modelTabText, model === '880' && styles.modelTabTextActive]}>fx-880BTG</Text>
+            </Pressable>
+          </View>
 
-      {filtered.length === 0 ? (
-        <Text style={styles.hubSub}>Không có chuyên đề Casio khớp bộ lọc hiện tại.</Text>
-      ) : (
+          <View style={styles.gradeFilterRow}>
+            {(['10', '11', '12', 'all'] as const).map((g) => (
+              <Pressable
+                key={g}
+                onPress={() => {
+                  setGradeFilter(g);
+                  setExpandedAll(false);
+                }}
+                style={[styles.gradeChip, gradeFilter === g && styles.gradeChipActive]}
+              >
+                <Text style={[styles.gradeChipText, gradeFilter === g && styles.gradeChipTextActive]}>
+                  {g === 'all' ? `Tất cả (${skills.length})` : `Toán ${g}`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {filtered.length === 0 ? (
+            <Text style={styles.hubSub}>Không có bài hướng dẫn bấm máy khớp bộ lọc hiện tại.</Text>
+          ) : (
         <View style={{ gap: 8 }}>
           {visibleSkills.map((skill) => {
             const tb = tierBadgeMeta(skill.accessTier, skill.unlockedToday);
@@ -1058,7 +1073,7 @@ export function StudentCasioVideoHub({
                         </Pressable>
                       ) : null}
                       <Pressable
-                        onPress={() => onOpenPlus('Mở trọn bộ chuyên đề Casio Thực chiến cùng Học Tốt Plus.')}
+                        onPress={() => onOpenPlus('Mở trọn bộ hướng dẫn bấm máy Thực chiến cùng Học Tốt Plus.')}
                         style={({ pressed }) => [
                           remainingToday > 0 ? styles.secondaryBtn : styles.primaryBtn,
                           pressed && styles.pressed,
@@ -1101,9 +1116,11 @@ export function StudentCasioVideoHub({
       {!searchQuery.trim() && filtered.length > 4 ? (
         <Pressable onPress={() => setExpandedAll((v) => !v)} style={styles.expandToggleBtn}>
           <Text style={styles.expandToggleText}>
-            {expandedAll ? 'Thu gọn bớt ▴' : `Xem tất cả ${filtered.length} chuyên đề Casio ▾`}
+            {expandedAll ? 'Thu gọn bớt ▴' : `Xem tất cả ${filtered.length} bài hướng dẫn bấm máy ▾`}
           </Text>
         </Pressable>
+      ) : null}
+        </>
       ) : null}
 
       <Modal

@@ -143,7 +143,7 @@ export function BlueprintCaptureModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>📸 Gửi cấu trúc cô dặn</Text>
+          <Text style={styles.title}>📸 Gửi cấu trúc bài thi {examKind}</Text>
           <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color="#141917" />
           </Pressable>
@@ -151,7 +151,7 @@ export function BlueprintCaptureModal({
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={styles.desc}>
-            Chụp tờ đề cương ôn tập hoặc dán tin nhắn Zalo giáo viên dặn — AI sẽ tự đọc phạm vi bài
+            Chụp tờ đề cương ôn tập hoặc dán tin nhắn giáo viên gửi — hệ thống sẽ tự đọc phạm vi bài
             học, số câu từng phần và dựng đúng đề ôn vừa sức cho em.
           </Text>
 
@@ -167,7 +167,7 @@ export function BlueprintCaptureModal({
             ))}
           </View>
 
-          <Text style={styles.label}>Ngày thi (nếu cô đã báo — YYYY-MM-DD)</Text>
+          <Text style={styles.label}>Ngày thi (nếu giáo viên đã báo — YYYY-MM-DD)</Text>
           <TextInput
             style={styles.input}
             value={examDate}

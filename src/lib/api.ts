@@ -3895,4 +3895,67 @@ export async function getQuestionShareSlug(input: {
   });
 }
 
+// ===== Đợt 3/4: Xác nhận ngày thi 1 lần, Lịch thi động theo trường & Báo lỗi / Góp ý =====
+
+export type FeedbackCategory =
+  | 'wrong_answer'
+  | 'tex_display'
+  | 'video_issue'
+  | 'feature_idea'
+  | 'other';
+
+export type FeedbackTargetKind =
+  | 'bank_question'
+  | 'library_question'
+  | 'casio_skill'
+  | 'solution_video'
+  | 'app';
+
+export async function submitStudentFeedback(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  category: FeedbackCategory;
+  targetKind?: FeedbackTargetKind;
+  targetId?: number | null;
+  pageUrl?: string;
+  message: string;
+}): Promise<{ ok: true; id: number }> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction('submitStudentFeedback', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
+}
+
+export async function confirmStudentExamDate(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  upcomingExamKind: 'GK1' | 'HK1' | 'GK2' | 'HK2';
+  upcomingExamDate: string;
+  termKey: string;
+}): Promise<{ ok: true; profile: Record<string, unknown> }> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction('confirmStudentExamDate', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
+}
+
+export type SchoolExamScheduleItem = {
+  id: number;
+  schoolName: string;
+  schoolKey: string;
+  grade: 'all' | '10' | '11' | '12';
+  examKind: 'GK1' | 'HK1' | 'GK2' | 'HK2';
+  examDate: string;
+  note: string;
+  updatedAt: number;
+};
+
+export async function listSchoolExamSchedules(
+  signal?: AbortSignal,
+): Promise<{ schedules: SchoolExamScheduleItem[] }> {
+  return callAction('listSchoolExamSchedules', {}, { retryOnNetworkError: true, signal });
+}
+
 

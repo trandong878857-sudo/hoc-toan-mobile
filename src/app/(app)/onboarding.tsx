@@ -400,7 +400,7 @@ function CommitmentForm({
             style={[styles.input, { flex: 1 }]}
             value={schoolName}
             onChangeText={setSchoolName}
-            placeholder="Ví dụ: THPT Chuyên Hoàng Lê Kha"
+            placeholder="Ví dụ: THPT Nguyễn Trãi"
             placeholderTextColor="#8B9691"
           />
           {schoolOptions.length > 0 ? (
@@ -544,7 +544,7 @@ function CommitmentForm({
               </Text>
             </Pressable>
             <Pressable style={styles.quickPillOutline} onPress={() => setBlueprintOpen(true)}>
-              <Text style={styles.quickPillOutlineText}>📸 Gửi cấu trúc cô dặn</Text>
+              <Text style={styles.quickPillOutlineText}>📸 Gửi cấu trúc bài thi {examKind}</Text>
             </Pressable>
           </View>
         </View>
