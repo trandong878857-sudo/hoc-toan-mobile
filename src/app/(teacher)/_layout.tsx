@@ -22,6 +22,7 @@ export default function TeacherGroupLayout() {
       <Stack.Screen name="bank/[id]" options={{ title: 'Câu hỏi' }} />
       <Stack.Screen name="more" options={{ title: 'Thêm' }} />
       <Stack.Screen name="bank" options={{ title: 'Ngân hàng câu hỏi' }} />
+      <Stack.Screen name="matrices" options={{ title: 'Ma trận đề' }} />
       <Stack.Screen name="videos" options={{ title: 'Kho video', orientation: 'all' }} />
       <Stack.Screen name="orders" options={{ title: 'Đơn hàng & Thu phí' }} />
       <Stack.Screen name="suggestions" options={{ title: 'Gợi ý luyện' }} />

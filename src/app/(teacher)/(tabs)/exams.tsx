@@ -398,6 +398,11 @@ export default function TeacherExamsScreen() {
       <View style={styles.chipRow}>
         <Chip label="Đề đã tạo" active={segment === 'generated'} onPress={() => setSegment('generated')} />
         <Chip label="Thư viện" active={segment === 'library'} onPress={() => setSegment('library')} />
+        <Chip
+          label="📐 Ma trận đề"
+          active={false}
+          onPress={() => router.push('/(teacher)/matrices')}
+        />
       </View>
 
       {segment === 'generated' ? (

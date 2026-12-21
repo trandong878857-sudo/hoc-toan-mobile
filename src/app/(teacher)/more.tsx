@@ -17,6 +17,7 @@ export default function TeacherMoreScreen() {
   const links: { label: string; hint: string; path: string }[] = [
     { label: 'Trộn đề Word & LaTeX', hint: 'Trộn .docx & .tex, giữ công thức', path: '/(teacher)/shuffle' },
     { label: 'Ngân hàng câu hỏi', hint: 'Tìm, sửa, thêm câu hỏi', path: '/(teacher)/bank' },
+    { label: 'Ma trận đề', hint: 'Danh sách gọn, chi tiết & sinh đề', path: '/(teacher)/matrices' },
     { label: 'Kho video', hint: 'Video chữa bài, bài giảng', path: '/(teacher)/videos' },
     ...(isOwner
       ? [

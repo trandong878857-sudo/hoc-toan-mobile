@@ -2681,7 +2681,31 @@ export type BankQuestion = {
   sharedStemTex: string;
   attempts: number;
   correctRate: number | null;
+  hasSolutionVideo?: boolean;
+  solutionVideoId?: number | null;
+  solutionVideoTitle?: string | null;
+  solutionVideoUrl?: string | null;
   updatedAt: string;
+};
+
+export type ExamMatrixRowSummary = {
+  id: number;
+  lesson: string;
+  questionType: ExamQuestionType;
+  level: number;
+  quantity: number;
+};
+
+export type ExamMatrixSummary = {
+  id: number;
+  ownerId?: number;
+  title: string;
+  grade: string;
+  durationMinutes: number;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  sectionPoints?: Partial<Record<ExamQuestionType, number>>;
+  rows: ExamMatrixRowSummary[];
 };
 
 export type GeneratedExamSummary = {
@@ -2716,6 +2740,7 @@ export type QuestionBankResponse = {
       draftCount: number;
     }[];
   };
+  matrices?: ExamMatrixSummary[];
   exams: GeneratedExamSummary[];
   lessons: { id: number; grade: string; chapter: string; title: string; questionCount: number }[];
 };
@@ -2729,6 +2754,7 @@ export async function listQuestionBank(
     grade?: string;
     lesson?: string;
     status?: 'approved' | 'draft';
+    hasSolutionVideo?: 'all' | 'with' | 'without';
     id?: number;
     limit?: number;
     offset?: number;
@@ -2740,6 +2766,33 @@ export async function listQuestionBank(
     { ...creds, ...input },
     { retryOnNetworkError: true, signal },
   );
+}
+
+export type GenerateExamShortage = {
+  lesson: string;
+  questionType: ExamQuestionType;
+  level: number;
+  required: number;
+  available: number;
+};
+
+export async function generateExamFromMatrix(
+  creds: TeacherCreds,
+  input: {
+    matrixId: number;
+    publish?: boolean;
+    versionCount?: number;
+    firstCode?: number;
+  },
+): Promise<{
+  ok: boolean;
+  blockedReason: string;
+  id: number;
+  ids: number[];
+  codes: string[];
+  shortages: GenerateExamShortage[];
+}> {
+  return callAction('generateExam', { ...creds, ...input });
 }
 
 export async function saveBankQuestion(
@@ -2974,6 +3027,82 @@ export async function listSolutionVideosTeacher(
   );
 }
 
+export const MOBILE_VIDEO_CHUNK_BYTES = 1_500_000;
+export const MOBILE_MAX_VIDEO_BYTES = 90 * 1024 * 1024;
+const BASE64_CHUNK_CHARS = (MOBILE_VIDEO_CHUNK_BYTES / 3) * 4; // 2_000_000 (chính xác 1,5 MB mỗi mảnh)
+
+export async function uploadTeacherVideoFromUri(
+  creds: TeacherCreds,
+  file: { uri: string; fileName?: string | null; mimeType?: string | null },
+  onProgress?: (percent: number) => void,
+): Promise<string> {
+  const name = (file.fileName ?? 'video.mp4').trim() || 'video.mp4';
+  const lower = name.toLowerCase();
+  const mime = (file.mimeType || (lower.endsWith('.webm') ? 'video/webm' : 'video/mp4')).toLowerCase();
+  if (mime === 'video/quicktime' || lower.endsWith('.mov') || lower.endsWith('.qt')) {
+    throw new Error(
+      'Chỉ nhận video MP4 hoặc WebM — tệp MOV không phát ổn định trên trình duyệt. Hãy chọn tệp MP4 hoặc dán link video.',
+    );
+  }
+  const response = await fetch(file.uri);
+  const blob = await response.blob();
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const str = typeof reader.result === 'string' ? reader.result : '';
+      const comma = str.indexOf(',');
+      resolve(comma >= 0 ? str.slice(comma + 1) : str);
+    };
+    reader.onerror = () => reject(new Error('Không đọc được tệp video đã chọn.'));
+    reader.readAsDataURL(blob);
+  });
+  if (!base64) throw new Error('Tệp video trống hoặc không đọc được.');
+  const pad = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  const totalSize = Math.floor((base64.length * 3) / 4) - pad;
+  if (totalSize <= 0) throw new Error('Tệp video không hợp lệ.');
+  if (totalSize > MOBILE_MAX_VIDEO_BYTES) {
+    throw new Error('Video vượt quá 90 MB. Với video dài hơn, hãy tải lên YouTube/Vimeo rồi dán đường link.');
+  }
+
+  const chunkCount = Math.max(1, Math.ceil(totalSize / MOBILE_VIDEO_CHUNK_BYTES));
+  const { uploadId } = await callAction<{ uploadId: string }>('beginVideoUpload', {
+    ...creds,
+    mimeType: mime === 'video/webm' ? 'video/webm' : 'video/mp4',
+    fileName: name,
+    totalSize,
+    chunkCount,
+  });
+
+  try {
+    for (let index = 0; index < chunkCount; index += 1) {
+      const startChar = index * BASE64_CHUNK_CHARS;
+      const chunkB64 = base64.slice(startChar, startChar + BASE64_CHUNK_CHARS);
+      await callAction<{ received: number }>('uploadVideoChunk', {
+        ...creds,
+        uploadId,
+        index,
+        dataBase64: chunkB64,
+      });
+      onProgress?.(Math.min(99, Math.round(((index + 1) / chunkCount) * 100)));
+    }
+    await callAction<{ blobKey: string; sizeBytes: number }>('completeVideoUpload', {
+      ...creds,
+      uploadId,
+    });
+    onProgress?.(100);
+    return uploadId;
+  } catch (err) {
+    try {
+      await callAction('cancelVideoUpload', { ...creds, uploadId });
+    } catch {
+      // phiên tạm tự hết hạn
+    }
+    throw err instanceof Error
+      ? err
+      : new Error('Tải video bị gián đoạn giữa chừng. Hãy kiểm tra mạng và thử lại.');
+  }
+}
+
 export async function saveSolutionVideo(
   creds: TeacherCreds,
   input: {
@@ -2987,6 +3116,7 @@ export async function saveSolutionVideo(
     bankQuestionId?: number | null;
     bankLessonId?: number | null;
     videoUrl?: string;
+    videoUploadId?: string;
   },
 ): Promise<{ id: number }> {
   return callAction('saveSolutionVideo', { ...creds, ...input });
