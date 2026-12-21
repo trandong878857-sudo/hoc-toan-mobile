@@ -21,7 +21,7 @@ function ProfileAvatarButton() {
   );
 }
 
-// 4 TAB ĐÁY cho Học sinh: "Hôm nay" · "Hỏi liền" · "Trên lớp" · "Ôn tập".
+// 5 TAB ĐÁY cho Học sinh: "Hôm nay" · "Hỏi liền" · "Video" · "Trên lớp" · "Ôn tập".
 // Hồ sơ & Cài đặt/Plus/Nhắc học nằm ở nút Avatar tròn góc phải header.
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -35,13 +35,16 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E1E6E3',
-          height: 60 + bottomPad,
+          height: 58 + bottomPad,
           paddingBottom: bottomPad,
-          paddingTop: 6,
+          paddingTop: 5,
         },
         tabBarLabelStyle: {
-          fontSize: 11.5,
+          fontSize: 10.5,
           fontWeight: '700',
+        },
+        tabBarItemStyle: {
+          paddingHorizontal: 0,
         },
         headerStyle: { backgroundColor: '#F4F5F3' },
         headerTitleStyle: { fontWeight: '800', color: '#141917' },
@@ -77,6 +80,21 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="videos"
+        options={{
+          title: 'Video',
+          tabBarLabel: 'Video',
+          headerShown: false,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'play-circle' : 'play-circle-outline'}
+              size={size}
+              color={typeof color === 'string' ? color : ACCENT}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="courses"
         options={{
           title: 'Trên lớp',
@@ -105,14 +123,7 @@ export default function TabsLayout() {
         }}
       />
 
-      {/* Giữ route hợp lệ khi deep-link hoặc mở từ Avatar, không chiếm chỗ thanh tab đáy */}
-      <Tabs.Screen
-        name="videos"
-        options={{
-          href: null,
-          title: 'Video bài giảng',
-        }}
-      />
+      {/* Giữ route Hồ sơ hợp lệ khi mở từ Avatar, không chiếm chỗ thanh tab đáy */}
       <Tabs.Screen
         name="profile"
         options={{

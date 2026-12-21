@@ -3958,4 +3958,138 @@ export async function listSchoolExamSchedules(
   return callAction('listSchoolExamSchedules', {}, { retryOnNetworkError: true, signal });
 }
 
+// ===== Đợt 4/4: Tab Video kiểu TikTok — Feed cá nhân hóa, Tim/Lưu & Bình luận =====
+
+export type FeedVideoItem = {
+  key: string;
+  targetKind: 'casio_skill' | 'solution_video' | 'course_lesson';
+  targetId: number;
+  slug: string;
+  category: 'calculator' | 'lesson';
+  title: string;
+  subtitle: string;
+  grade: string;
+  reasonTag: string;
+  videoUrl: string | null;
+  video580Url: string | null;
+  video880Url: string | null;
+  steps580Tex: string;
+  steps880Tex: string;
+  keys580: string[];
+  keys880: string[];
+  promptTex: string;
+  expectedTex: string;
+  tipTex: string;
+  locked: boolean;
+  lockReason: 'login_required' | 'plus_required' | null;
+  accessTier: 'storefront' | 'free_member' | 'plus';
+  unlockedToday: boolean;
+  liked: boolean;
+  saved: boolean;
+  likeCount: number;
+  commentCount: number;
+  watched: boolean;
+  sharePath: string;
+};
+
+export type StudentVideoFeedResponse = {
+  items: FeedVideoItem[];
+  nextCursor: number | null;
+  totalCount: number;
+  remainingFreeUnlocksToday: number;
+  isPlus: boolean;
+};
+
+export type VideoCommentItem = {
+  id: number;
+  targetKind: 'casio_skill' | 'solution_video';
+  targetId: number;
+  targetSummary: string;
+  authorRole: 'student' | 'teacher' | 'admin';
+  authorId: number;
+  authorName: string;
+  content: string;
+  createdAt: number;
+  canDelete: boolean;
+};
+
+export async function getStudentVideoFeed(
+  input: {
+    sessionToken?: string;
+    accessCode?: string;
+    category: 'calculator' | 'lesson';
+    savedOnly?: boolean;
+    cursor?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal,
+): Promise<StudentVideoFeedResponse> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction<StudentVideoFeedResponse>(
+    'getStudentVideoFeed',
+    { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function toggleStudentFeedVideoMark(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  targetKind: 'casio_skill' | 'solution_video' | 'course_lesson';
+  targetId: number;
+  liked?: boolean;
+  saved?: boolean;
+  markWatched?: boolean;
+}): Promise<{ ok: true; liked: boolean; saved: boolean; likeCount: number }> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction('toggleStudentFeedVideoMark', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
+}
+
+export async function listVideoComments(
+  input: {
+    sessionToken?: string;
+    accessCode?: string;
+    targetKind: 'casio_skill' | 'solution_video';
+    targetId: number;
+    limit?: number;
+  },
+  signal?: AbortSignal,
+): Promise<{ totalCount: number; comments: VideoCommentItem[] }> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction(
+    'listVideoComments',
+    { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) },
+    { retryOnNetworkError: true, signal },
+  );
+}
+
+export async function postVideoComment(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  targetKind: 'casio_skill' | 'solution_video';
+  targetId: number;
+  content: string;
+}): Promise<{ ok: true; comment: Omit<VideoCommentItem, 'targetSummary' | 'canDelete'> }> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction('postVideoComment', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
+}
+
+export async function deleteVideoComment(input: {
+  sessionToken?: string;
+  accessCode?: string;
+  commentId: number;
+}): Promise<{ ok: true }> {
+  const { sessionToken, accessCode, ...rest } = input;
+  return callAction('deleteVideoComment', {
+    ...rest,
+    ...buildStudentCreds({ sessionToken, accessCode }),
+  });
+}
+
 
