@@ -1,9 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { BlueprintCaptureModal } from '../../../components/BlueprintCaptureModal';
 import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent } from '../../../components/MathContent';
@@ -17,6 +27,7 @@ import {
 import {
   ACCENT,
   Card,
+  Chip,
   ErrorState,
   LoadingState,
   PrimaryButton,
@@ -24,15 +35,23 @@ import {
   errorMessage,
 } from '../../../components/ui';
 import {
+  confirmStudentExamDate,
   getMyInProgressAttempts,
   getOrCreateSelfServiceExamLink,
   getStudentDashboardBySession,
   getStudentTodayHub,
   listFormulaHandbook,
+  listSchoolExamSchedules,
   type PreExamFormulaDrillCard,
+  type StudentDashboardResponse,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { fmtShortVnDate } from '../../../lib/precisionCatalog';
+import { normalizeVietnamese } from '../../../lib/formatters';
+import {
+  fmtShortVnDate,
+  predictSchoolUpcomingExam,
+  type ExamKindCode,
+} from '../../../lib/precisionCatalog';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -47,6 +66,7 @@ function todayLocalKey(): string {
 // -> Bước 2 Đề thật năm ngoái trường/tỉnh + Đề ôn vừa sức -> Nút 3 phút gỡ 4 câu bẫy.
 export default function TodayScreen() {
   const { token, student } = useAuth();
+  const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [formulaGateOpen, setFormulaGateOpen] = useState(false);
@@ -56,6 +76,10 @@ export default function TodayScreen() {
   const [microChecked, setMicroChecked] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [plusReason, setPlusReason] = useState<string | undefined>(undefined);
+  const [localConfirmedTerm, setLocalConfirmedTerm] = useState<string | null>(null);
+  const [examModalKind, setExamModalKind] = useState<ExamKindCode>('HK1');
+  const [examModalDate, setExamModalDate] = useState('');
+  const [examModalInitializedFor, setExamModalInitializedFor] = useState<string>('');
 
   const plusStatus = useStudentPlusStatus(Boolean(token));
   const plusBadge = studentPlusBadgeInfo(plusStatus.data);
@@ -102,6 +126,128 @@ export default function TodayScreen() {
     queryFn: ({ signal }) => getMyInProgressAttempts(token as string, signal),
     enabled: Boolean(token),
     ...QUERY_PRESETS.progress,
+  });
+
+  const schoolSchedulesQuery = useQuery({
+    queryKey: ['schoolExamSchedules'],
+    queryFn: ({ signal }) => listSchoolExamSchedules(signal),
+    staleTime: 120_000,
+  });
+
+  const dynamicSuggestedExam = useMemo(() => {
+    const rawGrade = hubQuery.data?.studentSummary.grade || dashboard.data?.profile.grade || '11';
+    const gradeCode: '10' | '11' | '12' =
+      rawGrade === '10' || rawGrade === '11' || rawGrade === '12' ? rawGrade : '11';
+    const schoolName =
+      hubQuery.data?.studentSummary.schoolName || dashboard.data?.profile.schoolName || '';
+    const base = predictSchoolUpcomingExam(gradeCode, schoolName);
+    const normSchool = normalizeVietnamese(schoolName);
+    const schedules = schoolSchedulesQuery.data?.schedules ?? [];
+    if (normSchool && schedules.length > 0) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const matched = schedules
+        .filter((sc) => {
+          const scKey = normalizeVietnamese(sc.schoolName || sc.schoolKey);
+          const schoolMatch =
+            scKey && (normSchool.includes(scKey) || scKey.includes(normSchool));
+          const gradeMatch = sc.grade === 'all' || sc.grade === gradeCode;
+          return schoolMatch && gradeMatch && sc.examDate >= todayIso;
+        })
+        .sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
+      if (matched) {
+        return {
+          examKind: matched.examKind,
+          examDate: matched.examDate,
+          schoolNote: matched.note || `Lịch thi ${matched.examKind} của ${matched.schoolName}`,
+        };
+      }
+    }
+    return { examKind: base.examKind, examDate: base.examDate, schoolNote: base.schoolNote };
+  }, [
+    dashboard.data?.profile.grade,
+    dashboard.data?.profile.schoolName,
+    hubQuery.data?.studentSummary.grade,
+    hubQuery.data?.studentSummary.schoolName,
+    schoolSchedulesQuery.data?.schedules,
+  ]);
+
+  const currentTermKey = useMemo(() => {
+    const now = new Date();
+    const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+    return `${y}-${y + 1}:${dynamicSuggestedExam.examKind}`;
+  }, [dynamicSuggestedExam.examKind]);
+
+  useEffect(() => {
+    if (!student?.id) return;
+    void AsyncStorage.getItem(`ht:exam-date-confirmed:${student.id}:${currentTermKey}`)
+      .then((val) => {
+        if (val === '1') setLocalConfirmedTerm(currentTermKey);
+      })
+      .catch(() => undefined);
+  }, [student?.id, currentTermKey]);
+
+  const needsExamDateModal = useMemo(() => {
+    const profile = dashboard.data?.profile;
+    if (!profile || profile.commitmentCompleted === false) return false;
+    if (localConfirmedTerm === currentTermKey) return false;
+    if (profile.examDateConfirmedTerm === currentTermKey) return false;
+    // Chỉ bật popup 1 lần khi học sinh chưa có ngày thi cho kỳ hiện tại
+    const hasCurrentTermDate =
+      Boolean(profile.upcomingExamDate && /^\d{4}-\d{2}-\d{2}$/.test(profile.upcomingExamDate)) &&
+      profile.upcomingExamKind === dynamicSuggestedExam.examKind;
+    return !hasCurrentTermDate;
+  }, [currentTermKey, dashboard.data?.profile, dynamicSuggestedExam.examKind, localConfirmedTerm]);
+
+  useEffect(() => {
+    if (!needsExamDateModal || examModalInitializedFor === currentTermKey) return;
+    setExamModalKind(dynamicSuggestedExam.examKind);
+    setExamModalDate(dynamicSuggestedExam.examDate);
+    setExamModalInitializedFor(currentTermKey);
+  }, [
+    currentTermKey,
+    dynamicSuggestedExam.examDate,
+    dynamicSuggestedExam.examKind,
+    examModalInitializedFor,
+    needsExamDateModal,
+  ]);
+
+  const confirmExamDateMut = useMutation({
+    mutationFn: () =>
+      confirmStudentExamDate({
+        sessionToken: token ?? undefined,
+        upcomingExamKind: examModalKind,
+        upcomingExamDate: examModalDate.trim(),
+        termKey: currentTermKey,
+      }),
+    retry: false,
+    onSuccess: () => {
+      setLocalConfirmedTerm(currentTermKey);
+      if (student?.id) {
+        void AsyncStorage.setItem(
+          `ht:exam-date-confirmed:${student.id}:${currentTermKey}`,
+          '1',
+        ).catch(() => undefined);
+      }
+      queryClient.setQueryData<StudentDashboardResponse>(
+        queryKeys.dashboard(student?.id),
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                profile: {
+                  ...prev.profile,
+                  upcomingExamKind: examModalKind,
+                  upcomingExamDate: examModalDate.trim(),
+                  examDateConfirmedTerm: currentTermKey,
+                },
+              }
+            : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.studentTodayHub(student?.id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.studentReviewHub(student?.id) });
+    },
+    onError: (err) => Alert.alert('Chưa lưu được ngày thi', errorMessage(err)),
   });
 
   const startLibraryLinkMut = useMutation({
@@ -297,14 +443,14 @@ export default function TodayScreen() {
         <View style={styles.goalActions}>
           <Pressable style={styles.blueprintBtn} onPress={() => setBlueprintOpen(true)}>
             <Text style={styles.blueprintBtnText}>
-              📸 Gửi cấu trúc bài thi {s.upcomingExamKind || 'HK1'}
+              📸 Gửi cấu trúc bài thi {s.upcomingExamKind || dynamicSuggestedExam.examKind}
             </Text>
           </Pressable>
           <Pressable
             style={styles.editAnchorBtn}
             onPress={() => router.push('/(app)/onboarding?edit=1')}
           >
-            <Text style={styles.editAnchorText}>Sửa mốc bài</Text>
+            <Text style={styles.editAnchorText}>Kế hoạch ôn</Text>
           </Pressable>
           {plusBadge.kind === 'upgrade' ? (
             <Pressable
@@ -352,13 +498,6 @@ export default function TodayScreen() {
           </View>
         ) : (
           <View style={styles.step1Footer}>
-            {hub.step1Formulas.slice(0, 3).map((f) => (
-              <View key={f.slug} style={styles.formulaChip}>
-                <Text style={styles.formulaChipText} numberOfLines={1}>
-                  {f.title}
-                </Text>
-              </View>
-            ))}
             <PrimaryButton
               title={
                 formulaDoneToday
@@ -609,9 +748,9 @@ export default function TodayScreen() {
         visible={blueprintOpen}
         onClose={() => setBlueprintOpen(false)}
         defaultExamKind={
-          (s.upcomingExamKind as 'GK1' | 'HK1' | 'GK2' | 'HK2') || 'HK1'
+          (s.upcomingExamKind as 'GK1' | 'HK1' | 'GK2' | 'HK2') || dynamicSuggestedExam.examKind
         }
-        defaultExamDate={s.upcomingExamDate}
+        defaultExamDate={s.upcomingExamDate || dynamicSuggestedExam.examDate}
       />
 
       <StudentPlusModal
@@ -619,6 +758,55 @@ export default function TodayScreen() {
         reason={plusReason}
         onClose={() => setPlusOpen(false)}
       />
+
+      {/* Modal bắt buộc nhập ngày thi 1 lần duy nhất cho kỳ hiện tại */}
+      <Modal
+        visible={needsExamDateModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {}}
+      >
+        <KeyboardAvoidingView
+          style={styles.examModalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.examModalCard}>
+            <Text style={styles.examModalTitle}>📅 Xác nhận ngày thi kỳ sắp tới</Text>
+            <Text style={styles.examModalDesc}>
+              Nhập 1 lần để hệ thống tự xếp lộ trình ôn đúng hạn thi. Em có thể sửa lại bất cứ lúc nào ở mục Kế hoạch ôn.
+            </Text>
+            <View style={styles.examKindRow}>
+              {(['GK1', 'HK1', 'GK2', 'HK2'] as const).map((k) => (
+                <Chip
+                  key={k}
+                  label={k}
+                  active={examModalKind === k}
+                  onPress={() => setExamModalKind(k)}
+                />
+              ))}
+            </View>
+            <Text style={styles.examModalLabel}>Ngày thi dự kiến (YYYY-MM-DD)</Text>
+            <TextInput
+              style={styles.examModalInput}
+              value={examModalDate}
+              onChangeText={setExamModalDate}
+              placeholder={dynamicSuggestedExam.examDate}
+              placeholderTextColor="#8B9691"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Text style={styles.metaSmall}>{dynamicSuggestedExam.schoolNote}</Text>
+            <PrimaryButton
+              title={confirmExamDateMut.isPending ? 'Đang lưu…' : 'Xác nhận & Lập lộ trình'}
+              loading={confirmExamDateMut.isPending}
+              disabled={
+                confirmExamDateMut.isPending || !/^\d{4}-\d{2}-\d{2}$/.test(examModalDate.trim())
+              }
+              onPress={() => confirmExamDateMut.mutate()}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </Screen>
   );
 }
@@ -817,6 +1005,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
+    color: '#141917',
+  },
+  examModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 20, 0.56)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  examModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    gap: 10,
+  },
+  examModalTitle: { fontSize: 16.5, fontWeight: '800', color: '#141917' },
+  examModalDesc: { fontSize: 13.5, color: '#4B5550', lineHeight: 19 },
+  examKindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  examModalLabel: { fontSize: 13, fontWeight: '700', color: '#2B3A32' },
+  examModalInput: {
+    backgroundColor: '#F9FBFA',
+    borderWidth: 1,
+    borderColor: '#CFD9D2',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14.5,
     color: '#141917',
   },
 });

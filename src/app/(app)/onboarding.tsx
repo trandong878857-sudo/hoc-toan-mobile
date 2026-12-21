@@ -27,12 +27,14 @@ import {
 import {
   getStudentDashboardBySession,
   listExamLibrary,
+  listSchoolExamSchedules,
   saveStudentCommitmentProfile,
   type ExamInterest,
   type StudentDashboardResponse,
   type StudentGrade,
   type StudentProfile,
 } from '../../lib/api';
+import { normalizeVietnamese } from '../../lib/formatters';
 import { useAuth } from '../../lib/auth';
 import {
   computeTargetScoreLadder,
@@ -182,6 +184,12 @@ function CommitmentForm({
     ...QUERY_PRESETS.catalog,
   });
 
+  const schoolSchedulesQuery = useQuery({
+    queryKey: ['schoolExamSchedules'],
+    queryFn: ({ signal }) => listSchoolExamSchedules(signal),
+    staleTime: 120_000,
+  });
+
   const rawGrade = profile?.grade || student?.grade || '';
   const initialGrade: StudentGrade =
     rawGrade === '10' || rawGrade === '11' || rawGrade === '12'
@@ -207,10 +215,38 @@ function CommitmentForm({
   const [algCode, setAlgCode] = useState(profile?.currentAlgebraCode || estimatedAnchor.algebra);
   const [geoCode, setGeoCode] = useState(profile?.currentGeometryCode || estimatedAnchor.geometry);
 
-  const predictedExam = useMemo(
+  const basePredictedExam = useMemo(
     () => predictSchoolUpcomingExam(grade, schoolName),
     [grade, schoolName],
   );
+  const predictedExam = useMemo(() => {
+    const normSchool = normalizeVietnamese(schoolName);
+    const list = schoolSchedulesQuery.data?.schedules ?? [];
+    if (normSchool && list.length > 0) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const matched = list
+        .filter((sc) => {
+          const scKey = normalizeVietnamese(sc.schoolName || sc.schoolKey);
+          const schoolMatch =
+            scKey && (normSchool.includes(scKey) || scKey.includes(normSchool));
+          const gradeMatch = sc.grade === 'all' || sc.grade === grade;
+          return schoolMatch && gradeMatch && sc.examDate >= todayIso;
+        })
+        .sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
+      if (matched) {
+        return {
+          examKind: matched.examKind,
+          examDate: matched.examDate,
+          label: `Lịch thi ${matched.examKind}`,
+          schoolNote:
+            matched.note?.trim() ||
+            `Lịch thi ${matched.examKind} của ${matched.schoolName} (${fmtShortVnDate(matched.examDate)})`,
+          hasVerifiedSchoolDate: true,
+        };
+      }
+    }
+    return basePredictedExam;
+  }, [basePredictedExam, grade, schoolName, schoolSchedulesQuery.data?.schedules]);
   const [examKind, setExamKind] = useState<ExamKindCode>(
     (profile?.upcomingExamKind as ExamKindCode) || predictedExam.examKind,
   );

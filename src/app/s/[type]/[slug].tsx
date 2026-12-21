@@ -109,7 +109,7 @@ export default function SharedFrameScreen() {
         options={{
           title:
             frameType === 'casio'
-              ? 'Kỹ năng bấm máy Casio'
+              ? 'Hướng dẫn bấm máy cầm tay'
               : frameType === 'cau-hoi'
                 ? 'Bài tập chia sẻ'
                 : 'Khung kiến thức',
@@ -343,7 +343,7 @@ export default function SharedFrameScreen() {
                   </Text>
                   <Text style={styles.lockSub}>
                     {data.requiredTier === 'paid'
-                      ? 'Trọn lời giải chi tiết, bước bấm máy Casio 580/880 và video hướng dẫn dành cho gói Học Tốt Plus.'
+                      ? 'Trọn lời giải chi tiết, bước bấm máy 580/880 và video hướng dẫn dành cho gói Học Tốt Plus.'
                       : 'Chỉ mất 15 giây đăng nhập để xem đáp án, lời giải chi tiết và bật hướng dẫn bấm máy.'}
                   </Text>
                   <PrimaryButton

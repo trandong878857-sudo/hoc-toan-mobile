@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { ShareFrameButton } from '../../../components/ShareFrameButton';
 import { formatMathPlainLabel } from '../../../components/MathContent';
+import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import { ACCENT, LoadingState, errorMessage } from '../../../components/ui';
 import {
@@ -143,9 +144,20 @@ function CommentsSheetModal({
                 {item?.title}
               </Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={22} color="#141917" />
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {item ? (
+                <StudentFeedbackButton
+                  targetKind={targetKind}
+                  targetId={targetId}
+                  defaultCategory="video_issue"
+                  label="🚩 Báo lỗi"
+                  compact
+                />
+              ) : null}
+              <Pressable onPress={onClose} hitSlop={10}>
+                <Ionicons name="close" size={22} color="#141917" />
+              </Pressable>
+            </View>
           </View>
 
           <FlatList

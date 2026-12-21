@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MathContent } from '../../../components/MathContent';
 import { formatVideoSec, SolutionStepTutor } from '../../../components/SolutionStepTutor';
+import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import { VideoPlayer, type VideoPlayerHandle } from '../../../components/VideoPlayer';
 import {
   Chip,
@@ -174,7 +175,7 @@ export default function VideoDetailScreen() {
         </View>
       ) : null}
 
-      <View style={styles.row}>
+      <View style={[styles.row, { flexWrap: 'wrap', alignItems: 'center' }]}>
         <Chip
           label={liked ? 'Đã thích' : 'Thích'}
           active={liked}
@@ -188,6 +189,12 @@ export default function VideoDetailScreen() {
           onPress={() => {
             if (!toggleMark.isPending) toggleMark.mutate({ saved: !saved });
           }}
+        />
+        <StudentFeedbackButton
+          targetKind="solution_video"
+          targetId={video.id}
+          defaultCategory="video_issue"
+          compact
         />
       </View>
       {toggleMark.isError ? (

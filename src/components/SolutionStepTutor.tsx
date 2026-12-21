@@ -18,6 +18,7 @@ import { extractCasioKeysFromText } from '../lib/casioControl';
 import { openQuickAskWithContext } from '../lib/quickAskContext';
 import { CasioGuideButton, CasioHeaderButton } from './CasioBottomSheet';
 import { MathContent } from './MathContent';
+import { StudentFeedbackButton } from './StudentFeedbackButton';
 import { StudentPlusModal, useStudentPlusStatus } from './StudentPlusModal';
 import { ACCENT, errorMessage } from './ui';
 
@@ -462,6 +463,17 @@ export function SolutionStepTutor({
                 <CasioGuideButton keys={casioKeys} guideTitle={questionLabel} />
               ) : null;
             })()}
+            <StudentFeedbackButton
+              targetKind={
+                targetKind === 'bank'
+                  ? 'bank_question'
+                  : targetKind === 'library'
+                    ? 'library_question'
+                    : 'solution_video'
+              }
+              targetId={targetId}
+              compact
+            />
           </View>
         </>
       ) : (

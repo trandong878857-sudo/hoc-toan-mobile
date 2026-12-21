@@ -155,7 +155,7 @@ export default function LoginScreen() {
             </View>
             <Text style={styles.guestCardTitle}>📚 Xem Thư viện đề chuẩn & Làm thử ngay →</Text>
             <Text style={styles.guestCardSub}>
-              Khám phá bộ đề Toán THPT đã kiểm duyệt · Bấm Casio fx-580/880 trực tiếp & chấm điểm tự động.
+              Khám phá bộ đề Toán THPT đã kiểm duyệt · Bấm máy tính fx-580/880 trực tiếp & chấm điểm tự động.
             </Text>
           </Pressable>
 

@@ -33,6 +33,7 @@ import {
   studentPlusBadgeInfo,
   useStudentPlusStatus,
 } from '../../../components/StudentPlusModal';
+import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
 import { fmtShortVnDate } from '../../../lib/precisionCatalog';
 import { useAuth } from '../../../lib/auth';
@@ -432,6 +433,12 @@ export default function ProfileScreen() {
         )}
       </Card>
 
+      <StudentFeedbackButton
+        targetKind="app"
+        defaultCategory="feature_idea"
+        label="🚩 Báo lỗi / Góp ý cho ứng dụng"
+        variant="card"
+      />
       <PrimaryButton title="Đăng xuất" onPress={() => void logout()} />
       <Pressable
         accessibilityRole="button"

@@ -33,6 +33,7 @@ import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import { SolutionStepTutor } from '../../../../components/SolutionStepTutor';
 import { CasioSkillReferenceStrip } from '../../../../components/CasioSkillComponents';
 import { ShareFrameButton } from '../../../../components/ShareFrameButton';
+import { StudentFeedbackButton } from '../../../../components/StudentFeedbackButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../../components/StudentPlusModal';
 import {
   ACCENT,
@@ -1141,6 +1142,16 @@ export default function TakeExamScreen() {
             </View>
             <Card>
               <MathContent sections={resultSections} autoHeight />
+              <View style={{ marginTop: 8, alignItems: 'flex-end' }}>
+                <StudentFeedbackButton
+                  targetKind={
+                    info.data?.questionSource === 'bank' ? 'bank_question' : 'library_question'
+                  }
+                  targetId={result.results[0]?.questionId ?? null}
+                  defaultCategory="wrong_answer"
+                  compact
+                />
+              </View>
             </Card>
             {!result.scoreHidden
               ? (() => {

@@ -226,7 +226,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
     var show = rnMode === 'scroll' && window.scrollY > 75;
     miniEl.classList.toggle('ht-mini-visible', show);
     if (show && miniContent) {
-      miniContent.textContent = readDirectLcdText() || 'Casio LCD';
+      miniContent.textContent = readDirectLcdText() || 'Màn hình LCD';
     }
   }
 
@@ -454,7 +454,7 @@ export function CasioHeaderButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Mở máy tính Casio ảo"
+      accessibilityLabel="Mở máy tính cầm tay"
       hitSlop={6}
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -891,7 +891,7 @@ export function CasioBottomSheet() {
           >
             <Ionicons name="calculator" size={16} color={ACCENT} />
             <Text style={styles.miniBarText} numberOfLines={1}>
-              Casio {model === '580' ? '580' : '880'} · Mở
+              Máy tính {model === '580' ? '580' : '880'} · Mở
             </Text>
             <Ionicons name="chevron-up" size={16} color={ACCENT} />
           </Pressable>
@@ -1083,7 +1083,7 @@ export function CasioBottomSheet() {
                     <View style={styles.loadingMask}>
                       <ActivityIndicator size="small" color={ACCENT} />
                       <Text style={styles.loadingText}>
-                        Đang mở Casio {CASIO_URLS[m].label}…
+                        Đang mở {CASIO_URLS[m].label}…
                       </Text>
                     </View>
                   ) : null}

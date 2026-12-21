@@ -718,9 +718,9 @@ export function CasioBentoShowcase() {
         {/* Ô 6: Mở trực tiếp bàn phím giả lập Casio song song */}
         <View style={[styles.bentoCard, styles.bentoLaunchpad]}>
           <View style={styles.twinBadges}>
-            <Text style={styles.topicPill}>2 ĐỜI MÁY CASIO</Text>
+            <Text style={styles.topicPill}>2 ĐỜI MÁY TÍNH</Text>
           </View>
-          <Text style={styles.bentoCardTitle}>🧮 Giả lập Casio song song</Text>
+          <Text style={styles.bentoCardTitle}>🧮 Máy tính cầm tay trực tiếp</Text>
           <Text style={styles.bentoCardSub}>
             Mở ngay bàn phím fx-580VN X hoặc fx-880BTG chạy trực tiếp trong ứng dụng, có rung phản hồi phím.
           </Text>
@@ -1265,7 +1265,7 @@ export function ChapterCasioSkillsBlock({
       unlockCasioSkillForToday({ sessionToken: sessionToken || undefined, code }),
     onSuccess: (res) => {
       if (res.unlocked) {
-        Alert.alert('Đã mở chuyên đề Casio hôm nay!', 'Em có thể xem trọn video và bật đèn dẫn phím ngay.');
+        Alert.alert('Đã mở bài bấm máy hôm nay!', 'Em có thể xem trọn video và bật đèn dẫn phím ngay.');
         void queryClient.invalidateQueries({ queryKey: ['studentCasioHub'] });
         void queryClient.invalidateQueries({ queryKey: ['studentReviewHub'] });
       } else {
@@ -1331,7 +1331,7 @@ export function ChapterCasioSkillsBlock({
               />
             </View>
 
-            <Text style={styles.hubCardTitle}>{skill.title}</Text>
+            <Text style={styles.hubCardTitle}>{formatMathPlainLabel(skill.title)}</Text>
 
             {skill.locked ? (
               <View style={styles.lockedBox}>
@@ -1354,7 +1354,7 @@ export function ChapterCasioSkillsBlock({
                     </Pressable>
                   ) : null}
                   <Pressable
-                    onPress={() => onOpenPlus('Mở khóa chuyên đề Casio Thực chiến cùng Học Tốt Plus.')}
+                    onPress={() => onOpenPlus('Mở khóa trọn bộ hướng dẫn bấm máy cùng Học Tốt Plus.')}
                     style={({ pressed }) => [
                       remainingFreeUnlocksToday > 0 ? styles.secondaryBtn : styles.primaryBtn,
                       pressed && styles.pressed,

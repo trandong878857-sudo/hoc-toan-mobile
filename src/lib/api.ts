@@ -409,6 +409,7 @@ export type StudentProfile = {
   progressAnchoredAt?: string | null;
   upcomingExamKind?: string;
   upcomingExamDate?: string;
+  examDateConfirmedTerm?: string;
 };
 
 export type StudentDashboardResponse = {

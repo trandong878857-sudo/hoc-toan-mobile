@@ -89,7 +89,7 @@ export default function PublicLibraryScreen() {
           <View style={styles.heroTextCol}>
             <Text style={styles.heroTitle}>Thư viện Đề thi Chuẩn ({allExams.length} đề)</Text>
             <Text style={styles.heroSub}>
-              100% đề đã qua Admin kiểm duyệt · Làm thử trực tiếp kèm Máy tính Casio fx-580/880, không bắt đăng nhập trước.
+              100% đề đã qua Admin kiểm duyệt · Làm thử trực tiếp kèm Máy tính cầm tay fx-580/880, không bắt đăng nhập trước.
             </Text>
           </View>
           <CasioHeaderButton compact />

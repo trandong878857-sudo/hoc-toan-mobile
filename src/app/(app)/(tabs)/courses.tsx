@@ -52,6 +52,9 @@ export default function ClassroomTabScreen() {
   const [redeemCourseId, setRedeemCourseId] = useState<number | null>(null);
   const [redeemCode, setRedeemCode] = useState('');
   const [redeemMsg, setRedeemMsg] = useState<string | null>(null);
+  const [annOpen, setAnnOpen] = useState(false);
+  const [coursesOpen, setCoursesOpen] = useState(false);
+  const [scoresOpen, setScoresOpen] = useState(false);
 
   const myClasses = useQuery({
     queryKey: queryKeys.myClasses(student?.id),
@@ -338,20 +341,32 @@ export default function ClassroomTabScreen() {
         </Card>
       ) : null}
 
-      {/* 1. Thông báo mới của thầy/cô (ẩn nếu không có) */}
+      {/* 1. Thông báo mới của thầy/cô (thu gọn bản đồ tổng quan, bấm mở chi tiết) */}
       {announcementList.length > 0 ? (
         <>
-          <SectionTitle>📣 Thông báo mới của thầy/cô</SectionTitle>
-          {announcementList.slice(0, 4).map((ann) => (
-            <Card key={ann.id}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.annCourse}>{ann.courseTitle}</Text>
-                <Text style={styles.metaSmall}>{fmtShortVnDate(ann.createdAt)}</Text>
+          <Card>
+            <Pressable style={styles.rowBetween} onPress={() => setAnnOpen((v) => !v)}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.itemTitle}>📣 Thông báo mới của thầy/cô ({announcementList.length})</Text>
+                <Text style={styles.metaSmall} numberOfLines={1}>
+                  {announcementList[0]?.title}
+                </Text>
               </View>
-              <Text style={styles.itemTitle}>{ann.title}</Text>
-              {ann.body ? <Text style={styles.bodyText}>{ann.body}</Text> : null}
-            </Card>
-          ))}
+              <Ionicons name={annOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#5B6661" />
+            </Pressable>
+          </Card>
+          {annOpen
+            ? announcementList.slice(0, 4).map((ann) => (
+                <Card key={ann.id}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.annCourse}>{ann.courseTitle}</Text>
+                    <Text style={styles.metaSmall}>{fmtShortVnDate(ann.createdAt)}</Text>
+                  </View>
+                  <Text style={styles.itemTitle}>{ann.title}</Text>
+                  {ann.body ? <Text style={styles.bodyText}>{ann.body}</Text> : null}
+                </Card>
+              ))
+            : null}
         </>
       ) : null}
 
@@ -392,48 +407,73 @@ export default function ClassroomTabScreen() {
         ))
       )}
 
-      {/* 3. Bài giảng / chuyên đề riêng của lớp */}
+      {/* 3. Bài giảng / chuyên đề riêng của lớp (thu gọn tổng quan, bấm xổ chi tiết) */}
       {myCourses.length > 0 ? (
         <>
-          <SectionTitle>📚 Bài giảng riêng của lớp</SectionTitle>
-          {myCourses.map((course) => (
-            <Card key={course.id} onPress={() => router.push(`/(app)/course/${course.id}`)}>
-              <View style={styles.courseRow}>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={styles.itemTitle}>{course.title}</Text>
-                  <Text style={styles.metaSmall}>
-                    {[course.grade, `${course.lessonCount} bài giảng`].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color="#7A8680" />
+          <Card>
+            <Pressable style={styles.rowBetween} onPress={() => setCoursesOpen((v) => !v)}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.itemTitle}>📚 Bài giảng riêng của lớp ({myCourses.length})</Text>
+                <Text style={styles.metaSmall} numberOfLines={1}>
+                  Bấm để {coursesOpen ? 'thu gọn' : 'xem danh sách bài giảng của lớp'}
+                </Text>
               </View>
-            </Card>
-          ))}
+              <Ionicons name={coursesOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#5B6661" />
+            </Pressable>
+          </Card>
+          {coursesOpen
+            ? myCourses.map((course) => (
+                <Card key={course.id} onPress={() => router.push(`/(app)/course/${course.id}`)}>
+                  <View style={styles.courseRow}>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={styles.itemTitle}>{course.title}</Text>
+                      <Text style={styles.metaSmall}>
+                        {[course.grade, `${course.lessonCount} bài giảng`].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color="#7A8680" />
+                  </View>
+                </Card>
+              ))
+            : null}
         </>
       ) : null}
 
-      {/* 4. 3 bài vừa chấm gần nhất */}
+      {/* 4. 3 bài vừa chấm gần nhất (thu gọn tổng quan, bấm xổ chi tiết) */}
       {recentScores.length > 0 ? (
         <>
-          <SectionTitle>🏅 Bài vừa chấm gần nhất</SectionTitle>
-          {recentScores.map((sc) => (
-            <Card key={sc.id}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.itemTitle, { flex: 1 }]} numberOfLines={2}>
-                  {sc.testName}
+          <Card>
+            <Pressable style={styles.rowBetween} onPress={() => setScoresOpen((v) => !v)}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.itemTitle}>🏅 Bài vừa chấm gần nhất ({recentScores.length})</Text>
+                <Text style={styles.metaSmall} numberOfLines={1}>
+                  Gần nhất: {recentScores[0]?.testName} ({formatHundredths(recentScores[0]?.score ?? null)}/
+                  {formatHundredths(recentScores[0]?.maxScore ?? null)})
                 </Text>
-                <View style={styles.scoreBadge}>
-                  <Text style={styles.scoreBadgeText}>
-                    {formatHundredths(sc.score)} / {formatHundredths(sc.maxScore)}
-                  </Text>
-                </View>
               </View>
-              <Text style={styles.metaSmall}>Ngày {fmtShortVnDate(sc.takenOn)}</Text>
-              {sc.weakTopic ? (
-                <Text style={styles.commentBox}>💬 Nhận xét / Cần chú ý: {sc.weakTopic}</Text>
-              ) : null}
-            </Card>
-          ))}
+              <Ionicons name={scoresOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#5B6661" />
+            </Pressable>
+          </Card>
+          {scoresOpen
+            ? recentScores.map((sc) => (
+                <Card key={sc.id}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.itemTitle, { flex: 1 }]} numberOfLines={2}>
+                      {sc.testName}
+                    </Text>
+                    <View style={styles.scoreBadge}>
+                      <Text style={styles.scoreBadgeText}>
+                        {formatHundredths(sc.score)} / {formatHundredths(sc.maxScore)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.metaSmall}>Ngày {fmtShortVnDate(sc.takenOn)}</Text>
+                  {sc.weakTopic ? (
+                    <Text style={styles.commentBox}>💬 Nhận xét / Cần chú ý: {sc.weakTopic}</Text>
+                  ) : null}
+                </Card>
+              ))
+            : null}
         </>
       ) : null}
     </Screen>

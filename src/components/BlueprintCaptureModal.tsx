@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -52,6 +52,12 @@ export function BlueprintCaptureModal({
 
   const [examKind, setExamKind] = useState<BlueprintExamKind>(defaultExamKind);
   const [examDate, setExamDate] = useState(defaultExamDate);
+
+  useEffect(() => {
+    if (!visible) return;
+    setExamKind(defaultExamKind);
+    setExamDate(defaultExamDate);
+  }, [visible, defaultExamKind, defaultExamDate]);
   const [textNote, setTextNote] = useState('');
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
