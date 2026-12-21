@@ -6,6 +6,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -20,7 +21,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { ShareFrameButton } from '../../../components/ShareFrameButton';
 import { formatMathPlainLabel } from '../../../components/MathContent';
 import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
@@ -49,10 +49,14 @@ function ActiveDirectVideo({
   uri,
   active,
   muted,
+  paused,
+  onTogglePause,
 }: {
   uri: string;
   active: boolean;
   muted: boolean;
+  paused: boolean;
+  onTogglePause: () => void;
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -62,20 +66,40 @@ function ActiveDirectVideo({
   useEffect(() => {
     try {
       player.muted = muted;
-      if (active) player.play();
+      if (active && !paused) player.play();
       else player.pause();
     } catch {
       // ignore
     }
-  }, [player, active, muted]);
+  }, [player, active, muted, paused]);
+
+  // Chủ động dừng phát khi unmount để không bao giờ rò âm thanh trên máy Android yếu
+  useEffect(() => {
+    return () => {
+      try {
+        player.pause();
+      } catch {
+        // ignore
+      }
+    };
+  }, [player]);
 
   return (
-    <VideoView
-      player={player}
-      style={styles.mediaFill}
-      contentFit="contain"
-      nativeControls={false}
-    />
+    <Pressable style={styles.mediaFill} onPress={onTogglePause}>
+      <VideoView
+        player={player}
+        style={styles.mediaFill}
+        contentFit="contain"
+        nativeControls={false}
+      />
+      {paused ? (
+        <View style={styles.pauseOverlay} pointerEvents="none">
+          <View style={styles.pauseCircle}>
+            <Ionicons name="play" size={32} color="#FFFFFF" />
+          </View>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -227,6 +251,8 @@ export default function VideosScreen() {
   const [savedOnly, setSavedOnly] = useState(false);
   const [model, setModelState] = useState<CasioModel>('580');
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [appActive, setAppActive] = useState(true);
   const [stageHeight, setStageHeight] = useState(560);
   const [activeIndex, setActiveIndex] = useState(0);
   const [commentItem, setCommentItem] = useState<FeedVideoItem | null>(null);
@@ -237,6 +263,15 @@ export default function VideosScreen() {
   >({});
 
   const listRef = useRef<FlatList<FeedVideoItem> | null>(null);
+  const watchedKeysRef = useRef<Set<string>>(new Set());
+
+  // Tự tạm dừng ngay khi học sinh ẩn app / khóa màn hình (chống rò tiếng ngầm)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      setAppActive(state === 'active');
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     void AsyncStorage.getItem(PREFERRED_MODEL_KEY)
@@ -285,8 +320,26 @@ export default function VideosScreen() {
 
   useEffect(() => {
     setActiveIndex(0);
+    setPaused(false);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [category, savedOnly]);
+
+  // Đặt lại trạng thái tạm dừng mỗi khi vuốt sang clip mới
+  useEffect(() => {
+    setPaused(false);
+  }, [activeIndex]);
+
+  // Đánh dấu đã xem sau 3 giây dừng ở clip để feed cá nhân hóa chính xác hơn
+  useEffect(() => {
+    const currentItem = items[activeIndex];
+    if (!isFocused || !appActive || !currentItem || currentItem.locked) return;
+    if (watchedKeysRef.current.has(currentItem.key)) return;
+    const timer = setTimeout(() => {
+      watchedKeysRef.current.add(currentItem.key);
+      markMut.mutate({ item: currentItem, markWatched: true });
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [activeIndex, appActive, isFocused, items]);
 
   const markMut = useMutation({
     mutationFn: (vars: {
@@ -378,8 +431,11 @@ export default function VideosScreen() {
     markMut.mutate({ item, saved: nextSaved });
   };
 
-  const handleShareLesson = async (item: FeedVideoItem) => {
-    const url = `https://hocgihocdi.online${item.sharePath}`;
+  const handleShareItem = async (item: FeedVideoItem) => {
+    const url =
+      item.targetKind === 'casio_skill' && item.slug
+        ? `https://hocgihocdi.online/s/casio/${encodeURIComponent(item.slug)}?calc=${model}`
+        : `https://hocgihocdi.online${item.sharePath}`;
     try {
       await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
     } catch {
@@ -389,14 +445,17 @@ export default function VideosScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      {/* Thanh chuyển nhanh tối giản ở mép trên */}
+      {/* Thanh chuyển nhanh tối giản ở mép trên (vừa khít 1 hàng 360px) */}
       <View style={styles.topBar}>
         <View style={styles.catTabs}>
           <Pressable
             onPress={() => setCategory('calculator')}
             style={[styles.catTab, category === 'calculator' && styles.catTabActive]}
           >
-            <Text style={[styles.catTabText, category === 'calculator' && styles.catTabTextActive]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.catTabText, category === 'calculator' && styles.catTabTextActive]}
+            >
               Máy tính cầm tay
             </Text>
           </Pressable>
@@ -404,7 +463,10 @@ export default function VideosScreen() {
             onPress={() => setCategory('lesson')}
             style={[styles.catTab, category === 'lesson' && styles.catTabActive]}
           >
-            <Text style={[styles.catTabText, category === 'lesson' && styles.catTabTextActive]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.catTabText, category === 'lesson' && styles.catTabTextActive]}
+            >
               Bài giảng &amp; Chữa bài
             </Text>
           </Pressable>
@@ -413,7 +475,10 @@ export default function VideosScreen() {
           onPress={() => setSavedOnly((v) => !v)}
           style={[styles.savedChip, savedOnly && styles.savedChipActive]}
         >
-          <Text style={[styles.savedChipText, savedOnly && styles.savedChipTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.savedChipText, savedOnly && styles.savedChipTextActive]}
+          >
             🔖 {savedOnly ? 'Đã lưu' : 'Lưu'}
           </Text>
         </Pressable>
@@ -440,7 +505,13 @@ export default function VideosScreen() {
             ref={listRef}
             data={items}
             keyExtractor={(it) => it.key}
+            getItemLayout={(_, index) => ({
+              length: stageHeight,
+              offset: stageHeight * index,
+              index,
+            })}
             pagingEnabled
+            disableIntervalMomentum
             showsVerticalScrollIndicator={false}
             decelerationRate="fast"
             snapToInterval={stageHeight}
@@ -454,10 +525,12 @@ export default function VideosScreen() {
             }}
             onEndReachedThreshold={0.4}
             removeClippedSubviews
+            initialNumToRender={1}
             windowSize={3}
             maxToRenderPerBatch={2}
+            updateCellsBatchingPeriod={60}
             renderItem={({ item, index }) => {
-              const isCurrent = isFocused && index === activeIndex && !commentItem;
+              const isCurrent = isFocused && appActive && index === activeIndex && !commentItem;
               const rawUrl =
                 item.category === 'calculator'
                   ? model === '580'
@@ -524,7 +597,14 @@ export default function VideosScreen() {
                       mediaPlaybackRequiresUserAction={false}
                     />
                   ) : (
-                    <ActiveDirectVideo uri={resolvedUrl} active={isCurrent} muted={muted} />
+                    <ActiveDirectVideo
+                      key={`${item.key}-${resolvedUrl}`}
+                      uri={resolvedUrl}
+                      active={isCurrent}
+                      muted={muted}
+                      paused={paused}
+                      onTogglePause={() => setPaused((p) => !p)}
+                    />
                   )}
 
                   {/* Phủ thông tin tối giản góc dưới trái */}
@@ -602,25 +682,12 @@ export default function VideosScreen() {
                       <Text style={styles.railCount}>{item.commentCount}</Text>
                     </Pressable>
 
-                    {item.targetKind === 'casio_skill' && item.slug ? (
-                      <View style={styles.railBtn}>
-                        <ShareFrameButton
-                          type="casio"
-                          slug={item.slug}
-                          calc={model}
-                          title={item.title}
-                          compact
-                        />
-                        <Text style={styles.railCount}>Chia sẻ</Text>
+                    <Pressable style={styles.railBtn} onPress={() => void handleShareItem(item)}>
+                      <View style={styles.railIconCircle}>
+                        <Ionicons name="arrow-redo-outline" size={22} color="#FFFFFF" />
                       </View>
-                    ) : (
-                      <Pressable style={styles.railBtn} onPress={() => void handleShareLesson(item)}>
-                        <View style={styles.railIconCircle}>
-                          <Ionicons name="share-social-outline" size={21} color="#FFFFFF" />
-                        </View>
-                        <Text style={styles.railCount}>Chia sẻ</Text>
-                      </Pressable>
-                    )}
+                      <Text style={styles.railCount}>Chia sẻ</Text>
+                    </Pressable>
                   </View>
                 </View>
               );
@@ -666,46 +733,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    gap: 6,
     backgroundColor: '#0B0F14',
   },
   catTabs: {
     flexDirection: 'row',
+    flexShrink: 1,
     backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: 999,
-    padding: 3,
+    padding: 2.5,
     gap: 2,
   },
   catTab: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5.5,
     borderRadius: 999,
+    flexShrink: 1,
   },
   catTabActive: {
     backgroundColor: '#FFFFFF',
   },
   catTabText: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 12,
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 11.5,
     fontWeight: '700',
   },
   catTabTextActive: {
     color: '#0F172A',
   },
   savedChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5.5,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.12)',
+    flexShrink: 0,
   },
   savedChipActive: {
     backgroundColor: '#F59E0B',
   },
   savedChipText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
   },
   savedChipTextActive: {
@@ -725,6 +795,25 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: '#000000',
+  },
+  pauseOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  pauseCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(15,23,42,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingLeft: 4,
   },
   placeholderWrap: {
     flex: 1,

@@ -32,16 +32,18 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: ACCENT,
         tabBarInactiveTintColor: '#5F6C65',
+        tabBarAllowFontScaling: false,
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E1E6E3',
           height: 58 + bottomPad,
           paddingBottom: bottomPad,
-          paddingTop: 5,
+          paddingTop: 4,
         },
         tabBarLabelStyle: {
           fontSize: 10.5,
           fontWeight: '700',
+          marginBottom: 1,
         },
         tabBarItemStyle: {
           paddingHorizontal: 0,
@@ -56,10 +58,10 @@ export default function TabsLayout() {
         options={{
           title: 'Hôm nay',
           tabBarLabel: 'Hôm nay',
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'sunny' : 'sunny-outline'}
-              size={size}
+              size={22}
               color={typeof color === 'string' ? color : ACCENT}
             />
           ),
@@ -70,10 +72,10 @@ export default function TabsLayout() {
         options={{
           title: 'Hỏi liền',
           tabBarLabel: 'Hỏi liền',
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'}
-              size={size}
+              size={22}
               color={typeof color === 'string' ? color : ACCENT}
             />
           ),
@@ -85,10 +87,10 @@ export default function TabsLayout() {
           title: 'Video',
           tabBarLabel: 'Video',
           headerShown: false,
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'play-circle' : 'play-circle-outline'}
-              size={size}
+              size={22}
               color={typeof color === 'string' ? color : ACCENT}
             />
           ),
@@ -99,10 +101,10 @@ export default function TabsLayout() {
         options={{
           title: 'Trên lớp',
           tabBarLabel: 'Trên lớp',
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'school' : 'school-outline'}
-              size={size}
+              size={22}
               color={typeof color === 'string' ? color : ACCENT}
             />
           ),
@@ -113,10 +115,10 @@ export default function TabsLayout() {
         options={{
           title: 'Ôn tập',
           tabBarLabel: 'Ôn tập',
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'book' : 'book-outline'}
-              size={size}
+              size={22}
               color={typeof color === 'string' ? color : ACCENT}
             />
           ),
