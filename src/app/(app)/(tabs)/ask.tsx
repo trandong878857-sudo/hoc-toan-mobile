@@ -26,6 +26,7 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CasioGuideButton, CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent, normalizeFormulaSummaryTex } from '../../../components/MathContent';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
@@ -165,6 +166,7 @@ export default function QuickAskScreen() {
   const { token, student } = useAuth();
   const queryClient = useQueryClient();
   const casioInset = useCasioSheetInset();
+  const insets = useSafeAreaInsets();
 
   const [selectedThreadId, setSelectedThreadId] = useState<number | undefined>(undefined);
   const [draftThreadActive, setDraftThreadActive] = useState(false);
@@ -442,57 +444,65 @@ export default function QuickAskScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}
-    >
-      {/* Thanh trạng thái trên cùng: số lượt còn lại + lịch sử + hỏi bài mới */}
-      <View style={styles.topBar}>
-        <View style={styles.topLeft}>
-          {quota ? (
-            <View
-              style={[
-                styles.quotaBadge,
-                quota.remaining === 0 && styles.quotaBadgeEmpty,
-                quota.isPlus && quota.remaining > 0 && styles.quotaBadgePlus,
-              ]}
-            >
-              <Text
+    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.root}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}
+      >
+        {/* Thanh trạng thái trên cùng: 1 hàng ngang gọn cho màn 360px–390px */}
+        <View style={styles.topBar}>
+          <View style={styles.topLeft}>
+            {quota ? (
+              <View
                 style={[
-                  styles.quotaBadgeText,
-                  quota.remaining === 0 && styles.quotaBadgeTextEmpty,
-                  quota.isPlus && quota.remaining > 0 && styles.quotaBadgeTextPlus,
+                  styles.quotaBadge,
+                  quota.remaining === 0 && styles.quotaBadgeEmpty,
+                  quota.isPlus && quota.remaining > 0 && styles.quotaBadgePlus,
                 ]}
               >
-                {quota.isPlus ? '✨ Plus · ' : ''}Còn {quota.remaining}/{quota.limit} lượt
-              </Text>
-            </View>
-          ) : null}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.quotaBadgeText,
+                    quota.remaining === 0 && styles.quotaBadgeTextEmpty,
+                    quota.isPlus && quota.remaining > 0 && styles.quotaBadgeTextPlus,
+                  ]}
+                >
+                  {quota.isPlus ? '✨ ' : ''}Còn {quota.remaining}/{quota.limit}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.topActions}>
+            <CasioHeaderButton compact label="Máy tính" />
+            {threads.length > 0 ? (
+              <Pressable
+                onPress={() => setHistoryOpen((v) => !v)}
+                style={styles.topBtnSecondary}
+              >
+                <Text style={styles.topBtnSecondaryText} numberOfLines={1}>
+                  Lịch sử ({threads.length})
+                </Text>
+              </Pressable>
+            ) : null}
+            {messages.length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  setDraftThreadActive(true);
+                  setSelectedThreadId(undefined);
+                  setContextMeta(null);
+                  setHistoryOpen(false);
+                }}
+                style={styles.topBtnPrimary}
+              >
+                <Text style={styles.topBtnPrimaryText} numberOfLines={1}>
+                  + Mới
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-        <View style={styles.topActions}>
-          <CasioHeaderButton compact />
-          {threads.length > 0 ? (
-            <Pressable
-              onPress={() => setHistoryOpen((v) => !v)}
-              style={styles.topBtnSecondary}
-            >
-              <Text style={styles.topBtnSecondaryText}>🕒 ({threads.length})</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={() => {
-              setDraftThreadActive(true);
-              setSelectedThreadId(undefined);
-              setContextMeta(null);
-              setHistoryOpen(false);
-            }}
-            style={styles.topBtnPrimary}
-          >
-            <Text style={styles.topBtnPrimaryText}>＋ Mới</Text>
-          </Pressable>
-        </View>
-      </View>
 
       {historyOpen && threads.length > 0 ? (
         <ScrollView
@@ -586,16 +596,18 @@ export default function QuickAskScreen() {
           style={styles.feed}
           contentContainerStyle={[
             styles.feedContent,
-            casioInset > 0 && { paddingBottom: 20 + casioInset },
+            casioInset > 0 && { paddingBottom: 16 + casioInset },
           ]}
           keyboardShouldPersistTaps="handled"
+          bounces={false}
+          alwaysBounceVertical={false}
+          overScrollMode="never"
         >
           {messages.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyKicker}>💬 Gia sư Toán THPT &amp; ĐGNL</Text>
-              <Text style={styles.emptyTitle}>Em đang vướng câu Toán nào?</Text>
+              <Text style={styles.emptyTitle}>💬 Em đang vướng câu Toán nào?</Text>
               <Text style={styles.emptyDesc}>
-                Nhập chữ, bấm 📷 chụp (cắt gọn 1 câu) hoặc bấm 🎤 nói trực tiếp (tối đa 30 giây). Gia sư giải chi tiết từng bước và chốt công thức cần nhớ!
+                Nhập chữ, bấm 📷 chụp (cắt gọn 1 câu) hoặc bấm 🎤 nói tối đa 30 giây.
               </Text>
               <View style={styles.starters}>
                 {STARTER_PROMPTS.map((sample) => (
@@ -604,7 +616,9 @@ export default function QuickAskScreen() {
                     onPress={() => setText(sample)}
                     style={styles.starterChip}
                   >
-                    <Text style={styles.starterText}>{sample.replace(/\$/g, '')}</Text>
+                    <Text style={styles.starterText} numberOfLines={2}>
+                      {sample.replace(/\$/g, '')}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -729,7 +743,8 @@ export default function QuickAskScreen() {
           void queryClient.invalidateQueries({ queryKey: ['studentQuickAsk'] });
         }}
       />
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -739,42 +754,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    flexWrap: 'nowrap',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E3E8E4',
-    gap: 8,
+    gap: 6,
   },
-  topLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  topLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0 },
   quotaBadge: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: '#E3EFE9',
   },
   quotaBadgePlus: { backgroundColor: '#FEF3C7' },
   quotaBadgeEmpty: { backgroundColor: '#FEE2E2' },
-  quotaBadgeText: { fontSize: 12.5, fontWeight: '800', color: ACCENT },
+  quotaBadgeText: { fontSize: 11.5, fontWeight: '800', color: ACCENT },
   quotaBadgeTextPlus: { color: '#B45309' },
   quotaBadgeTextEmpty: { color: '#B91C1C' },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'nowrap',
+    flexShrink: 0,
+    gap: 5,
+  },
   topBtnSecondary: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: '#CBD6CF',
     backgroundColor: '#F7FAF8',
   },
-  topBtnSecondaryText: { fontSize: 12.5, fontWeight: '700', color: '#2B3A32' },
+  topBtnSecondaryText: { fontSize: 11.5, fontWeight: '700', color: '#2B3A32' },
   topBtnPrimary: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
     backgroundColor: ACCENT,
   },
-  topBtnPrimaryText: { fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
+  topBtnPrimaryText: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
 
   historyStrip: {
     flexGrow: 0,
@@ -832,39 +854,30 @@ const styles = StyleSheet.create({
   },
   plusBannerBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
 
-  centerState: { flex: 1, justifyContent: 'center', padding: 16 },
+  centerState: { flex: 1, justifyContent: 'center', padding: 14 },
   feed: { flex: 1 },
-  feedContent: { padding: 12, gap: 10, paddingBottom: 18 },
+  feedContent: { padding: 10, gap: 8, paddingBottom: 12 },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: CARD_BORDER,
-    padding: 16,
-    gap: 8,
+    padding: 12,
+    gap: 6,
     alignItems: 'center',
   },
-  emptyKicker: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: ACCENT,
-    backgroundColor: '#E3EFE9',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: '#141917', textAlign: 'center' },
-  emptyDesc: { fontSize: 13.5, color: '#56645C', textAlign: 'center', lineHeight: 20 },
-  starters: { width: '100%', gap: 7, marginTop: 4 },
+  emptyTitle: { fontSize: 15.5, fontWeight: '800', color: '#141917', textAlign: 'center' },
+  emptyDesc: { fontSize: 12.5, color: '#56645C', textAlign: 'center', lineHeight: 18 },
+  starters: { width: '100%', gap: 6, marginTop: 2 },
   starterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: 10,
     backgroundColor: '#F5F8F6',
     borderWidth: 1,
     borderColor: '#D6E0D9',
   },
-  starterText: { fontSize: 13, color: '#1F2D26', lineHeight: 19 },
+  starterText: { fontSize: 12.5, color: '#1F2D26', lineHeight: 17.5 },
 
   bubble: {
     width: '94%',

@@ -21,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { ShareFrameButton } from '../../../components/ShareFrameButton';
+import { formatMathPlainLabel } from '../../../components/MathContent';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import { ACCENT, LoadingState, errorMessage } from '../../../components/ui';
 import {
@@ -368,7 +369,7 @@ export default function VideosScreen() {
   const handleShareLesson = async (item: FeedVideoItem) => {
     const url = `https://hocgihocdi.online${item.sharePath}`;
     try {
-      await Share.share({ message: `${item.title}\n${url}`, url });
+      await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
     } catch {
       // ignore
     }
@@ -469,7 +470,7 @@ export default function VideosScreen() {
                   {item.locked ? (
                     <View style={styles.lockedWrap}>
                       <Text style={styles.reasonPill}>⚡ Chuyên đề Thực chiến Plus</Text>
-                      <Text style={styles.lockedTitle}>{item.title}</Text>
+                      <Text style={styles.lockedTitle}>{formatMathPlainLabel(item.title)}</Text>
                       <Text style={styles.lockedSub}>{item.subtitle}</Text>
                       {remainingUnlocks > 0 && item.slug ? (
                         <Pressable
@@ -500,7 +501,7 @@ export default function VideosScreen() {
                     <View style={styles.placeholderWrap}>
                       <Ionicons name="play-circle-outline" size={44} color="#94A3B8" />
                       <Text style={styles.placeholderTitle} numberOfLines={2}>
-                        {item.title}
+                        {formatMathPlainLabel(item.title)}
                       </Text>
                     </View>
                   ) : yt ? (
@@ -549,7 +550,7 @@ export default function VideosScreen() {
                       ) : null}
                     </View>
                     <Text style={styles.slideTitle} numberOfLines={2}>
-                      {item.title}
+                      {formatMathPlainLabel(item.title)}
                     </Text>
                     {item.subtitle ? (
                       <Text style={styles.slideSub} numberOfLines={1}>

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CasioStepsChips } from '../../../components/CasioSkillComponents';
-import { MathContent } from '../../../components/MathContent';
+import { formatMathPlainLabel, MathContent } from '../../../components/MathContent';
 import { ShareFrameButton } from '../../../components/ShareFrameButton';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import { VideoPlayer } from '../../../components/VideoPlayer';
@@ -167,7 +167,7 @@ export default function SharedFrameScreen() {
               />
             </View>
 
-            <Text style={styles.title}>{data.title}</Text>
+            <Text style={styles.title}>{formatMathPlainLabel(data.title)}</Text>
 
             {data.sharedStemTex ? <MathContent tex={data.sharedStemTex} /> : null}
             {data.stem ? (

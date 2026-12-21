@@ -17,7 +17,7 @@ import {
   useCasioEnabled,
   type CasioModel,
 } from '../lib/casioControl';
-import { MathContent } from './MathContent';
+import { formatMathPlainLabel, MathContent } from './MathContent';
 import { ACCENT } from './PrimaryButton';
 import { ShareFrameButton } from './ShareFrameButton';
 import { VideoPlayer } from './VideoPlayer';
@@ -243,7 +243,7 @@ export function CasioSkillReferenceStrip({ skillCodes }: { skillCodes?: string[]
               onPress={() => setActiveCode(skill.code)}
               style={({ pressed }) => [styles.refChip, pressed && styles.pressed]}
             >
-              <Text style={styles.refChipText}>{skill.title} →</Text>
+              <Text style={styles.refChipText}>{formatMathPlainLabel(skill.title)} →</Text>
             </Pressable>
           ))}
         </View>
@@ -260,7 +260,7 @@ export function CasioSkillReferenceStrip({ skillCodes }: { skillCodes?: string[]
               <Text style={styles.modalTopic}>
                 {activeSkill?.topic}{activeSkill?.badge ? ` · ${activeSkill.badge}` : ''}
               </Text>
-              <Text style={styles.modalTitle}>{activeSkill?.title}</Text>
+              <Text style={styles.modalTitle}>{formatMathPlainLabel(activeSkill?.title)}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {activeSkill ? (
@@ -419,7 +419,7 @@ export function CasioTwinVideoCard({ item }: { item: CasioTwinVideoItem }) {
         </View>
       </View>
 
-      <Text style={styles.twinTitle}>{item.title}</Text>
+      <Text style={styles.twinTitle}>{formatMathPlainLabel(item.title)}</Text>
 
       {playing && activeUrl ? (
         <View style={{ marginVertical: 4 }}>
@@ -1050,7 +1050,7 @@ export function StudentCasioVideoHub({
                   />
                 </View>
 
-                <Text style={styles.hubCardTitle}>{skill.title}</Text>
+                <Text style={styles.hubCardTitle}>{formatMathPlainLabel(skill.title)}</Text>
 
                 {skill.locked ? (
                   <View style={styles.lockedBox}>
@@ -1134,7 +1134,7 @@ export function StudentCasioVideoHub({
               <Text style={styles.modalTopic}>
                 {activeSkill?.topic}{activeSkill?.badge ? ` · ${activeSkill.badge}` : ''}
               </Text>
-              <Text style={styles.modalTitle}>{activeSkill?.title}</Text>
+              <Text style={styles.modalTitle}>{formatMathPlainLabel(activeSkill?.title)}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               {activeSkill ? (

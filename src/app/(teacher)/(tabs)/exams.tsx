@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   Share,
@@ -236,13 +237,10 @@ export default function TeacherExamsScreen() {
       });
       return { token: created.token, title: exam.title };
     },
-    onSuccess: async ({ token, title }) => {
+    onSuccess: async ({ token }) => {
       const url = `${PUBLIC_ORIGIN}/?thi=${encodeURIComponent(token)}`;
       try {
-        await Share.share({
-          title: `Link thi: ${title}`,
-          message: `Đề thi: ${title}\nLàm bài online tại: ${url}`,
-        });
+        await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
       } catch {
         Alert.alert('Link thi online', url);
       }

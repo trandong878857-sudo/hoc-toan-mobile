@@ -89,6 +89,80 @@ const FORMULA_MATH_FUNCS = new Set([
   'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'exp', 'det',
 ]);
 
+const ESCAPED_NL_RE =
+  /(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
+
+/**
+ * Chuẩn hóa chuỗi literal `\n` / `\r\n` (escaped newline từ JSON/AI) thành ký tự xuống dòng thật
+ * TRƯỚC KHI tách biểu thức KaTeX. Bảo toàn mọi lệnh LaTeX bắt đầu bằng `\n`
+ * như `\neq`, `\nu`, `\nabla`, `\notin`, `\newline`, `\ni`, `\neg`, `\natural`,...
+ */
+export function normalizeEscapedNewlines(raw: string): string {
+  let s = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\\r\\n/g, '\n');
+  let prev = '';
+  while (s !== prev) {
+    prev = s;
+    s = s.replace(ESCAPED_NL_RE, '$1\n');
+  }
+  return s;
+}
+
+/**
+ * Làm sạch chuỗi tiêu đề có dính mã LaTeX (`\vec{u}`, `\lim`, `$x^2$`, ...)
+ * để hiển thị gọn đẹp trên các thành phần `<Text>` thuần của React Native.
+ */
+export function formatMathPlainLabel(raw: string | null | undefined): string {
+  const base = normalizeEscapedNewlines(String(raw ?? '')).trim();
+  if (!base) return '';
+  let out = base
+    .replace(/\$\$/g, '')
+    .replace(/(^|[^\\])\$/g, '$1')
+    .replace(/\\\$/g, '$')
+    .replace(/\\text\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathrm\{([^{}]*)\}/g, '$1')
+    .replace(/\\operatorname\{([^{}]*)\}/g, '$1')
+    .replace(/\\textbf\{([^{}]*)\}/g, '$1')
+    .replace(/\\textit\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathbb\{R\}/g, 'ℝ')
+    .replace(/\\mathbb\{N\}/g, 'ℕ')
+    .replace(/\\mathbb\{Z\}/g, 'ℤ')
+    .replace(/\\mathbb\{Q\}/g, 'ℚ')
+    .replace(/\\mathbb\{C\}/g, 'ℂ')
+    .replace(/\\vec\{([A-Za-z])\}/g, '$1\u20D7')
+    .replace(/\\vec\{([^{}]+)\}/g, 'vectơ $1')
+    .replace(/\\overrightarrow\{([^{}]+)\}/g, 'vectơ $1')
+    .replace(/\\lim(?:\s*\\limits)?(?![A-Za-z])/g, 'lim')
+    .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
+    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
+    .replace(/\\sigma_x/g, 'σx')
+    .replace(/\\bar\{x\}/g, 'x̄')
+    .replace(/\\cdot(?![A-Za-z])/g, '·')
+    .replace(/\\times(?![A-Za-z])/g, '×')
+    .replace(/\\div(?![A-Za-z])/g, '÷')
+    .replace(/\\le(?![A-Za-z])/g, '≤')
+    .replace(/\\ge(?![A-Za-z])/g, '≥')
+    .replace(/\\ne(?![A-Za-z])/g, '≠')
+    .replace(/\\pm(?![A-Za-z])/g, '±')
+    .replace(/\\infty(?![A-Za-z])/g, '∞')
+    .replace(/\\pi(?![A-Za-z])/g, 'π')
+    .replace(/\\alpha(?![A-Za-z])/g, 'α')
+    .replace(/\\beta(?![A-Za-z])/g, 'β')
+    .replace(/\\Delta(?![A-Za-z])/g, 'Δ')
+    .replace(/\\Leftrightarrow(?![A-Za-z])/g, '⇔')
+    .replace(/\\Rightarrow(?![A-Za-z])/g, '⇒')
+    .replace(/\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z])/g, '→')
+    .replace(/\\(?:left|right)(?![A-Za-z])\s*[.|]?/g, '')
+    .replace(/\\(?:q?quad)(?![A-Za-z])/g, ' ')
+    .replace(/\\l?dots(?![A-Za-z])/g, '…')
+    .replace(/\\([&%_#])/g, '$1')
+    .replace(/\^2(?![0-9])/g, '²')
+    .replace(/\^3(?![0-9])/g, '³')
+    .replace(/\{([^{}]+)\}/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return out;
+}
+
 /**
  * Chuẩn hóa chuỗi "Công thức cần nhớ" (`formulaSummaryTex`):
  * Nếu một dòng công thức chỉ bọc `$` một phần
@@ -97,7 +171,7 @@ const FORMULA_MATH_FUNCS = new Set([
  * tự động gộp và bọc trọn `$...$` để KaTeX vẽ liền mạch 100%.
  */
 export function normalizeFormulaSummaryTex(raw: string): string {
-  const trimmed = String(raw ?? '').trim();
+  const trimmed = normalizeEscapedNewlines(String(raw ?? '')).trim();
   if (!trimmed) return '';
   return trimmed
     .split('\n')
@@ -125,6 +199,16 @@ export function normalizeFormulaSummaryTex(raw: string): string {
 // đổi thành URL tuyệt đối trước khi chèn vào HTML.
 export const RENDER_JS = String.raw`
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+var ESCAPED_NL_RE=/(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
+function normalizeEscapedNewlines(raw){
+  var s=String(raw||'').replace(/\r\n?/g,'\n').replace(/\\r\\n/g,'\n');
+  var prev='';
+  while(s!==prev){
+    prev=s;
+    s=s.replace(ESCAPED_NL_RE,'$1\n');
+  }
+  return s;
+}
 function mediaUrl(u){
   if(/^(https?:|data:|blob:|\/\/)/i.test(u))return u;
   return 'https://hocgihocdi.online'+(u.charAt(0)==='/'?'':'/')+u;
@@ -149,7 +233,8 @@ function stripDapAn(s){
   return out;
 }
 function sanitizeMathForKatex(raw){
-  var out=String(raw||'')
+  var out=normalizeEscapedNewlines(raw)
+    .replace(ESCAPED_NL_RE,'$1 ')
     .replace(/\u2022/g,' \\cdot ')
     .replace(/\u00d7/g,' \\times ')
     .replace(/\u00f7/g,' \\div ')
@@ -398,7 +483,7 @@ function renderPlainChunkHtml(value){
   return out;
 }
 function inlineHtml(s){
-  s=balanceDollars(s);
+  s=balanceDollars(normalizeEscapedNewlines(s));
   var out='',plainBuf='',i=0;
   function flushPlain(){if(plainBuf){out+=renderPlainChunkHtml(plainBuf);plainBuf='';}}
   while(i<s.length){
@@ -453,7 +538,7 @@ function tabularHtml(block){
   return html+'</table>';
 }
 function texHtml(tex,tikzUrls){
-  var s=stripDapAn(tex||'');
+  var s=stripDapAn(normalizeEscapedNewlines(tex||''));
   s=s.replace(/\\begin\{center\}|\\end\{center\}|\\centering|\\small|\\footnotesize|\\normalsize|\\large/g,'');
   var parts=[],last=0,m;
   var re=/\\begin\{tabular\}[\s\S]*?\\end\{tabular\}/g;
@@ -574,9 +659,11 @@ export function MathContent({ tex, sections, onSelectOption, autoHeight, style }
     const raw: MathSection[] = sections ?? [{ id: 'main', tex: tex ?? '' }];
     const preparedSections = raw.map((sec) => ({
       ...sec,
-      tex: extractTikz(sec.tex, list),
-      options: sec.options?.map((o) => extractTikz(o, list)),
-      explanationTex: sec.explanationTex ? extractTikz(sec.explanationTex, list) : undefined,
+      tex: extractTikz(normalizeEscapedNewlines(sec.tex), list),
+      options: sec.options?.map((o) => extractTikz(normalizeEscapedNewlines(o), list)),
+      explanationTex: sec.explanationTex
+        ? extractTikz(normalizeEscapedNewlines(sec.explanationTex), list)
+        : undefined,
     }));
     return { prepared: preparedSections, codes: list };
   }, [tex, sections]);

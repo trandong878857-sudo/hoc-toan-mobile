@@ -461,14 +461,18 @@ export default function TeacherShuffleScreen() {
     updateAnswer(partKey, qIdx, filled.join(''));
   };
 
+  const isZeroCredits = Boolean(
+    status && !status.isOwner && status.billingEnabled !== false && status.credits <= 0,
+  );
+
   const handleRunShuffle = async () => {
     if (!analysis) return;
-    if (mode === 'tex' && !texConfirmed) {
-      Alert.alert('Xác nhận đáp án', 'Hãy bật công tắc xác nhận bạn đã kiểm tra đề LaTeX và khóa đáp án trước khi trộn.');
+    if (isZeroCredits) {
+      void openPayModal();
       return;
     }
-    if (status && !status.isOwner && status.billingEnabled !== false && status.credits <= 0) {
-      void openPayModal();
+    if (mode === 'tex' && !texConfirmed) {
+      Alert.alert('Xác nhận đáp án', 'Hãy bật công tắc xác nhận bạn đã kiểm tra đề LaTeX và khóa đáp án trước khi trộn.');
       return;
     }
     const maxAllowed = status?.maxVersionsAllowed ?? 4;
@@ -1159,9 +1163,15 @@ export default function TeacherShuffleScreen() {
           </View>
 
           <PrimaryButton
-            title={shuffling ? 'Đang trộn đề…' : 'Gửi máy trộn (Miễn phí xem trước)'}
+            title={
+              shuffling
+                ? 'Đang trộn đề…'
+                : isZeroCredits
+                  ? `💳 Nạp lượt (${formatVnd(packages[0]?.amountVnd ?? 10_000)}) & Trộn đề`
+                  : 'Gửi máy trộn (Miễn phí xem trước)'
+            }
             onPress={() => void handleRunShuffle()}
-            disabled={shuffling || analyzing || (mode === 'tex' && !texConfirmed)}
+            disabled={shuffling || analyzing || (!isZeroCredits && mode === 'tex' && !texConfirmed)}
           />
         </Card>
       ) : null}
@@ -1183,7 +1193,7 @@ export default function TeacherShuffleScreen() {
                   ? `⬇ Tải trọn bộ ${shuffleRes.count} mã đề (.zip)`
                   : (status?.credits ?? 0) > 0
                     ? '🔓 Mở khóa & Tải trọn bộ (.zip) — 1 lượt'
-                    : '💳 Nạp 10.000đ Mở khóa & Tải trọn bộ (.zip)'
+                    : `💳 Nạp ${formatVnd(packages[0]?.amountVnd ?? 10_000)} Mở khóa & Tải trọn bộ (.zip)`
               }
               onPress={() => void handleUnlockAndOpenUrl(shuffleRes.zip ?? '')}
               disabled={unlocking}

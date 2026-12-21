@@ -571,9 +571,14 @@ export function CasioBottomSheet() {
   currentHeightRef.current = visibleHeight;
 
   // Đồng bộ chiều cao thực đang hiển thị ra ngoài để các ScrollView đề bài tự cộng paddingBottom
+  // (ở trạng thái thu gọn dạng viên thuốc nổi góc dưới trái thì không cần đẩy đáy trang)
   useEffect(() => {
-    setCasioSheetInset(enabled ? visibleHeight : 0);
-  }, [enabled, visibleHeight]);
+    const activeDrawerHeight =
+      enabled && (dragHeight !== null || (snap !== 'closed' && snap !== 'mini'))
+        ? visibleHeight
+        : 0;
+    setCasioSheetInset(activeDrawerHeight);
+  }, [enabled, dragHeight, snap, visibleHeight]);
 
   useEffect(() => {
     return () => {
@@ -865,11 +870,17 @@ export function CasioBottomSheet() {
 
   return (
     <View style={styles.overlayRoot} pointerEvents="box-none">
-      {/* Thanh nổi 44px sát đáy khi thu gọn (chạm 1 lần mở lại ngay, không phá kích thước WebView) */}
+      {/* Viên thuốc nổi góc dưới TRÁI (cao trên thanh Tab đáy & tránh nút nổi bên phải) */}
       {isMini ? (
         <View
           {...headerPanResponder.panHandlers}
-          style={[styles.floatingMiniSheet, { height: miniHeight, paddingBottom: bottomInset }]}
+          style={[
+            styles.floatingMiniSheet,
+            {
+              bottom: bottomInset + 68,
+              maxWidth: Math.min(238, windowWidth - 84),
+            },
+          ]}
         >
           <Pressable
             style={styles.miniExpandArea}
@@ -878,19 +889,19 @@ export function CasioBottomSheet() {
               setSnap('standard');
             }}
           >
-            <Ionicons name="calculator" size={17} color={ACCENT} />
+            <Ionicons name="calculator" size={16} color={ACCENT} />
             <Text style={styles.miniBarText} numberOfLines={1}>
-              Casio {CASIO_URLS[model].label} · Chạm mở lại
+              Casio {model === '580' ? '580' : '880'} · Mở
             </Text>
-            <Ionicons name="chevron-up" size={18} color={ACCENT} />
+            <Ionicons name="chevron-up" size={16} color={ACCENT} />
           </Pressable>
           <Pressable
             hitSlop={8}
-            style={styles.iconBtn}
+            style={styles.miniCloseBtn}
             onPress={() => setSnap('closed')}
             accessibilityLabel="Đóng máy tính Casio"
           >
-            <Ionicons name="close" size={16} color="#4A5750" />
+            <Ionicons name="close" size={14} color="#4A5750" />
           </Pressable>
         </View>
       ) : null}
@@ -1187,25 +1198,31 @@ const styles = StyleSheet.create({
   },
   floatingMiniSheet: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    left: 12,
+    height: 42,
     zIndex: 1001,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingLeft: 12,
+    paddingRight: 6,
     backgroundColor: '#F4F7F5',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderTopWidth: 1.5,
-    borderColor: '#A9D3BC',
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#0B6B4F',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.14,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
     shadowRadius: 8,
-    elevation: 16,
-    gap: 8,
+    elevation: 12,
+    gap: 6,
+  },
+  miniCloseBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#E6EFEA',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sheet: {
     width: '100%',
@@ -1397,16 +1414,16 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   miniExpandArea: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 5,
+    flexShrink: 1,
   },
   miniBarText: {
-    flex: 1,
     fontSize: 12.5,
     fontWeight: '800',
     color: ACCENT,
+    flexShrink: 1,
   },
   guideBanner: {
     flexDirection: 'row',
