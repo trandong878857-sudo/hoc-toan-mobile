@@ -467,13 +467,14 @@ export default function TeacherShuffleScreen() {
       Alert.alert('Xác nhận đáp án', 'Hãy bật công tắc xác nhận bạn đã kiểm tra đề LaTeX và khóa đáp án trước khi trộn.');
       return;
     }
+    if (status && !status.isOwner && status.billingEnabled !== false && status.credits <= 0) {
+      void openPayModal();
+      return;
+    }
     const maxAllowed = status?.maxVersionsAllowed ?? 4;
     const reqVersions = Math.max(1, Math.floor(Number(numVersions) || 1));
     if (reqVersions > maxAllowed) {
-      Alert.alert(
-        'Vượt số mã đề gói hiện tại',
-        `Tài khoản hiện trộn tối đa ${maxAllowed} mã đề/lần. Hãy nạp gói lượt (từ 10.000đ) để mở khóa tới 50 mã đề/lần.`,
-      );
+      void openPayModal();
       return;
     }
 
@@ -567,6 +568,11 @@ export default function TeacherShuffleScreen() {
     const fullUrl = buildShuffleFileUrl(rawPath, creds, isTexJob ? undefined : shuffleRes.job_id);
     if (jobUnlocked || status?.isOwner || status?.billingEnabled === false) {
       await Linking.openURL(fullUrl);
+      return;
+    }
+    if ((status?.credits ?? 0) <= 0) {
+      pendingUrlRef.current = fullUrl;
+      void openPayModal();
       return;
     }
     setUnlocking(true);
