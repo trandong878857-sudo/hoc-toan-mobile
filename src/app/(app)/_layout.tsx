@@ -21,6 +21,7 @@ export default function AppGroupLayout() {
       <Stack.Screen name="video/[id]" options={{ title: 'Video', orientation: 'all' }} />
       <Stack.Screen name="onboarding" options={{ title: 'Hồ sơ học tập', headerBackVisible: false }} />
       <Stack.Screen name="join-class" options={{ title: 'Vào lớp' }} />
+      <Stack.Screen name="quick-ask" options={{ title: 'Hỏi liền Gia sư AI' }} />
     </Stack>
   );
 }

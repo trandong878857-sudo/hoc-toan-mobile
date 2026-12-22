@@ -1,3 +1,4 @@
+import { MobileLibrarySortFilterBar } from '../../../components/MobileLibrarySortFilterBar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -364,6 +365,7 @@ export default function TeacherExamsScreen() {
   if (!teacherAuth) {
     return (
       <Screen tab keyboard>
+      <MobileLibrarySortFilterBar />
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>
     );

@@ -1,3 +1,4 @@
+import { applyMobileLibraryPrefsToResponse, getMobileBankVideoFilter } from './todaySyncApi';
 // Client gọi API server Học Toán Online: một endpoint duy nhất POST /actions.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // Body {action, args, actionCallId}, header x-request-id. Retry tối đa 3 lần
@@ -158,7 +159,7 @@ export async function callAction<T>(
   const canRetryNetwork = opts?.retryOnNetworkError ?? false;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), /scan|paper|socratic|ai|diagnos|hint/i.test(action) ? AI_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), /scan|paper|socratic|ai|diagnos|hint|quick|tutor/i.test(action) ? AI_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     const onExternalAbort = () => controller.abort();
     opts?.signal?.addEventListener('abort', onExternalAbort);
     if (opts?.signal?.aborted) controller.abort();
@@ -765,11 +766,13 @@ export async function listExamLibrary(
 ): Promise<ExamLibraryListResponse> {
   // Tải 1 lần để lọc cục bộ ở client. limit lớn vì server mặc định
   // phân trang học sinh 12 đề/trang (không gửi limit chỉ nhận 12 đề).
-  return callAction<ExamLibraryListResponse>(
+  /* MOBILE_LIB_PREFS_PIPE */
+  const raw = await callAction<ExamLibraryListResponse>(
     'listExamLibrary',
     { sessionToken, limit: 1000, offset: 0 },
     { retryOnNetworkError: true, signal },
   );
+  return applyMobileLibraryPrefsToResponse(raw);
 }
 
 /** Danh sách công khai cho khách chưa đăng nhập: chỉ trả các đề đã xuất bản và được Admin duyệt Công khai. */
@@ -2007,6 +2010,7 @@ export async function recordTabSwitch(input: {
 }
 
 export type AttemptResultItem = {
+  solutionVideo?: { videoId: number; title: string; streamUrl: string; inheritedFromOriginal?: boolean } | null;
   questionId: number;
   correct: boolean | null;
   pointsHundredths?: number;
@@ -2810,7 +2814,7 @@ export async function listQuestionBank(
 ): Promise<QuestionBankResponse> {
   return callAction<QuestionBankResponse>(
     'listQuestionBank',
-    { ...creds, ...input },
+    { hasSolutionVideo: getMobileBankVideoFilter(), ...creds, ...input },
     { retryOnNetworkError: true, signal },
   );
 }
@@ -2967,11 +2971,12 @@ export async function listExamLibraryTeacher(
   teacherToken: string | undefined,
   signal?: AbortSignal,
 ): Promise<ExamLibraryListResponse> {
-  return callAction<ExamLibraryListResponse>(
+  const raw = await callAction<ExamLibraryListResponse>(
     'listExamLibrary',
-    teacherToken ? { teacherToken } : {},
+    teacherToken ? { teacherToken, limit: 1000, offset: 0 } : { limit: 1000, offset: 0 },
     { retryOnNetworkError: true, signal },
   );
+  return applyMobileLibraryPrefsToResponse(raw);
 }
 
 export async function getExamLibraryItemTeacher(
@@ -4037,6 +4042,7 @@ export async function askQuickMathTutor(input: {
   contextKind?: 'general' | 'bank' | 'library' | 'lesson';
   contextId?: number;
   contextLabel?: string;
+  askMode?: 'concept' | 'step_by_step' | 'hard_trap' | 'check_one_question';
 }): Promise<AskQuickMathTutorResult> {
   const { sessionToken, accessCode, ...rest } = input;
   return callAction<AskQuickMathTutorResult>('askQuickMathTutor', {

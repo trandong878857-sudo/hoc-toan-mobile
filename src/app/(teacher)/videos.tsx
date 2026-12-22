@@ -1,8 +1,17 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CasioTwinVideoCard } from '../../components/CasioSkillComponents';
-import { VideoPlayer } from '../../components/VideoPlayer';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   ACCENT,
   Card,
@@ -13,309 +22,376 @@ import {
   LoadingState,
   PrimaryButton,
   Screen,
-  SectionTitle,
   errorMessage,
 } from '../../components/ui';
 import {
   deleteSolutionVideo,
   listSolutionVideosTeacher,
+  resolveMediaUrl,
   saveSolutionVideo,
   type SolutionVideo,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
-const KIND_OPTIONS: { value: SolutionVideo['kind']; label: string }[] = [
-  { value: 'solution', label: 'Chữa bài' },
-  { value: 'lesson', label: 'Bài giảng' },
-  { value: 'exam_prep', label: 'Ôn thi' },
-  { value: 'vact', label: 'V-ACT' },
-];
+type VideoViewMode = 'row' | 'grid';
+const VIEW_KEY = 'ht-mobile-videos-view-mode';
 
-// Kho video: danh sách, xem thử, thêm/sửa/xóa video bằng link.
-export default function TeacherVideosScreen() {
+const KIND_LABELS: Record<SolutionVideo['kind'], string> = {
+  lesson: 'Bài giảng SGK',
+  solution: 'Chữa câu hỏi',
+  exam_prep: 'Luyện đề',
+  vact: 'ĐGNL / V-ACT',
+};
+
+export default function TeacherVideosMobileScreen() {
   const { teacherAuth } = useAuth();
   const queryClient = useQueryClient();
   const creds = teacherAuth?.creds ?? {};
-  const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
-  const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
 
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<SolutionVideo['kind']>('solution');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [summary, setSummary] = useState('');
-  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
-  const [playingId, setPlayingId] = useState<number | null>(null);
-  const [playingCourseLessonId, setPlayingCourseLessonId] = useState<number | null>(null);
-  const [categoryTab, setCategoryTab] = useState<'all' | 'casio' | 'solution' | 'lesson'>('all');
-  // Giữ nguyên các trường không sửa trên mobile để không bị xóa khi lưu.
-  const [keptFields, setKeptFields] = useState<{ track: string; questionTex: string; bankQuestionId: number | null }>({ track: '', questionTex: '', bankQuestionId: null });
+  const [viewMode, setViewMode] = useState<VideoViewMode>('row');
+  const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<'all' | SolutionVideo['kind']>('all');
+  const [gradeFilter, setGradeFilter] = useState<'all' | '10' | '11' | '12'>('all');
 
-  const videos = useQuery({
-    queryKey: ['teacherVideos', scope],
-    queryFn: ({ signal }) => listSolutionVideosTeacher(teacherToken, signal),
-    enabled: Boolean(teacherAuth),
-    staleTime: 60_000,
-  });
+  const [editing, setEditing] = useState<Partial<SolutionVideo> | null>(null);
+  const [formTitle, setFormTitle] = useState('');
+  const [formUrl, setFormUrl] = useState('');
+  const [formSummary, setFormSummary] = useState('');
+  const [formKind, setFormKind] = useState<SolutionVideo['kind']>('solution');
+  const [formVisibility, setFormVisibility] = useState<'public' | 'private'>('public');
+  const [formBankQId, setFormBankQId] = useState('');
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['teacherVideos', scope] });
-  const onError = (titleText: string) => (err: unknown) => Alert.alert(titleText, errorMessage(err));
+  useEffect(() => {
+    void AsyncStorage.getItem(VIEW_KEY)
+      .then((v) => {
+        if (v === 'row' || v === 'grid') setViewMode(v);
+      })
+      .catch(() => undefined);
+  }, []);
 
-  const resetForm = () => {
-    setEditingId(null);
-    setTitle('');
-    setKind('solution');
-    setVideoUrl('');
-    setSummary('');
-    setVisibility('public');
-    setKeptFields({ track: '', questionTex: '', bankQuestionId: null });
+  const changeView = (next: VideoViewMode) => {
+    setViewMode(next);
+    void AsyncStorage.setItem(VIEW_KEY, next).catch(() => undefined);
   };
 
-  const save = useMutation({
+  const videosQuery = useQuery({
+    queryKey: ['mobile-teacher-videos', teacherAuth?.kind],
+    queryFn: ({ signal }) => listSolutionVideosTeacher(creds.teacherToken, signal),
+    enabled: Boolean(teacherAuth),
+  });
+
+  const saveMut = useMutation({
     mutationFn: () =>
       saveSolutionVideo(creds, {
-        id: editingId ?? undefined,
-        title: title.trim(),
-        kind,
-        summary: summary.trim(),
-        visibility,
-        track: keptFields.track,
-        questionTex: keptFields.questionTex,
-        bankQuestionId: keptFields.bankQuestionId,
-        videoUrl: videoUrl.trim() || undefined,
+        id: editing?.id,
+        title: formTitle.trim(),
+        kind: formKind,
+        summary: formSummary.trim(),
+        visibility: formVisibility,
+        videoUrl: formUrl.trim() || undefined,
+        bankQuestionId: formBankQId.trim() ? Number(formBankQId.trim()) : null,
       }),
     onSuccess: async () => {
-      resetForm();
-      await invalidate();
+      setEditing(null);
+      await queryClient.invalidateQueries({ queryKey: ['mobile-teacher-videos'] });
       Alert.alert('Đã lưu video', 'Kho video đã được cập nhật.');
     },
-    onError: onError('Chưa lưu được video'),
-  });
-  const remove = useMutation({
-    mutationFn: (id: number) => deleteSolutionVideo(creds, id),
-    onSuccess: invalidate,
-    onError: onError('Chưa xóa được video'),
+    onError: (err) => Alert.alert('Không lưu được video', errorMessage(err)),
   });
 
-  const startEdit = (video: SolutionVideo) => {
-    setEditingId(video.id);
-    setTitle(video.title);
-    setKind(video.kind);
-    setSummary(video.summary);
-    setVisibility(video.visibility);
-    // URL hiện tại có thể là link ký hết hạn — để trống nghĩa là giữ nguyên.
-    setVideoUrl('');
-    setKeptFields({ track: video.track, questionTex: video.questionTex, bankQuestionId: video.bankQuestionId });
+  const deleteMut = useMutation({
+    mutationFn: (id: number) => deleteSolutionVideo(creds, id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['mobile-teacher-videos'] });
+    },
+    onError: (err) => Alert.alert('Không xóa được video', errorMessage(err)),
+  });
+
+  const openEditor = (v?: SolutionVideo) => {
+    setEditing(v ?? {});
+    setFormTitle(v?.title ?? '');
+    setFormUrl(v?.url ?? '');
+    setFormSummary(v?.summary ?? '');
+    setFormKind(v?.kind ?? 'solution');
+    setFormVisibility(v?.visibility ?? 'public');
+    setFormBankQId(v?.bankQuestionId ? String(v.bankQuestionId) : '');
   };
+
+  const openPreview = (v: SolutionVideo) => {
+    const resolved = resolveMediaUrl(v.url);
+    if (!resolved) {
+      Alert.alert('Chưa có đường dẫn phát', 'Video này chưa có URL tệp phát.');
+      return;
+    }
+    void Linking.openURL(resolved).catch(() =>
+      Alert.alert('Không mở được trình phát', resolved),
+    );
+  };
+
+  const confirmDelete = (v: SolutionVideo) => {
+    Alert.alert('Xóa video này?', v.title, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => deleteMut.mutate(v.id) },
+    ]);
+  };
+
+  const allVideos = videosQuery.data?.videos ?? [];
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allVideos.filter((v) => {
+      if (kindFilter !== 'all' && v.kind !== kindFilter) return false;
+      if (gradeFilter !== 'all' && !(v.grade ?? '').includes(gradeFilter)) return false;
+      if (q) {
+        const hay = `${v.title} ${v.lessonTitle ?? ''} ${v.track ?? ''} #${v.id} ${v.bankQuestionId ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allVideos, search, kindFilter, gradeFilter]);
 
   if (!teacherAuth) {
     return (
-      <Screen header keyboard>
+      <Screen header>
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>
     );
   }
 
-  const solList = videos.data?.videos ?? [];
-  const casioList = videos.data?.casioVideos ?? [];
-  const courseLessonList = videos.data?.courseLessonVideos ?? [];
-  const casioClipCount =
-    videos.data?.casioClipCount ??
-    casioList.reduce((sum, item) => sum + (item.video580Url ? 1 : 0) + (item.video880Url ? 1 : 0), 0);
-  const totalVideoCount =
-    videos.data?.totalVideoCount ?? solList.length + courseLessonList.length + casioClipCount;
-  const solutionCount = solList.filter((v) => v.kind === 'solution').length;
-  const lessonCount = solList.filter((v) => v.kind !== 'solution').length + courseLessonList.length;
-
-  const filteredSol = solList.filter((v) => {
-    if (categoryTab === 'casio') return false;
-    if (categoryTab === 'solution') return v.kind === 'solution';
-    if (categoryTab === 'lesson') return v.kind !== 'solution';
-    return true;
-  });
-  const showCasio = categoryTab === 'all' || categoryTab === 'casio';
-  const showCourseLessons = categoryTab === 'all' || categoryTab === 'lesson';
-  const hasAnyVisible =
-    (showCasio && casioList.length > 0) ||
-    (showCourseLessons && courseLessonList.length > 0) ||
-    filteredSol.length > 0;
-
   return (
     <Screen
       header
-      keyboard
-      refreshing={videos.isRefetching}
-      onRefresh={() => void videos.refetch()}
+      refreshing={videosQuery.isRefetching}
+      onRefresh={() => {
+        void videosQuery.refetch();
+      }}
     >
-      <SectionTitle>Kho video ({totalVideoCount})</SectionTitle>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-        <Chip label={`Tất cả (${totalVideoCount})`} active={categoryTab === 'all'} onPress={() => setCategoryTab('all')} />
-        <Chip label={`🧮 Casio 580 & 880 (${casioClipCount})`} active={categoryTab === 'casio'} onPress={() => setCategoryTab('casio')} />
-        <Chip label={`📝 Bài giải (${solutionCount})`} active={categoryTab === 'solution'} onPress={() => setCategoryTab('solution')} />
-        <Chip label={`📘 Bài học (${lessonCount})`} active={categoryTab === 'lesson'} onPress={() => setCategoryTab('lesson')} />
+      <View style={styles.topBar}>
+        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+          <Chip label="☰ Hàng ngang" active={viewMode === 'row'} onPress={() => changeView('row')} />
+          <Chip label="⊞ Ô lưới" active={viewMode === 'grid'} onPress={() => changeView('grid')} />
+        </View>
+        <Chip label="＋ Thêm video" active onPress={() => openEditor()} />
+      </View>
+
+      <TextInput
+        value={search}
+        onChangeText={setSearch}
+        placeholder={`Tìm trong ${allVideos.length} video (tên bài, mã #ID, mã câu)…`}
+        placeholderTextColor="#9aa39c"
+        style={styles.search}
+      />
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={styles.chipRow}>
+          <Chip label="Tất cả loại" active={kindFilter === 'all'} onPress={() => setKindFilter('all')} />
+          {(['lesson', 'solution', 'exam_prep', 'vact'] as const).map((k) => (
+            <Chip
+              key={k}
+              label={KIND_LABELS[k]}
+              active={kindFilter === k}
+              onPress={() => setKindFilter(k)}
+            />
+          ))}
+        </View>
       </ScrollView>
 
-      {videos.isPending ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={styles.chipRow}>
+          {(['all', '10', '11', '12'] as const).map((g) => (
+            <Chip
+              key={g}
+              label={g === 'all' ? 'Mọi khối' : `Khối ${g}`}
+              active={gradeFilter === g}
+              onPress={() => setGradeFilter(g)}
+            />
+          ))}
+        </View>
+      </ScrollView>
+
+      {videosQuery.isPending ? (
         <LoadingState />
-      ) : videos.isError ? (
-        <ErrorState message={errorMessage(videos.error)} onRetry={() => void videos.refetch()} />
-      ) : !hasAnyVisible ? (
-        <EmptyState message="Chưa có video nào trong mục này." />
+      ) : videosQuery.isError ? (
+        <ErrorState message={errorMessage(videosQuery.error)} onRetry={() => void videosQuery.refetch()} />
+      ) : filtered.length === 0 ? (
+        <EmptyState message="Không có video khớp bộ lọc hiện tại." />
+      ) : viewMode === 'row' ? (
+        <View style={{ gap: 6 }}>
+          {filtered.map((v) => (
+            <View key={v.id} style={styles.compactRow}>
+              <Pressable style={{ flex: 1, gap: 2 }} onPress={() => openPreview(v)}>
+                <Text style={styles.rowTitle} numberOfLines={1}>
+                  🎬 #{v.id} · {v.title}
+                </Text>
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                  {[
+                    KIND_LABELS[v.kind] ?? v.kind,
+                    v.grade ? `K${v.grade}` : null,
+                    v.bankQuestionId ? `Câu #${v.bankQuestionId}` : null,
+                    v.visibility === 'private' ? '🔒 Riêng tư' : 'Công khai',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </Pressable>
+              <Pressable style={styles.miniAct} onPress={() => openPreview(v)}>
+                <Text style={styles.miniActText}>Phát</Text>
+              </Pressable>
+              <Pressable style={styles.miniAct} onPress={() => openEditor(v)}>
+                <Text style={styles.miniActText}>Sửa</Text>
+              </Pressable>
+              <Pressable style={styles.miniDanger} onPress={() => confirmDelete(v)}>
+                <Text style={styles.miniDangerText}>Xóa</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       ) : (
-        <View style={{ gap: 12 }}>
-          {showCasio && casioList.length > 0 ? (
-            <View style={{ gap: 10 }}>
-              <Text style={styles.fieldLabel}>🧮 Chuyên đề bấm máy Casio ({casioList.length} cặp 580/880)</Text>
-              {casioList.map((item) => (
-                <CasioTwinVideoCard key={item.code} item={item} />
-              ))}
+        <View style={styles.gridWrap}>
+          {filtered.map((v) => (
+            <View key={v.id} style={styles.gridCol}>
+              <Card onPress={() => openPreview(v)}>
+                <Text style={styles.gridBadge}>
+                  #{v.id} · {KIND_LABELS[v.kind] ?? v.kind}
+                </Text>
+                <Text style={styles.rowTitle} numberOfLines={2}>
+                  {v.title}
+                </Text>
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                  {v.bankQuestionId ? `Gắn Câu #${v.bankQuestionId}` : v.lessonTitle ?? 'Chưa gắn câu'}
+                </Text>
+                <View style={styles.gridActions}>
+                  <Pressable onPress={() => openEditor(v)}>
+                    <Text style={styles.miniActText}>Sửa</Text>
+                  </Pressable>
+                  <Pressable onPress={() => confirmDelete(v)}>
+                    <Text style={styles.miniDangerText}>Xóa</Text>
+                  </Pressable>
+                </View>
+              </Card>
             </View>
-          ) : null}
-
-          {showCourseLessons && courseLessonList.length > 0 ? (
-            <View style={{ gap: 10 }}>
-              <Text style={styles.fieldLabel}>📘 Video bài giảng Khóa học ({courseLessonList.length})</Text>
-              {courseLessonList.map((lv) => (
-                <Card key={`t-course-lv-${lv.id}`}>
-                  <Text style={styles.cardTitle}>{lv.title}</Text>
-                  <Text style={styles.muted}>{lv.grade} · {lv.courseTitle}</Text>
-                  {lv.summary ? <Text style={styles.muted}>{lv.summary}</Text> : null}
-                  {playingCourseLessonId === lv.id ? <VideoPlayer url={lv.url} /> : null}
-                  <View style={styles.btnRow}>
-                    <SmallButton
-                      label={playingCourseLessonId === lv.id ? 'Đóng video' : 'Xem video'}
-                      onPress={() => setPlayingCourseLessonId(playingCourseLessonId === lv.id ? null : lv.id)}
-                    />
-                  </View>
-                </Card>
-              ))}
-            </View>
-          ) : null}
-
-          {filteredSol.map((video) => (
-            <Card key={video.id}>
-              <Text style={styles.cardTitle}>{video.title}</Text>
-              <Text style={styles.muted}>
-                {KIND_OPTIONS.find((k) => k.value === video.kind)?.label ?? video.kind}
-                {video.lessonTitle ? ` · ${video.lessonTitle}` : ''}
-                {video.visibility === 'private' ? ' · Riêng tư' : ' · Công khai'}
-                {video.likeCount > 0 ? ` · ${video.likeCount} lượt thích` : ''}
-              </Text>
-              {video.summary ? <Text style={styles.muted}>{video.summary}</Text> : null}
-              {playingId === video.id && video.url ? <VideoPlayer url={video.url} /> : null}
-              <View style={styles.btnRow}>
-                {video.url ? (
-                  <SmallButton
-                    label={playingId === video.id ? 'Đóng video' : 'Xem video'}
-                    onPress={() => setPlayingId(playingId === video.id ? null : video.id)}
-                  />
-                ) : null}
-                <SmallButton label="Sửa" onPress={() => startEdit(video)} />
-                <SmallButton
-                  label="Xóa"
-                  danger
-                  disabled={remove.isPending}
-                  onPress={() =>
-                    Alert.alert('Xóa video?', `Xóa hẳn video “${video.title}”?`, [
-                      { text: 'Hủy', style: 'cancel' },
-                      { text: 'Xóa', style: 'destructive', onPress: () => remove.mutate(video.id) },
-                    ])
-                  }
-                />
-              </View>
-            </Card>
           ))}
         </View>
       )}
 
-      <SectionTitle>{editingId ? 'Sửa video' : 'Thêm video'}</SectionTitle>
-      <Card>
-        <Field label="Tiêu đề" value={title} onChangeText={setTitle} />
-        <Text style={styles.fieldLabel}>Loại video</Text>
-        <View style={styles.chipRow}>
-          {KIND_OPTIONS.map((option) => (
-            <Chip
-              key={option.value}
-              label={option.label}
-              active={kind === option.value}
-              onPress={() => setKind(option.value)}
+      <Modal visible={Boolean(editing)} animationType="slide" onRequestClose={() => setEditing(null)}>
+        <View style={styles.modalWrap}>
+          <View style={styles.modalHead}>
+            <Text style={styles.modalTitle}>
+              {editing?.id ? `Sửa video #${editing.id}` : 'Thêm video mới'}
+            </Text>
+            <Pressable onPress={() => setEditing(null)}>
+              <Text style={styles.closeBtn}>Đóng ✕</Text>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
+            <Field label="Tiêu đề video" required value={formTitle} onChangeText={setFormTitle} />
+            <Field
+              label="Đường dẫn video (MP4 / HLS / YouTube)"
+              value={formUrl}
+              onChangeText={setFormUrl}
+              autoCapitalize="none"
             />
-          ))}
+            <Field
+              label="Mã câu hỏi Ngân hàng gắn kèm (tùy chọn)"
+              value={formBankQId}
+              onChangeText={setFormBankQId}
+              keyboardType="numeric"
+            />
+            <Field
+              label="Tóm tắt ngắn"
+              value={formSummary}
+              onChangeText={setFormSummary}
+              multiline
+            />
+            <View style={styles.chipRow}>
+              {(['solution', 'lesson', 'exam_prep', 'vact'] as const).map((k) => (
+                <Chip
+                  key={k}
+                  label={KIND_LABELS[k]}
+                  active={formKind === k}
+                  onPress={() => setFormKind(k)}
+                />
+              ))}
+            </View>
+            <View style={styles.chipRow}>
+              <Chip
+                label="Công khai"
+                active={formVisibility === 'public'}
+                onPress={() => setFormVisibility('public')}
+              />
+              <Chip
+                label="🔒 Riêng tư (chỉ học viên)"
+                active={formVisibility === 'private'}
+                onPress={() => setFormVisibility('private')}
+              />
+            </View>
+            <PrimaryButton
+              title={saveMut.isPending ? 'Đang lưu…' : 'Lưu video'}
+              disabled={!formTitle.trim() || saveMut.isPending}
+              onPress={() => saveMut.mutate()}
+            />
+          </ScrollView>
         </View>
-        <Field
-          label={editingId ? 'Link video mới (trống = giữ nguyên)' : 'Link video (YouTube hoặc MP4)'}
-          value={videoUrl}
-          onChangeText={setVideoUrl}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <Field label="Tóm tắt" value={summary} onChangeText={setSummary} multiline />
-        <Text style={styles.fieldLabel}>Hiển thị</Text>
-        <View style={styles.chipRow}>
-          <Chip label="Công khai" active={visibility === 'public'} onPress={() => setVisibility('public')} />
-          <Chip label="Riêng tư" active={visibility === 'private'} onPress={() => setVisibility('private')} />
-        </View>
-        <PrimaryButton
-          title={save.isPending ? 'Đang lưu…' : editingId ? 'Lưu video' : 'Thêm video'}
-          disabled={title.trim().length < 3 || save.isPending}
-          onPress={() => save.mutate()}
-        />
-        {editingId ? (
-          <Pressable onPress={resetForm} accessibilityRole="button" style={styles.cancelBtn}>
-            <Text style={styles.cancelText}>Hủy sửa</Text>
-          </Pressable>
-        ) : null}
-      </Card>
+      </Modal>
     </Screen>
   );
 }
 
-function SmallButton({
-  label,
-  onPress,
-  danger,
-  disabled,
-}: {
-  label: string;
-  onPress: () => void;
-  danger?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      disabled={disabled}
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.smallBtn,
-        danger && styles.smallBtnDanger,
-        disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
-      ]}
-    >
-      <Text style={[styles.smallBtnText, danger && styles.smallBtnTextDanger]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420' },
-  muted: { fontSize: 14, color: '#5a665e' },
-  fieldLabel: { fontSize: 14, fontWeight: '700', color: '#33413a' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  smallBtn: {
-    borderWidth: 1.5,
-    borderColor: ACCENT,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  smallBtnDanger: { borderColor: '#c0392b' },
-  smallBtnText: { color: ACCENT, fontSize: 14, fontWeight: '700' },
-  smallBtnTextDanger: { color: '#c0392b' },
-  disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.85 },
-  cancelBtn: { alignItems: 'center', paddingVertical: 8 },
-  cancelText: { color: '#5a665e', fontSize: 15, fontWeight: '600' },
+  search: {
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: '#c9d4ca',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: '#1c2420',
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#dfe5df',
+    borderRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+  },
+  rowTitle: { fontSize: 14, fontWeight: '700', color: '#1c2420' },
+  rowMeta: { fontSize: 12, color: '#5a665e' },
+  miniAct: {
+    borderWidth: 1,
+    borderColor: '#c9d4ca',
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  miniActText: { fontSize: 12, fontWeight: '700', color: ACCENT },
+  miniDanger: {
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  miniDangerText: { fontSize: 12, fontWeight: '700', color: '#c0392b' },
+  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  gridCol: { width: '48%' },
+  gridBadge: { fontSize: 11, fontWeight: '800', color: ACCENT },
+  gridActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  modalWrap: { flex: 1, backgroundColor: '#F4F5F3', padding: 16, paddingTop: 48, gap: 12 },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: '#1c2420' },
+  closeBtn: { fontSize: 15, fontWeight: '800', color: ACCENT },
 });

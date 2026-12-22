@@ -49,6 +49,7 @@ export default function TeacherOverviewScreen() {
   const links: { label: string; path: string; badge?: number }[] = isOwner
     ? [
         { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
+        { label: 'Điểm số & Quá trình học', path: '/(teacher)/scores' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
         { label: 'Kho video', path: '/(teacher)/videos' },
         { label: 'Đơn hàng & Thu phí', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },

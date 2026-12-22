@@ -1,3 +1,4 @@
+import { MobileCourseCommercialPanel } from '../../../components/MobileCourseCommercialPanel';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -275,6 +276,7 @@ export default function CourseDetailScreen() {
         </>
       )}
       <View style={styles.bottomPad} />
+      <MobileCourseCommercialPanel courseId={Number(id)} sessionToken={token} />
     </Screen>
     <View pointerEvents="box-none" style={styles.scrollTopOverlay}>
       <View pointerEvents="box-none" style={styles.scrollTopInner}>

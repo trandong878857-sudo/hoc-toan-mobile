@@ -1,3 +1,4 @@
+import { MobileExamCountdown2K9Card } from '../../../components/MobileExamCountdown2K9Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -115,14 +116,14 @@ export default function TodayScreen() {
   const hubQuery = useQuery({
     queryKey: queryKeys.studentTodayHub(student?.id),
     queryFn: ({ signal }) => getStudentTodayHub({ sessionToken: token as string }, signal),
-    enabled: Boolean(token) && dashboard.data?.profile.commitmentCompleted !== false,
+    enabled: Boolean(token) && ((dashboard.data?.profile as { learningMode?: string } | undefined)?.learningMode === 'exam_only' || dashboard.data?.profile.commitmentCompleted !== false),
     ...QUERY_PRESETS.progress,
   });
 
   const handbookQuery = useQuery({
     queryKey: ['today-formula-cards', student?.id],
     queryFn: ({ signal }) => listFormulaHandbook({ sessionToken: token as string }, signal),
-    enabled: Boolean(token) && dashboard.data?.profile.commitmentCompleted !== false,
+    enabled: Boolean(token) && ((dashboard.data?.profile as { learningMode?: string } | undefined)?.learningMode === 'exam_only' || dashboard.data?.profile.commitmentCompleted !== false),
     staleTime: 60_000,
   });
 
@@ -459,6 +460,9 @@ export default function TodayScreen() {
           >
             <Text style={styles.editAnchorText}>Kế hoạch ôn</Text>
           </Pressable>
+          <Pressable style={styles.editAnchorBtn} onPress={() => router.push('/(app)/quick-ask' as never)}>
+            <Text style={styles.editAnchorText}>💬 Hỏi liền AI</Text>
+          </Pressable>
           {plusBadge.kind === 'upgrade' ? (
             <Pressable
               style={styles.plusMiniBtn}
@@ -472,6 +476,8 @@ export default function TodayScreen() {
           ) : null}
         </View>
       </View>
+
+      <MobileExamCountdown2K9Card studentGrade={hubQuery.data?.studentSummary?.grade ?? dashboard.data?.profile?.grade} defaultEmail={student?.email} defaultName={student?.name} sessionToken={token} />
 
       {/* BƯỚC 1: Khởi động 5 công thức hôm nay (90 giây) */}
       <Card>

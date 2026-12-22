@@ -1,3 +1,5 @@
+/* MOBILE_UX_R2_QUICK_ASK */
+import { buildMobileGradeAwareStarters, type MobileQuickAskMode } from '../../../lib/todaySyncApi';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -48,11 +50,7 @@ import {
 
 const MAX_AUDIO_SECONDS = 30;
 
-const STARTER_PROMPTS = [
-  'Giải thích giúp em cách xét tính đơn điệu của hàm số $y = x^3 - 3x + 1$',
-  'Tìm $m$ để phương trình $x^2 - 2mx + m + 2 = 0$ có hai nghiệm dương phân biệt',
-  'Em hay nhầm công thức số hạng tổng quát cấp số cộng và cấp số nhân, thầy giảng gọn giúp em nhé!',
-];
+const STARTER_PROMPTS = buildMobileGradeAwareStarters(undefined).map((s) => s.prompt);
 
 async function uriToBase64(uri: string): Promise<string> {
   const response = await fetch(uri);
@@ -163,6 +161,7 @@ function MessageBubble({ msg }: { msg: QuickAskMessage }) {
 }
 
 export default function QuickAskScreen() {
+  const [askMode] = useState<MobileQuickAskMode>('step_by_step');
   const { token, student } = useAuth();
   const queryClient = useQueryClient();
   const casioInset = useCasioSheetInset();
@@ -371,7 +370,7 @@ export default function QuickAskScreen() {
 
   const askMut = useMutation({
     mutationFn: () =>
-      askQuickMathTutor({
+      askQuickMathTutor({ askMode, 
         sessionToken: token ?? undefined,
         threadId: activeThreadId,
         text: text.trim(),

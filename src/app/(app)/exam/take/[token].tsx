@@ -31,6 +31,7 @@ import { MathContent, type MathSection } from '../../../../components/MathConten
 import { PreExamFormulaGate } from '../../../../components/PreExamFormulaGate';
 import { ScrollToTopButton } from '../../../../components/ScrollToTopButton';
 import { SolutionStepTutor } from '../../../../components/SolutionStepTutor';
+import { MobileAttemptSolutionVideoButton } from '../../../../components/MobileAttemptSolutionVideoButton';
 import { CasioSkillReferenceStrip } from '../../../../components/CasioSkillComponents';
 import { ShareFrameButton } from '../../../../components/ShareFrameButton';
 import { StudentFeedbackButton } from '../../../../components/StudentFeedbackButton';
@@ -1275,6 +1276,27 @@ export default function TakeExamScreen() {
                           />
                         );
                       })}
+                    </View>
+                  );
+                })()
+              : null}
+            {!result.scoreHidden
+              ? (() => {
+                  const videoRows = result.results
+                    .map((item, idx) => ({ item, idx }))
+                    .filter((row) => Boolean(row.item.solutionVideo));
+                  if (videoRows.length === 0) return null;
+                  return (
+                    <View style={{ gap: 8 }}>
+                      <SectionTitle>🎬 Video thầy chữa từng câu</SectionTitle>
+                      {videoRows.map((row) => (
+                        <Card key={`sol-video-${row.item.questionId}`}>
+                          <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#1C2420' }}>
+                            Câu {row.idx + 1}
+                          </Text>
+                          <MobileAttemptSolutionVideoButton solutionVideo={row.item.solutionVideo} />
+                        </Card>
+                      ))}
                     </View>
                   );
                 })()

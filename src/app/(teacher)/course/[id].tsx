@@ -1,3 +1,4 @@
+import { MobileTeacherExamPackStudio } from '../../../components/MobileTeacherExamPackStudio';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -392,6 +393,7 @@ export default function TeacherCourseScreen() {
       >
         <Text style={styles.dangerText}>{removeCourse.isPending ? 'Đang xóa…' : 'Xóa khóa học'}</Text>
       </Pressable>
+      {teacherAuth?.kind === 'owner' ? <MobileTeacherExamPackStudio courseId={Number(id)} creds={teacherAuth.creds} /> : null}
     </Screen>
   );
 }

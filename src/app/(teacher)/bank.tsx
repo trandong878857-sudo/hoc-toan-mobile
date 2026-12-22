@@ -1,3 +1,4 @@
+import { MobileBankVideoFilterBar } from '../../components/MobileBankVideoFilterBar';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -98,6 +99,7 @@ export default function TeacherBankScreen() {
   if (!teacherAuth) {
     return (
       <Screen header keyboard>
+      <MobileBankVideoFilterBar />
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>
     );
