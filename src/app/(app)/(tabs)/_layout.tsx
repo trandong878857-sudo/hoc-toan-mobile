@@ -1,9 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQuery } from '@tanstack/react-query';
 import { Tabs, router } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
 import { ACCENT } from '../../../components/ui';
+import { getStudentDashboardBySession } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
+import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
 function ProfileAvatarButton() {
   return (
@@ -24,8 +28,20 @@ function ProfileAvatarButton() {
 // 5 TAB ĐÁY cho Học sinh: "Hôm nay" · "Hỏi liền" · "Video" · "Trên lớp" · "Ôn tập".
 // Hồ sơ & Cài đặt/Plus/Nhắc học nằm ở nút Avatar tròn góc phải header.
 export default function TabsLayout() {
+  const { token, student } = useAuth();
   const insets = useSafeAreaInsets();
   const bottomPad = Platform.OS === 'android' ? Math.max(insets.bottom, 10) : insets.bottom;
+  const dashboard = useQuery({
+    queryKey: queryKeys.dashboard(student?.id),
+    queryFn: ({ signal }) => getStudentDashboardBySession(token as string, signal),
+    enabled: Boolean(token),
+    ...QUERY_PRESETS.progress,
+  });
+  const ent = dashboard.data?.profile.entitlements;
+  const showToday = ent?.showTodayTab !== false;
+  const showAsk = ent?.showAskTab !== false;
+  const showVideo = ent?.showVideoTab !== false;
+  const showClass = ent?.showClassTab !== false;
 
   return (
     <Tabs
@@ -56,6 +72,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          href: showToday ? undefined : null,
           title: 'Hôm nay',
           tabBarLabel: 'Hôm nay',
           tabBarIcon: ({ color, focused }) => (
@@ -70,6 +87,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="ask"
         options={{
+          href: showAsk ? undefined : null,
           title: 'Hỏi liền',
           tabBarLabel: 'Hỏi liền',
           tabBarIcon: ({ color, focused }) => (
@@ -84,6 +102,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="videos"
         options={{
+          href: showVideo ? undefined : null,
           title: 'Video',
           tabBarLabel: 'Video',
           headerShown: false,
@@ -99,6 +118,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="courses"
         options={{
+          href: showClass ? undefined : null,
           title: 'Trên lớp',
           tabBarLabel: 'Trên lớp',
           tabBarIcon: ({ color, focused }) => (
@@ -113,7 +133,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="library"
         options={{
-          title: 'Ôn tập',
+          title: showToday ? 'Ôn tập' : 'Bộ đề & Ôn tập',
           tabBarLabel: 'Ôn tập',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons

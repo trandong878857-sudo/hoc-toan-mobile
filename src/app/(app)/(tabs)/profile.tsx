@@ -24,9 +24,11 @@ import {
   listMyClasses,
   listMyEnrollments,
   redeemActivationCode,
+  setStudentLearningMode,
   setStudentPassword,
   updatePushSettings,
   type PushSettings,
+  type StudentLearningMode,
 } from '../../../lib/api';
 import {
   StudentPlusModal,
@@ -90,6 +92,22 @@ export default function ProfileScreen() {
   const redeemableCourses = (workspace.data?.courses ?? []).filter(
     (course) => course.status === 'published' && !enrolledIds.has(course.id),
   );
+
+  const switchMode = useMutation({
+    mutationFn: (mode: StudentLearningMode) =>
+      setStudentLearningMode({ sessionToken: token as string, mode }),
+    retry: false,
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
+      Alert.alert(
+        res.learningMode === 'exam_only' ? 'Chế độ Luyện đề thuần' : 'Chế độ Lộ trình đầy đủ',
+        res.learningMode === 'exam_only'
+          ? 'Đã gọn giao diện để em tập trung làm đề & chữa câu sai.'
+          : 'Đã bật lại mục Hôm nay theo tiến độ học trên trường.',
+      );
+    },
+    onError: (err) => Alert.alert('Chưa đổi được chế độ', errorMessage(err)),
+  });
 
   // --- Mã kích hoạt ---
   const [redeemCourseId, setRedeemCourseId] = useState<number | null>(null);
@@ -273,6 +291,22 @@ export default function ProfileScreen() {
             {fmtShortVnDate(dashboard.data.profile.upcomingExamDate)}
           </Text>
         ) : null}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <Chip
+            label="Luyện đề thuần"
+            active={dashboard.data?.profile.learningMode === 'exam_only'}
+            onPress={() => {
+              if (!switchMode.isPending) switchMode.mutate('exam_only');
+            }}
+          />
+          <Chip
+            label="Lộ trình đầy đủ"
+            active={dashboard.data?.profile.learningMode !== 'exam_only'}
+            onPress={() => {
+              if (!switchMode.isPending) switchMode.mutate('roadmap');
+            }}
+          />
+        </View>
       </Card>
       <SectionTitle>Lớp của tôi</SectionTitle>
       {myClasses.isPending ? (

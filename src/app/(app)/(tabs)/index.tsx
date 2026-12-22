@@ -99,10 +99,15 @@ export default function TodayScreen() {
     ...QUERY_PRESETS.progress,
   });
 
-  // Cổng Cam kết bắt buộc 1 lần (KHÔNG có nút bỏ qua).
+  // Cổng Cam kết bắt buộc 1 lần (TẮT hoàn toàn khi chế độ Luyện đề thuần / tầng exam_only & exam_pro).
   useEffect(() => {
     if (!dashboard.data) return;
-    if (dashboard.data.profile.commitmentCompleted === false) {
+    const ent = dashboard.data.profile.entitlements;
+    if (ent?.showTodayTab === false) {
+      router.replace('/(app)/(tabs)/library');
+      return;
+    }
+    if (dashboard.data.profile.commitmentCompleted === false && !ent?.skipMandatoryCommitment) {
       router.replace('/(app)/onboarding');
     }
   }, [dashboard.data]);
@@ -188,7 +193,9 @@ export default function TodayScreen() {
 
   const needsExamDateModal = useMemo(() => {
     const profile = dashboard.data?.profile;
-    if (!profile || profile.commitmentCompleted === false) return false;
+    if (!profile) return false;
+    if (profile.entitlements?.skipMandatoryExamDate) return false;
+    if (profile.commitmentCompleted === false && !profile.entitlements?.skipMandatoryCommitment) return false;
     if (localConfirmedTerm === currentTermKey) return false;
     if (profile.examDateConfirmedTerm === currentTermKey) return false;
     // Chỉ bật popup 1 lần khi học sinh chưa có ngày thi cho kỳ hiện tại

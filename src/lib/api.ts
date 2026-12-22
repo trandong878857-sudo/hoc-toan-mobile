@@ -410,6 +410,31 @@ export type StudentProfile = {
   upcomingExamKind?: string;
   upcomingExamDate?: string;
   examDateConfirmedTerm?: string;
+  // Kiến trúc 4 tầng & Chế độ luyện đề thuần (migration 0077)
+  effectiveTier?: EffectiveStudentTier;
+  learningMode?: StudentLearningMode;
+  entitlements?: StudentEntitlements;
+};
+
+export type EffectiveStudentTier =
+  | 'free'
+  | 'exam_only'
+  | 'exam_pro'
+  | 'self_paced_plus'
+  | 'class_full';
+
+export type StudentLearningMode = 'exam_only' | 'roadmap';
+
+export type StudentEntitlements = {
+  skipMandatoryCommitment: boolean;
+  skipMandatoryExamDate: boolean;
+  hideBlueprintPrompt: boolean;
+  showTodayTab: boolean;
+  showVideoTab: boolean;
+  showAskTab: boolean;
+  showClassTab: boolean;
+  allowSimilarBankDrill: boolean;
+  allowAiSimilarGen: boolean;
 };
 
 export type StudentDashboardResponse = {
@@ -3366,10 +3391,95 @@ export type AdaptiveDrillResult = {
 export async function adaptiveSubmitDrill(input: {
   sessionToken: string;
   questionId: number;
+  variantId?: number;
   selectedIndex: number;
   timeSpentMs?: number;
 }): Promise<AdaptiveDrillResult> {
-  return callAction<AdaptiveDrillResult>('adaptiveSubmitDrill', input);
+  const { sessionToken, ...rest } = input;
+  return callAction<AdaptiveDrillResult>('adaptiveSubmitDrill', {
+    ...rest,
+    ...buildStudentCreds(sessionToken),
+  });
+}
+
+export type SelfPracticeSimilarItem = {
+  source: 'bank' | 'ai_variant';
+  questionId: number;
+  variantId?: number;
+  promptTex: string;
+  options: string[];
+  questionType: string;
+  difficultyLevel: number;
+  grade: string;
+  lesson: string;
+};
+
+export type SelfPracticeSimilarResponse = {
+  items: SelfPracticeSimilarItem[];
+  bankCount: number;
+  aiVariantCount: number;
+  allowAiSimilarGen: boolean;
+  effectiveTier: EffectiveStudentTier;
+  upgradeRequiredForAi?: boolean;
+  notice?: string;
+};
+
+export async function getSelfPracticeSimilarQuestions(input: {
+  sessionToken: string;
+  sourceKind: 'bank' | 'library' | 'lesson';
+  questionId: number;
+  count?: number;
+  mode?: 'bank_first' | 'ai_variant';
+  excludeVariantIds?: number[];
+}): Promise<SelfPracticeSimilarResponse> {
+  const { sessionToken, ...rest } = input;
+  return callAction<SelfPracticeSimilarResponse>('getSelfPracticeSimilarQuestions', {
+    ...rest,
+    ...buildStudentCreds(sessionToken),
+  });
+}
+
+export async function setStudentLearningMode(input: {
+  sessionToken: string;
+  mode: StudentLearningMode;
+}): Promise<{
+  ok: boolean;
+  learningMode: StudentLearningMode;
+  effectiveTier: EffectiveStudentTier;
+  entitlements: StudentEntitlements;
+}> {
+  return callAction('setStudentLearningMode', {
+    mode: input.mode,
+    ...buildStudentCreds(input.sessionToken),
+  });
+}
+
+export type TierUpgradePreviewResponse = {
+  allowed: boolean;
+  reason?: string;
+  requiresClassCode?: boolean;
+  currentTier: EffectiveStudentTier;
+  targetTier: EffectiveStudentTier;
+  targetPackageId: string;
+  targetPackageLabel: string;
+  targetAmountVnd: number;
+  targetDays: number;
+  creditVnd: number;
+  payableVnd: number;
+  creditRule: 'none' | 'full_48h' | 'pro_rata' | 'exam_pack_unused';
+  sprintWarning: boolean;
+  sprintWarningMessage?: string;
+  schoolYear: string;
+};
+
+export async function previewTierUpgrade(input: {
+  sessionToken: string;
+  targetPackageId: string;
+}): Promise<TierUpgradePreviewResponse> {
+  return callAction<TierUpgradePreviewResponse>('previewTierUpgrade', {
+    targetPackageId: input.targetPackageId,
+    ...buildStudentCreds(input.sessionToken),
+  });
 }
 
 export type AdaptiveSocraticTurnResponse = {

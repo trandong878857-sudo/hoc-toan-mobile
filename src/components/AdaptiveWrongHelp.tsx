@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   adaptiveSocraticTurn,
   adaptiveSubmitDrill,
+  getSelfPracticeSimilarQuestions,
   type AdaptiveDrillResult,
   type AdaptiveResultInfo,
 } from '../lib/api';
@@ -21,7 +22,16 @@ type Props = {
   adaptive?: AdaptiveResultInfo | null;
 };
 
-function DrillItem({ drill }: { drill: AdaptiveResultInfo['drill'][number] }) {
+type DrillItemLike = {
+  questionId: number;
+  variantId?: number;
+  source?: 'bank' | 'ai_variant';
+  promptTex: string;
+  options: string[];
+  difficultyLevel: number;
+};
+
+function DrillItem({ drill }: { drill: DrillItemLike }) {
   const { token, student } = useAuth();
   const queryClient = useQueryClient();
   const [picked, setPicked] = useState<number | null>(null);
@@ -33,6 +43,7 @@ function DrillItem({ drill }: { drill: AdaptiveResultInfo['drill'][number] }) {
       adaptiveSubmitDrill({
         sessionToken: token as string,
         questionId: drill.questionId,
+        variantId: drill.variantId,
         selectedIndex: picked ?? 0,
         timeSpentMs: Date.now() - startedAt.current,
       }),
@@ -49,11 +60,14 @@ function DrillItem({ drill }: { drill: AdaptiveResultInfo['drill'][number] }) {
         result ? (result.correct ? styles.drillCorrect : styles.drillWrong) : null,
       ]}
     >
-      <Text style={styles.drillBadge}>Câu ôn nhanh · Mức {drill.difficultyLevel}</Text>
+      <Text style={styles.drillBadge}>
+        {drill.source === 'ai_variant' ? '✨ Biến thể AI · ' : 'Câu tương tự · '}Mức{' '}
+        {drill.difficultyLevel}
+      </Text>
       <MathContent
         sections={[
           {
-            id: String(drill.questionId),
+            id: drill.variantId ? `var-${drill.variantId}` : String(drill.questionId),
             tex: drill.promptTex,
             options: drill.options,
             selectedIndex: picked,
@@ -201,6 +215,38 @@ export function AdaptiveWrongHelp({
 }: Props) {
   const { token } = useAuth();
   const [showDrill, setShowDrill] = useState(false);
+  const [showSimilar, setShowSimilar] = useState(false);
+  const [similarItems, setSimilarItems] = useState<DrillItemLike[]>([]);
+  const [similarMeta, setSimilarMeta] = useState<{
+    allowAiSimilarGen: boolean;
+    notice?: string;
+  } | null>(null);
+
+  const loadSimilar = useMutation({
+    mutationFn: (mode: 'bank_first' | 'ai_variant') =>
+      getSelfPracticeSimilarQuestions({
+        sessionToken: token as string,
+        sourceKind: adaptive?.questionSource ?? 'bank',
+        questionId,
+        count: mode === 'ai_variant' ? 1 : 5,
+        mode,
+        excludeVariantIds: similarItems
+          .map((item) => item.variantId)
+          .filter((id): id is number => typeof id === 'number'),
+      }),
+    onSuccess: (res, mode) => {
+      setShowSimilar(true);
+      setSimilarMeta({
+        allowAiSimilarGen: res.allowAiSimilarGen,
+        notice: res.notice,
+      });
+      if (mode === 'ai_variant') {
+        setSimilarItems((prev) => [...prev, ...res.items]);
+      } else {
+        setSimilarItems(res.items);
+      }
+    },
+  });
 
   if (!token || !adaptive) return null;
 
@@ -301,10 +347,29 @@ export function AdaptiveWrongHelp({
       })() : null}
 
       <View style={styles.actionsRow}>
+        <Pressable
+          style={styles.outlineBtn}
+          disabled={loadSimilar.isPending}
+          onPress={() => {
+            if (showSimilar && similarItems.length > 0) {
+              setShowSimilar(false);
+            } else {
+              loadSimilar.mutate('bank_first');
+            }
+          }}
+        >
+          <Text style={styles.outlineBtnText}>
+            {loadSimilar.isPending
+              ? 'Đang tìm 5 câu tương tự…'
+              : showSimilar
+                ? 'Ẩn 5 câu tương tự'
+                : '🔁 Luyện 5 câu tương tự dạng này'}
+          </Text>
+        </Pressable>
         {adaptive.drill.length > 0 ? (
           <Pressable style={styles.outlineBtn} onPress={() => setShowDrill((v) => !v)}>
             <Text style={styles.outlineBtnText}>
-              {showDrill ? 'Ẩn ôn nhanh' : `Ôn nhanh ${adaptive.drill.length} câu tương tự`}
+              {showDrill ? 'Ẩn ôn nhanh' : `Ôn nhanh ${adaptive.drill.length} câu`}
             </Text>
           </Pressable>
         ) : null}
@@ -330,6 +395,40 @@ export function AdaptiveWrongHelp({
           ) : null;
         })()}
       </View>
+
+      {showSimilar ? (
+        <View style={styles.drillList}>
+          {similarItems.length > 0 ? (
+            similarItems.map((item, idx) => (
+              <DrillItem
+                key={item.variantId ? `var-${item.variantId}` : `bank-${item.questionId}-${idx}`}
+                drill={item}
+              />
+            ))
+          ) : (
+            <Text style={styles.meta}>
+              Chưa tìm thấy thêm câu trắc nghiệm tương tự chưa làm trong kho.
+            </Text>
+          )}
+          {similarMeta?.notice ? <Text style={styles.meta}>{similarMeta.notice}</Text> : null}
+          {loadSimilar.isError ? (
+            <Text style={styles.error}>{errorMessage(loadSimilar.error)}</Text>
+          ) : null}
+          {similarMeta?.allowAiSimilarGen ? (
+            <Pressable
+              style={[styles.outlineBtn, loadSimilar.isPending && styles.btnDisabled]}
+              disabled={loadSimilar.isPending}
+              onPress={() => loadSimilar.mutate('ai_variant')}
+            >
+              <Text style={styles.outlineBtnText}>
+                {loadSimilar.isPending
+                  ? 'AI đang tạo biến thể…'
+                  : '✨ Tạo biến thể mới tương tự câu này'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {showDrill ? (
         <View style={styles.drillList}>
