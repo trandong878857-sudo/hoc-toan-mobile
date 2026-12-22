@@ -1805,10 +1805,31 @@ export async function getStudentPlusStatus(
   );
 }
 
+export type ValidatePromoCodeResult = {
+  valid: boolean;
+  reason?: string;
+  code?: string;
+  label?: string;
+  originalAmountVnd: number;
+  discountAmountVnd: number;
+  finalAmountVnd: number;
+};
+
+export async function validatePromoCode(input: {
+  code: string;
+  scope: 'student_plus' | 'course' | 'shuffle';
+  packageId?: string;
+  courseId?: number;
+  buyerEmail?: string;
+}): Promise<ValidatePromoCodeResult> {
+  return callAction<ValidatePromoCodeResult>('validatePromoCode', input);
+}
+
 export async function createStudentPlusOrder(input: {
   sessionToken?: string;
   accessCode?: string;
   packageId: string;
+  promoCode?: string;
 }): Promise<CreateStudentPlusOrderResult> {
   const { sessionToken, accessCode, ...rest } = input;
   return callAction<CreateStudentPlusOrderResult>('createStudentPlusOrder', {
@@ -1818,7 +1839,7 @@ export async function createStudentPlusOrder(input: {
 }
 
 export async function getStudentPlusOrderStatus(
-  input: { sessionToken?: string; accessCode?: string; orderCode: string },
+  input: { sessionToken?: string; accessCode?: string; orderCode: string; checkSepayNow?: boolean },
   signal?: AbortSignal,
 ): Promise<StudentPlusOrderStatusResult> {
   const { sessionToken, accessCode, ...rest } = input;

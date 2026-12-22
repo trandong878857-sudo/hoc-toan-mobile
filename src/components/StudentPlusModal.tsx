@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
@@ -15,6 +16,7 @@ import {
   createStudentPlusOrder,
   getStudentPlusOrderStatus,
   getStudentPlusStatus,
+  validatePromoCode,
   type CreateStudentPlusOrderResult,
   type StudentPlusStatus,
 } from '../lib/api';
@@ -105,6 +107,11 @@ export function StudentPlusModal({
   const [order, setOrder] = useState<CreateStudentPlusOrderResult | null>(null);
   const [paidDone, setPaidDone] = useState(false);
   const [sepayWebOpen, setSepayWebOpen] = useState(false);
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromoCode, setAppliedPromoCode] = useState('');
+  const [promoMsg, setPromoMsg] = useState('');
+  const [promoErr, setPromoErr] = useState('');
+  const [checkingSepay, setCheckingSepay] = useState(false);
   const sepayHandledRef = useRef(false);
 
   useEffect(() => {
@@ -112,14 +119,41 @@ export function StudentPlusModal({
       setOrder(null);
       setPaidDone(false);
       setSepayWebOpen(false);
+      setPromoErr('');
     }
   }, [visible]);
+
+  const applyPromo = useMutation({
+    mutationFn: (code: string) =>
+      validatePromoCode({
+        code,
+        scope: 'student_plus',
+        packageId: (status?.packages ?? []).find((p) => p.enabled)?.id,
+      }),
+    onSuccess: (res) => {
+      if (res.valid && res.code) {
+        setAppliedPromoCode(res.code);
+        setPromoErr('');
+        setPromoMsg(`✓ Đã áp mã ${res.code} (${res.label || 'ưu đãi'}).`);
+      } else {
+        setAppliedPromoCode('');
+        setPromoMsg('');
+        setPromoErr(res.reason || 'Mã ưu đãi không hợp lệ.');
+      }
+    },
+    onError: (err) => {
+      setAppliedPromoCode('');
+      setPromoMsg('');
+      setPromoErr(errorMessage(err));
+    },
+  });
 
   const createOrder = useMutation({
     mutationFn: (packageId: string) =>
       createStudentPlusOrder({
         sessionToken: token ?? undefined,
         packageId,
+        promoCode: appliedPromoCode || undefined,
       }),
     onSuccess: (res) => {
       setOrder(res);
@@ -299,6 +333,45 @@ export function StudentPlusModal({
                       ? '⏳ Đang kiểm tra tự động mỗi 3 giây — chuyển khoản xong sẽ mở Plus ngay tại đây.'
                       : 'Sau khi chuyển khoản đúng mã đơn, quản trị viên sẽ xác nhận cộng ngày Plus.'}
                   </Text>
+                  <Pressable
+                    disabled={checkingSepay}
+                    onPress={async () => {
+                      setCheckingSepay(true);
+                      try {
+                        const res = await getStudentPlusOrderStatus({
+                          sessionToken: token ?? undefined,
+                          orderCode: order.orderCode,
+                          checkSepayNow: true,
+                        });
+                        if (res.found && res.status === 'paid') {
+                          await handlePaidDetected(res.durationDays);
+                        } else {
+                          Alert.alert(
+                            'Chưa ghi nhận tiền vào',
+                            'Nếu em vừa chuyển khoản, hãy đợi thêm 5–10 giây rồi bấm kiểm tra lại nhé.',
+                          );
+                        }
+                      } catch (err) {
+                        Alert.alert('Chưa đối soát được', errorMessage(err));
+                      } finally {
+                        setCheckingSepay(false);
+                      }
+                    }}
+                    style={{
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: '#C5DDD1',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: ACCENT, fontWeight: '700', fontSize: 13 }}>
+                      {checkingSepay
+                        ? 'Đang đối soát SePay…'
+                        : '🔄 Kiểm tra lại — tiền đã vào chưa?'}
+                    </Text>
+                  </Pressable>
                 </View>
               ) : (
                 <>
@@ -309,6 +382,57 @@ export function StudentPlusModal({
                     <Text style={styles.perkLine}>
                       ✓ Gia sư AI ({status?.limits.plusAiTurnsPerDay ?? 40} lượt/ngày) &amp; AI chấm bài ({status?.limits.plusEssayAiGradesPerDay ?? 10} lượt/ngày)
                     </Text>
+                  </View>
+
+                  <View style={{ gap: 6 }}>
+                    <Text style={styles.mutedSmall}>
+                      Mã ưu đãi / Mã giới thiệu của thầy cô (nếu có)
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TextInput
+                        value={promoInput}
+                        onChangeText={(val) => {
+                          setPromoInput(val.toUpperCase());
+                          if (appliedPromoCode) setAppliedPromoCode('');
+                          if (promoErr) setPromoErr('');
+                        }}
+                        placeholder="VD: THAYDONG20"
+                        autoCapitalize="characters"
+                        style={{
+                          flex: 1,
+                          borderWidth: 1,
+                          borderColor: '#D6DFDA',
+                          borderRadius: 10,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          fontSize: 14,
+                          backgroundColor: '#fff',
+                        }}
+                      />
+                      <Pressable
+                        disabled={applyPromo.isPending || promoInput.trim().length < 3}
+                        onPress={() => applyPromo.mutate(promoInput.trim())}
+                        style={{
+                          paddingHorizontal: 14,
+                          justifyContent: 'center',
+                          borderRadius: 10,
+                          backgroundColor: '#EAF4EE',
+                          opacity: applyPromo.isPending || promoInput.trim().length < 3 ? 0.5 : 1,
+                        }}
+                      >
+                        <Text style={{ color: ACCENT, fontWeight: '700', fontSize: 13 }}>
+                          {applyPromo.isPending ? 'Đang kiểm…' : 'Áp dụng'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    {promoMsg ? (
+                      <Text style={{ color: '#15803D', fontSize: 12, fontWeight: '700' }}>
+                        {promoMsg}
+                      </Text>
+                    ) : null}
+                    {promoErr ? (
+                      <Text style={{ color: '#B91C1C', fontSize: 12 }}>{promoErr}</Text>
+                    ) : null}
                   </View>
 
                   {statusQuery.isPending ? (
