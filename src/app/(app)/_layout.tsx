@@ -17,6 +17,7 @@ export default function AppGroupLayout() {
       <Stack.Screen name="exam/[id]" options={{ title: 'Chi tiết đề' }} />
       <Stack.Screen name="exam/take/[token]" options={{ title: 'Làm bài', headerBackVisible: false }} />
       <Stack.Screen name="course/[id]" options={{ title: 'Khóa học' }} />
+      <Stack.Screen name="course/study/[courseId]" options={{ title: 'Phòng học 4 bước', headerShown: false, orientation: 'all' }} />
       <Stack.Screen name="lesson/[id]" options={{ title: 'Bài học', orientation: 'all' }} />
       <Stack.Screen name="video/[id]" options={{ title: 'Video', orientation: 'all' }} />
       <Stack.Screen name="onboarding" options={{ title: 'Hồ sơ học tập', headerBackVisible: false }} />

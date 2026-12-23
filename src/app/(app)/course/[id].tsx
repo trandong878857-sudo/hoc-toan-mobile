@@ -166,6 +166,13 @@ export default function CourseDetailScreen() {
         <Text style={styles.doneText}>Đã mở khóa học. Chúc em học tốt!</Text>
       ) : null}
 
+      {!locked && !/10\+10|2\+2|gói khởi động|tổ hợp.*đề/i.test(info.title) ? (
+        <PrimaryButton
+          title="📖 Vào Phòng học 4 bước (Video · PDF · Bài tập SGK)"
+          onPress={() => router.push(`/(app)/course/study/${courseId}` as never)}
+        />
+      ) : null}
+
       <SectionTitle>Cây học tập</SectionTitle>
       {sortedLessons.length === 0 ? (
         <EmptyState message="Khóa học chưa có bài nào." />

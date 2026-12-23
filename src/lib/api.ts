@@ -4360,4 +4360,27 @@ export async function deleteVideoComment(input: {
   });
 }
 
+// ===== [HOCGIHOCDI_LESSON_PLAYER_4STEPS_MOBILE_V1] Phòng học 4 bước (Lesson Study Player) =====
+
+export async function getLessonStudyRoom(input: Record<string, unknown>): Promise<any> {
+  return callAction('getLessonStudyRoom', input, { retryOnNetworkError: true });
+}
+
+export async function recordLessonStudyMedia(input: Record<string, unknown>): Promise<any> {
+  return callAction('recordLessonStudyMedia', input);
+}
+
+export async function submitLessonQuickCheck(input: Record<string, unknown>): Promise<any> {
+  return callAction('submitLessonQuickCheck', input);
+}
+
+export async function submitLessonExerciseAttempt(input: Record<string, unknown>): Promise<any> {
+  return callAction('submitLessonExerciseAttempt', input);
+}
+
+export async function getLessonTwinExercise(input: Record<string, unknown>): Promise<any> {
+  return callAction('getLessonTwinExercise', input, { retryOnNetworkError: true });
+}
+
+
 
