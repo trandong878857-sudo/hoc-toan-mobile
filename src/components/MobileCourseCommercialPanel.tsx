@@ -37,6 +37,53 @@ export function MobileCourseCommercialPanel({
   };
 
   if (data.productKind === 'exam_pack' || data.productKind === 'tripwire_pack') {
+    const isVact20 =
+      (data as { targetSegment?: string }).targetSegment === 'vact_20' ||
+      /20\s*đề.*v-?act/i.test(data.title) ||
+      (data.examSlots.length > 10 && data.examSlots.every((s) => !s.twin));
+
+    if (isVact20) {
+      return (
+        <Card>
+          <Text style={styles.heading}>🧭 Phòng Luyện 20 Đề ĐGNL V-ACT Thực Chiến Độc Lập</Text>
+          <Text style={styles.sub}>
+            Đề #01–#10 ôn Chặng Đợt 1 (28/03/2027) · Đề #11–#20 tăng tốc Chặng Đợt 2 (23/05/2027) kèm 134 video 16:9 giải sâu Toán, Logic &amp; Số liệu.
+          </Text>
+          {data.examSlots.length === 0 ? (
+            <Text style={styles.empty}>20 đề V-ACT thực chiến đang được kích hoạt lên phòng thi.</Text>
+          ) : (
+            <View style={styles.slotList}>
+              {data.examSlots.map((slot) => (
+                <View key={slot.slotNumber} style={styles.slotBox}>
+                  <View style={styles.variantRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.twinKicker}>
+                        {slot.slotNumber <= 10 ? 'CHẶNG ĐỢT 1' : 'CHẶNG ĐỢT 2'} · ĐỀ V-ACT #{String(slot.slotNumber).padStart(2, '0')}
+                      </Text>
+                      <Text style={styles.examName}>
+                        {slot.original?.title ?? `Đề thực chiến V-ACT số ${String(slot.slotNumber).padStart(2, '0')}`}
+                      </Text>
+                      {slot.original ? (
+                        <Text style={styles.meta}>{slot.original.durationMinutes} phút · Có video TikZ &amp; BBT</Text>
+                      ) : null}
+                    </View>
+                    {slot.original?.shareToken ? (
+                      <Pressable
+                        style={styles.primaryMiniBtn}
+                        onPress={() => openExamByShareToken(slot.original!.shareToken!)}
+                      >
+                        <Text style={styles.primaryMiniText}>Thi ngay</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </Card>
+      );
+    }
+
     return (
       <Card>
         <Text style={styles.heading}>🎯 Phòng Đề Thực Chiến Cặp Song Sinh (Gốc &amp; Đổi Số 1–1)</Text>

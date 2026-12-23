@@ -120,6 +120,7 @@ export type MobileCourseCommercialDetail = {
   courseId: number;
   title: string;
   productKind: 'tripwire_pack' | 'exam_pack' | 'course_2tier';
+  targetSegment?: string;
   enrolled: boolean;
   enrolledTier: 'basic' | 'advanced' | null;
   examSlots: Array<{
