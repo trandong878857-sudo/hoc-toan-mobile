@@ -90,7 +90,7 @@ const FORMULA_MATH_FUNCS = new Set([
 ]);
 
 const ESCAPED_NL_RE =
-  /(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
+  /(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|ewcount|ewdimen|ewlength|ewpage|ode|um|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
 
 /**
  * Chuẩn hóa chuỗi literal `\n` / `\r\n` (escaped newline từ JSON/AI) thành ký tự xuống dòng thật
@@ -199,7 +199,7 @@ export function normalizeFormulaSummaryTex(raw: string): string {
 // đổi thành URL tuyệt đối trước khi chèn vào HTML.
 export const RENDER_JS = String.raw`
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-var ESCAPED_NL_RE=/(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
+var ESCAPED_NL_RE=/(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|ewcount|ewdimen|ewlength|ewpage|ode|um|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
 function normalizeEscapedNewlines(raw){
   var s=String(raw||'').replace(/\r\n?/g,'\n').replace(/\\r\\n/g,'\n');
   var prev='';
