@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { callAction } from '../lib/api';
 import { getCourseCommercialDetailMobile } from '../lib/todaySyncApi';
 import { MathContent } from './MathContent';
 import { ACCENT, Card, Chip } from './ui';
@@ -15,8 +16,10 @@ export function MobileCourseCommercialPanel({
   activeLessonId?: number | null;
   sessionToken?: string | null;
 }) {
+  const queryClient = useQueryClient();
   const [sbtTab, setSbtTab] = useState<'sgk' | 'sbt'>('sgk');
   const [revealedIds, setRevealedIds] = useState<Record<number, boolean>>({});
+  const [mobileCode, setMobileCode] = useState('');
 
   const detailQuery = useQuery({
     queryKey: ['mobile-course-commercial-detail', courseId, sessionToken ?? ''],
@@ -25,8 +28,62 @@ export function MobileCourseCommercialPanel({
     enabled: courseId > 0 && Boolean(sessionToken),
   });
 
+  const redeemMobileMut = useMutation({
+    mutationFn: (rawCode: string) =>
+      callAction<{ ok: true; courseId: number; courseTitle: string }>('redeemAnyActivationCode', {
+        code: rawCode.trim(),
+        expectedCourseId: courseId,
+        sessionToken: sessionToken ?? undefined,
+      }),
+    onSuccess: async (res) => {
+      setMobileCode('');
+      await queryClient.invalidateQueries({ queryKey: ['mobile-course-commercial-detail'] });
+      Alert.alert('Đã mở khóa thành công', `Gói "${res.courseTitle}" đã mở trọn bộ cho tài khoản của em!`);
+    },
+    onError: (err) => {
+      Alert.alert('Chưa mở được mã', err instanceof Error ? err.message : String(err));
+    },
+  });
+
   const data = detailQuery.data;
-  if (!data || !data.enrolled) return null;
+  if (!data) return null;
+  if (!data.enrolled) {
+    return (
+      <Card>
+        <Text style={styles.heading}>🔑 Mở Phòng Luyện Đề Bằng Mã Kích Hoạt</Text>
+        <Text style={styles.sub}>
+          Nếu thầy đã thêm Email của em vào danh sách lớp học thêm thực tế, em chỉ cần đăng nhập đúng Email đó là gói tự mở sẵn! Nếu thầy cấp mã kích hoạt riêng lẻ, nhập mã dưới đây để mở ngay:
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
+          <TextInput
+            value={mobileCode}
+            onChangeText={(t) => setMobileCode(t.toUpperCase())}
+            placeholder="HT-XXXXXX-XXXXXX"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            style={{
+              flex: 1,
+              borderWidth: 1,
+              borderColor: 'rgba(148,163,184,0.45)',
+              borderRadius: 10,
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+              fontWeight: '800',
+            }}
+          />
+          <Pressable
+            style={[styles.primaryMiniBtn, { opacity: mobileCode.trim().length < 6 || redeemMobileMut.isPending ? 0.5 : 1 }]}
+            disabled={mobileCode.trim().length < 6 || redeemMobileMut.isPending}
+            onPress={() => redeemMobileMut.mutate(mobileCode)}
+          >
+            <Text style={styles.primaryMiniText}>
+              {redeemMobileMut.isPending ? 'Đang mở…' : 'Kích hoạt'}
+            </Text>
+          </Pressable>
+        </View>
+      </Card>
+    );
+  }
 
   const openExamByShareToken = (token: string) => {
     try {
