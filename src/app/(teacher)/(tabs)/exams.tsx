@@ -1,4 +1,5 @@
 import { MobileLibrarySortFilterBar } from '../../../components/MobileLibrarySortFilterBar';
+import { EXAM_TYPE_GROUP_OPTIONS, matchesExamTypeFilter, uncoveredExamTypes } from '../../../lib/examTypeTaxonomy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -352,7 +353,7 @@ export default function TeacherExamsScreen() {
     const all = library.data?.exams ?? [];
     const q = normalizeVietnamese(search);
     return all.filter((exam) => {
-      if (examType && exam.examType !== examType) return false;
+      if (examType && !matchesExamTypeFilter(examType, exam.title, exam.examType)) return false;
       if (!q) return true;
       return (
         normalizeVietnamese(exam.title).includes(q) ||
@@ -709,7 +710,15 @@ export default function TeacherExamsScreen() {
           </View>
           <View style={styles.chipRow}>
             <Chip label="Tất cả" active={!examType} onPress={() => setExamType('')} />
-            {(library.data.facets.examTypes ?? []).map((type) => (
+            {EXAM_TYPE_GROUP_OPTIONS.map((item) => (
+              <Chip
+                key={item.value}
+                label={item.label}
+                active={examType === item.value}
+                onPress={() => setExamType(examType === item.value ? '' : item.value)}
+              />
+            ))}
+            {uncoveredExamTypes(library.data.facets.examTypes ?? []).map((type) => (
               <Chip
                 key={type}
                 label={type}

@@ -22,6 +22,7 @@ import {
 } from '../lib/api';
 import { useCasioSheetInset } from '../lib/casioControl';
 import { normalizeVietnamese } from '../lib/formatters';
+import { EXAM_TYPE_GROUP_OPTIONS, matchesExamTypeFilter, uncoveredExamTypes } from '../lib/examTypeTaxonomy';
 
 const GRADE_OPTIONS: { value: '' | '10' | '11' | '12'; label: string }[] = [
   { value: '', label: 'Tất cả khối' },
@@ -64,14 +65,14 @@ export default function PublicLibraryScreen() {
     for (const e of allExams) {
       if (e.examType?.trim()) set.add(e.examType.trim());
     }
-    return Array.from(set);
+    return uncoveredExamTypes(Array.from(set));
   }, [allExams]);
 
   const filtered = useMemo(() => {
     const q = normalizeVietnamese(search);
     return allExams.filter((exam) => {
       if (grade && exam.grade !== grade) return false;
-      if (examType && exam.examType !== examType) return false;
+      if (examType && !matchesExamTypeFilter(examType, exam.title, exam.examType)) return false;
       if (q) {
         const hay = normalizeVietnamese(
           `${exam.title} ${exam.examType} ${exam.school} ${exam.province} ${exam.lessonSummary ?? ''}`,
@@ -135,9 +136,16 @@ export default function PublicLibraryScreen() {
         ))}
       </ScrollView>
 
-      {examTypes.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           <Chip label="Mọi kỳ thi" active={!examType} onPress={() => setExamType('')} />
+          {EXAM_TYPE_GROUP_OPTIONS.map((item) => (
+            <Chip
+              key={item.value}
+              label={item.label}
+              active={examType === item.value}
+              onPress={() => setExamType(examType === item.value ? '' : item.value)}
+            />
+          ))}
           {examTypes.map((type) => (
             <Chip
               key={type}
@@ -146,8 +154,7 @@ export default function PublicLibraryScreen() {
               onPress={() => setExamType(examType === type ? '' : type)}
             />
           ))}
-        </ScrollView>
-      ) : null}
+      </ScrollView>
 
       {library.isPending ? (
         <LoadingState />
