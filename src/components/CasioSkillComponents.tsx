@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -388,7 +389,7 @@ export function CasioTwinVideoCard({ item }: { item: CasioTwinVideoItem }) {
     <View style={styles.twinCard}>
       <View style={styles.twinTopRow}>
         <View style={styles.twinBadges}>
-          <Text style={styles.topicPill}>{item.topic}</Text>
+          <Text style={styles.topicPill}>{typeof item.topic === 'string' ? formatInlineTexForNativeText(item.topic) : item.topic}</Text>
           {hasBoth ? <Text style={styles.twinPill}>🎬 580 &amp; 880</Text> : null}
         </View>
         <View style={styles.modelTabs}>
@@ -1039,7 +1040,7 @@ export function StudentCasioVideoHub({
                       {tb.label}
                     </Text>
                     {skill.grade ? <Text style={styles.twinPill}>Toán {skill.grade}</Text> : null}
-                    {skill.badge ? <Text style={styles.twinPill}>{skill.badge}</Text> : null}
+                    {skill.badge ? <Text style={styles.twinPill}>{typeof skill.badge === 'string' ? formatInlineTexForNativeText(skill.badge) : skill.badge}</Text> : null}
                   </View>
                   <ShareFrameButton
                     type="casio"
@@ -1320,7 +1321,7 @@ export function ChapterCasioSkillsBlock({
                 <Text style={[styles.tierPill, { backgroundColor: tb.bg, color: tb.color }]}>
                   {tb.label}
                 </Text>
-                {skill.badge ? <Text style={styles.twinPill}>{skill.badge}</Text> : null}
+                {skill.badge ? <Text style={styles.twinPill}>{typeof skill.badge === 'string' ? formatInlineTexForNativeText(skill.badge) : skill.badge}</Text> : null}
               </View>
               <ShareFrameButton
                 type="casio"

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -328,7 +329,7 @@ export default function ReviewHubScreen() {
                     <View key={ex.libraryExamId} style={styles.examRow}>
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={styles.examRowTitle} numberOfLines={2}>
-                          {ex.title}
+                          {typeof ex.title === 'string' ? formatInlineTexForNativeText(ex.title) : ex.title}
                         </Text>
                         <Text style={styles.metaSmall}>
                           {[
@@ -424,7 +425,7 @@ export default function ReviewHubScreen() {
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.chapterTitleRow}>
                     <Text style={styles.chapterTitle} numberOfLines={2}>
-                      Chương {ch.chapterNumber}: {ch.title}
+                      Chương {ch.chapterNumber}: {typeof ch.title === 'string' ? formatInlineTexForNativeText(ch.title) : ch.title}
                     </Text>
                   </View>
                   <View style={styles.masteryRow}>
@@ -529,7 +530,7 @@ export default function ReviewHubScreen() {
                             onPress={() => router.push(`/(app)/video/${vid.id}`)}
                           >
                             <Text style={styles.videoTitle} numberOfLines={2}>
-                              ▶ {vid.title}
+                              ▶ {typeof vid.title === 'string' ? formatInlineTexForNativeText(vid.title) : vid.title}
                             </Text>
                             <Text style={styles.metaSmall}>
                               {[
@@ -638,7 +639,7 @@ export default function ReviewHubScreen() {
                         <View key={ex.libraryExamId} style={styles.examRow}>
                           <View style={{ flex: 1, gap: 2 }}>
                             <Text style={styles.examRowTitle} numberOfLines={2}>
-                              {ex.title}
+                              {typeof ex.title === 'string' ? formatInlineTexForNativeText(ex.title) : ex.title}
                             </Text>
                             <Text style={styles.metaSmall}>
                               {[ex.schoolYear, `${ex.questionCount} câu`, ex.difficultyLabel]

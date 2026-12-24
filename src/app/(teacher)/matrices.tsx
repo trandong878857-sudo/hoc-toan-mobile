@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -238,7 +239,7 @@ export default function TeacherMatricesScreen() {
               >
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle} numberOfLines={2}>
-                    {item.title}
+                    {typeof item.title === 'string' ? formatInlineTexForNativeText(item.title) : item.title}
                   </Text>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {gradeLabel} · {item.durationMinutes} phút
@@ -284,7 +285,7 @@ export default function TeacherMatricesScreen() {
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle} numberOfLines={2}>
-              {detailTarget?.title}
+              {typeof detailTarget?.title === 'string' ? formatInlineTexForNativeText(detailTarget?.title) : detailTarget?.title}
             </Text>
             <Pressable onPress={() => setDetailTarget(null)} style={styles.modalCloseBtn}>
               <Text style={styles.modalCloseText}>Đóng</Text>
@@ -350,7 +351,7 @@ export default function TeacherMatricesScreen() {
         <View style={styles.dialogBackdrop}>
           <View style={styles.dialogCard}>
             <Text style={styles.modalTitle} numberOfLines={2}>
-              Sinh đề: {generateTarget?.title}
+              Sinh đề: {typeof generateTarget?.title === 'string' ? formatInlineTexForNativeText(generateTarget?.title) : generateTarget?.title}
             </Text>
             <Field
               label="Số mã đề cần sinh (1–8)"

@@ -1,4 +1,5 @@
 import { MobileLibrarySortFilterBar } from '../../../components/MobileLibrarySortFilterBar';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { EXAM_TYPE_GROUP_OPTIONS, matchesExamTypeFilter, uncoveredExamTypes } from '../../../lib/examTypeTaxonomy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -605,7 +606,7 @@ export default function TeacherExamsScreen() {
                             {exam.published ? 'Đang mở' : 'Nháp'}
                           </Text>
                           <Text style={styles.gmailTitle} numberOfLines={1}>
-                            {exam.title}
+                            {typeof exam.title === 'string' ? formatInlineTexForNativeText(exam.title) : exam.title}
                           </Text>
                         </View>
                         <Text style={styles.gmailMeta} numberOfLines={1}>
@@ -661,7 +662,7 @@ export default function TeacherExamsScreen() {
                         style={({ pressed }) => [styles.gridCardBody, pressed && styles.pressed]}
                       >
                         <Text style={styles.gridCardTitle} numberOfLines={2}>
-                          {exam.title}
+                          {typeof exam.title === 'string' ? formatInlineTexForNativeText(exam.title) : exam.title}
                         </Text>
                         <Text style={styles.gridCardMeta} numberOfLines={2}>
                           Mã {exam.versionCode} · {exam.grade}
@@ -749,7 +750,7 @@ export default function TeacherExamsScreen() {
                             : '🔒 Riêng tư';
                     return (
                       <Card key={exam.id} onPress={() => router.push(`/(teacher)/library/${exam.id}`)}>
-                        <Text style={styles.cardTitle}>{exam.title}</Text>
+                        <Text style={styles.cardTitle}>{typeof exam.title === 'string' ? formatInlineTexForNativeText(exam.title) : exam.title}</Text>
                         <Text style={styles.muted}>
                           {exam.examType} · {exam.questionCount} câu · {exam.schoolYear} · {visBadge}
                         </Text>
@@ -787,7 +788,7 @@ export default function TeacherExamsScreen() {
         />
         {preview ? (
           <>
-            <Text style={styles.cardTitle}>{preview.title}</Text>
+            <Text style={styles.cardTitle}>{typeof preview.title === 'string' ? formatInlineTexForNativeText(preview.title) : preview.title}</Text>
             <Text style={styles.muted}>
               {preview.label} · {preview.questionCount} câu · của {preview.ownerName}
             </Text>
@@ -817,7 +818,7 @@ export default function TeacherExamsScreen() {
             <Text style={styles.modalTitle}>Trộn mã đề</Text>
             {shuffleTarget ? (
               <Text style={styles.muted}>
-                Đề gốc: {shuffleTarget.title} (Mã {shuffleTarget.versionCode})
+                Đề gốc: {typeof shuffleTarget.title === 'string' ? formatInlineTexForNativeText(shuffleTarget.title) : shuffleTarget.title} (Mã {shuffleTarget.versionCode})
               </Text>
             ) : null}
             <Field
@@ -894,7 +895,7 @@ export default function TeacherExamsScreen() {
               <Text style={styles.modalTitle}>Xuất đề thi</Text>
               {exportTarget ? (
                 <Text style={styles.muted}>
-                  {exportTarget.title} · Mã {exportTarget.versionCode}
+                  {typeof exportTarget.title === 'string' ? formatInlineTexForNativeText(exportTarget.title) : exportTarget.title} · Mã {exportTarget.versionCode}
                 </Text>
               ) : null}
 

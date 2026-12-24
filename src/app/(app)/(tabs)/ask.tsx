@@ -1,5 +1,6 @@
 /* MOBILE_UX_R2_QUICK_ASK */
 import { buildMobileGradeAwareStarters, type MobileQuickAskMode } from '../../../lib/todaySyncApi';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -523,7 +524,7 @@ export default function QuickAskScreen() {
                   style={styles.threadChipBtn}
                 >
                   <Text style={styles.threadChipTitle} numberOfLines={1}>
-                    {t.title}
+                    {typeof t.title === 'string' ? formatInlineTexForNativeText(t.title) : t.title}
                   </Text>
                 </Pressable>
                 <Pressable

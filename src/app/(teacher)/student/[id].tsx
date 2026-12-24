@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -224,7 +225,7 @@ export default function TeacherStudentScreen() {
           <Card>
             {student.weakTopics.map((w) => (
               <Text key={w.topic} style={styles.line}>
-                • {w.topic}: sai {w.wrong}/{w.total} câu
+                • {typeof w.topic === 'string' ? formatInlineTexForNativeText(w.topic) : w.topic}: sai {w.wrong}/{w.total} câu
               </Text>
             ))}
           </Card>
@@ -271,7 +272,7 @@ export default function TeacherStudentScreen() {
           <Card>
             {student.attempts.slice(0, 10).map((a) => (
               <Text key={a.id} style={styles.line}>
-                • {a.lessonTitle} ({a.courseTitle}): {a.score}/{a.total} câu
+                • {typeof a.lessonTitle === 'string' ? formatInlineTexForNativeText(a.lessonTitle) : a.lessonTitle} ({typeof a.courseTitle === 'string' ? formatInlineTexForNativeText(a.courseTitle) : a.courseTitle}): {a.score}/{a.total} câu
               </Text>
             ))}
           </Card>
@@ -285,7 +286,7 @@ export default function TeacherStudentScreen() {
         student.tasks.map((task) => (
           <Card key={task.assignmentId}>
             <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>{task.title}</Text>
+              <Text style={styles.cardTitle}>{typeof task.title === 'string' ? formatInlineTexForNativeText(task.title) : task.title}</Text>
               <Text style={task.status === 'completed' ? styles.doneBadge : styles.pendingBadge}>
                 {task.status === 'completed' ? 'Đã xong' : 'Đang chờ'}
               </Text>

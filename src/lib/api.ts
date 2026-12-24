@@ -230,8 +230,16 @@ export async function callAction<T>(
 /** Chuyển đường dẫn tương đối `/media/...` thành URL đầy đủ. */
 export function resolveMediaUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return url;
-  return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const driveMatch =
+    /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{20,60})/.exec(trimmed) ||
+    /[?&]id=([A-Za-z0-9_-]{20,60})/.exec(trimmed);
+  if (driveMatch && trimmed.includes('drive.google.com')) {
+    return `${API_BASE}/api/media/drive-mp4/${driveMatch[1]}`;
+  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
 }
 
 // ============================================================================
@@ -850,6 +858,25 @@ export async function getOrCreateSelfServiceExamLink(
 // ============================================================================
 // 5. VIDEO, NHIỆM VỤ, LÀM TIẾP & GỢI Ý LUYỆN (rn-api-inventory.md §2.2, §2.3)
 // ============================================================================
+
+export type MobileCasioVideoItem = {
+  id: number;
+  code: string;
+  topic: string;
+  badge: string;
+  title: string;
+  video580Url: string | null;
+  video880Url: string | null;
+  showOnStorefront?: boolean;
+  sortOrder?: number;
+};
+
+export type SolutionVideoListResponseV37 = {
+  videos: SolutionVideo[];
+  casioVideos?: MobileCasioVideoItem[];
+  totalVideoCount?: number;
+  casioClipCount?: number;
+};
 
 export type SolutionVideo = {
   id: number;
@@ -4384,3 +4411,125 @@ export async function getLessonTwinExercise(input: Record<string, unknown>): Pro
 
 
 
+
+
+// ===== V3.7: API Quản trị Đơn hàng, Đèn LED SePay & Gmail dành cho Chủ sở hữu trên Mobile =====
+export type MobileOwnerPaymentEmailOverviewV37 = {
+  payment?: {
+    webhookAuthMode?: 'smart' | 'strict' | 'none';
+    webhookSecretConfigured?: boolean;
+    webhookSecretMasked?: string;
+    sepayApiTokenConfigured?: boolean;
+    sepayApiTokenMasked?: string;
+    pgEnabled?: boolean;
+  };
+  email?: {
+    enabled?: boolean;
+    provider?: string;
+    anyConfigured?: boolean;
+    gmailUser?: string;
+    gmailAppPasswordConfigured?: boolean;
+    gmailAppPasswordMasked?: string;
+  };
+  checkoutUi?: {
+    showAccountHolderOnCheckout?: boolean;
+    customAccountHolderLabel?: string;
+    showCardPaymentOption?: boolean;
+  };
+  forensicLogs?: Array<{
+    id: number;
+    received_at: number;
+    auth_scheme: string;
+    auth_valid: number;
+    order_code: string;
+    amount_in: number;
+    content: string;
+    process_result: string;
+  }>;
+};
+
+async function callOwnerCmsEndpointMobileV37<T>(
+  cmsPath: string,
+  creds: TeacherCreds,
+  opts: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (ownerCookieToken) {
+    headers.cookie = `ht-owner-session=${ownerCookieToken}`;
+    headers['x-owner-token'] = ownerCookieToken;
+  } else if (creds.teacherToken) {
+    headers['x-teacher-token'] = creds.teacherToken;
+  }
+  if (opts.body !== undefined) {
+    headers['content-type'] = 'application/json';
+  }
+  const res = await fetch(`${API_BASE}${cmsPath}`, {
+    method: opts.method ?? 'GET',
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    signal: opts.signal,
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(typeof data.error === 'string' ? data.error : `Lỗi máy chủ (${res.status})`);
+  }
+  return data as T;
+}
+
+export function pruneDraftOrdersOwnerMobile(
+  creds: TeacherCreds,
+): Promise<{ ok: boolean; deletedCount: number }> {
+  return callOwnerCmsEndpointMobileV37('/api/docx-shuffle/admin/cms/prune-draft-orders', creds, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export function getPaymentEmailOverviewOwnerMobile(
+  creds: TeacherCreds,
+  signal?: AbortSignal,
+): Promise<MobileOwnerPaymentEmailOverviewV37> {
+  return callOwnerCmsEndpointMobileV37('/api/docx-shuffle/admin/cms/payment-email-overview', creds, {
+    signal,
+  });
+}
+
+export function savePaymentConfigOwnerMobile(
+  creds: TeacherCreds,
+  patch: Record<string, unknown>,
+): Promise<{ ok: boolean }> {
+  return callOwnerCmsEndpointMobileV37('/api/docx-shuffle/admin/cms/save-payment-config', creds, {
+    method: 'POST',
+    body: patch,
+  });
+}
+
+export function saveEmailConfigOwnerMobile(
+  creds: TeacherCreds,
+  patch: Record<string, unknown>,
+): Promise<{ ok: boolean }> {
+  return callOwnerCmsEndpointMobileV37('/api/docx-shuffle/admin/cms/save-email-config', creds, {
+    method: 'POST',
+    body: patch,
+  });
+}
+
+export function sendTestEmailOwnerMobile(
+  creds: TeacherCreds,
+  toEmail: string,
+): Promise<{ ok: boolean; error?: string; provider?: string }> {
+  return callOwnerCmsEndpointMobileV37('/api/docx-shuffle/admin/cms/test-email', creds, {
+    method: 'POST',
+    body: { toEmail },
+  });
+}
+
+export function saveCheckoutUiConfigOwnerMobile(
+  creds: TeacherCreds,
+  checkoutUiPatch: Record<string, unknown>,
+): Promise<{ ok: boolean }> {
+  return callOwnerCmsEndpointMobileV37('/api/docx-shuffle/admin/cms/save-ui-config', creds, {
+    method: 'POST',
+    body: { checkoutUi: checkoutUiPatch },
+  });
+}

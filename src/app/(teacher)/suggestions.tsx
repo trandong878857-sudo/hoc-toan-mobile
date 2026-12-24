@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -58,7 +59,7 @@ export default function TeacherSuggestionsScreen() {
             onPress={() => router.push(`/(teacher)/student/${suggestion.studentId}`)}
           >
             <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>{suggestion.title}</Text>
+              <Text style={styles.cardTitle}>{typeof suggestion.title === 'string' ? formatInlineTexForNativeText(suggestion.title) : suggestion.title}</Text>
               <Text style={suggestion.assigned ? styles.assignedBadge : styles.draftBadge}>
                 {suggestion.assigned ? 'Đã giao' : 'Nháp chờ duyệt'}
               </Text>

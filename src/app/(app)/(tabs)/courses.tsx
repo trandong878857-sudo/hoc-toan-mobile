@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -359,10 +360,10 @@ export default function ClassroomTabScreen() {
             ? announcementList.slice(0, 4).map((ann) => (
                 <Card key={ann.id}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.annCourse}>{ann.courseTitle}</Text>
+                    <Text style={styles.annCourse}>{typeof ann.courseTitle === 'string' ? formatInlineTexForNativeText(ann.courseTitle) : ann.courseTitle}</Text>
                     <Text style={styles.metaSmall}>{fmtShortVnDate(ann.createdAt)}</Text>
                   </View>
-                  <Text style={styles.itemTitle}>{ann.title}</Text>
+                  <Text style={styles.itemTitle}>{typeof ann.title === 'string' ? formatInlineTexForNativeText(ann.title) : ann.title}</Text>
                   {ann.body ? <Text style={styles.bodyText}>{ann.body}</Text> : null}
                 </Card>
               ))
@@ -381,7 +382,7 @@ export default function ClassroomTabScreen() {
           <Card key={task.assignmentId}>
             <View style={styles.rowBetween}>
               <Text style={styles.itemTitle} numberOfLines={2}>
-                {task.title}
+                {typeof task.title === 'string' ? formatInlineTexForNativeText(task.title) : task.title}
               </Text>
               {task.dueOn ? (
                 <View style={styles.dueBadge}>
@@ -426,7 +427,7 @@ export default function ClassroomTabScreen() {
                 <Card key={course.id} onPress={() => router.push(`/(app)/course/${course.id}`)}>
                   <View style={styles.courseRow}>
                     <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={styles.itemTitle}>{course.title}</Text>
+                      <Text style={styles.itemTitle}>{typeof course.title === 'string' ? formatInlineTexForNativeText(course.title) : course.title}</Text>
                       <Text style={styles.metaSmall}>
                         {[course.grade, `${course.lessonCount} bài giảng`].filter(Boolean).join(' · ')}
                       </Text>

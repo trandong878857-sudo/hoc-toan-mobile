@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
@@ -161,7 +162,7 @@ export default function TeacherClassScreen() {
         <EmptyState message="Không thấy lớp này." />
       ) : (
         <Card>
-          <Text style={styles.title}>{course.title}</Text>
+          <Text style={styles.title}>{typeof course.title === 'string' ? formatInlineTexForNativeText(course.title) : course.title}</Text>
           <Text style={styles.muted}>Khối {course.grade}</Text>
           {course.classCode ? (
             <Text style={styles.code}>Mã lớp: {course.classCode}</Text>

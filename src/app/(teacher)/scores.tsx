@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -283,9 +284,9 @@ export default function TeacherScoresMobileScreen() {
               <SectionTitle>Lượt luyện bài &amp; khóa học ({selected.attempts.length})</SectionTitle>
               {selected.attempts.slice(-10).reverse().map((at) => (
                 <Card key={at.id}>
-                  <Text style={styles.name}>{at.lessonTitle}</Text>
+                  <Text style={styles.name}>{typeof at.lessonTitle === 'string' ? formatInlineTexForNativeText(at.lessonTitle) : at.lessonTitle}</Text>
                   <Text style={styles.sub}>
-                    {at.courseTitle} · Đúng {at.score}/{at.total} câu
+                    {typeof at.courseTitle === 'string' ? formatInlineTexForNativeText(at.courseTitle) : at.courseTitle} · Đúng {at.score}/{at.total} câu
                   </Text>
                 </Card>
               ))}

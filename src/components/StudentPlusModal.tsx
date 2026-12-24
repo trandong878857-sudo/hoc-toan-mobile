@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -445,7 +446,7 @@ export function StudentPlusModal({
                         const perDay = Math.max(100, Math.round(pkg.amountVnd / Math.max(1, pkg.days)));
                         return (
                           <View key={pkg.id} style={styles.pkgCard}>
-                            {pkg.badge ? <Text style={styles.pkgBadge}>{pkg.badge}</Text> : null}
+                            {pkg.badge ? <Text style={styles.pkgBadge}>{typeof pkg.badge === 'string' ? formatInlineTexForNativeText(pkg.badge) : pkg.badge}</Text> : null}
                             <View style={styles.pkgRow}>
                               <View style={{ flex: 1 }}>
                                 <Text style={styles.pkgTitle}>{pkg.label}</Text>

@@ -19,7 +19,7 @@ export default function TeacherMoreScreen() {
     { label: 'Điểm số & Quá trình học', hint: 'Hàng ngang & Ô lưới, tiến độ từng em', path: '/(teacher)/scores' },
     { label: 'Ngân hàng câu hỏi', hint: 'Tìm, sửa, thêm câu hỏi', path: '/(teacher)/bank' },
     { label: 'Ma trận đề', hint: 'Danh sách gọn, chi tiết & sinh đề', path: '/(teacher)/matrices' },
-    { label: 'Kho video', hint: 'Video chữa bài, bài giảng', path: '/(teacher)/videos' },
+    { label: 'Thư viện Video Toán', hint: 'Bài giảng SGK · Casio · Chữa đề', path: '/(teacher)/videos' },
     ...(isOwner
       ? [
           { label: 'Đơn hàng & Thu phí', hint: 'Đơn khóa học, nạp lượt trộn & log SePay', path: '/(teacher)/orders' },

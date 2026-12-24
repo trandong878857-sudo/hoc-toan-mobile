@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 interface VersionSpec {
   v: number;
@@ -278,8 +278,111 @@ export function generateQrMatrix(text: string): boolean[][] | null {
   return modules;
 }
 
-export function VietQrBox({ payload, size = 210 }: { payload: string | null; size?: number }) {
+// === V3.8_OFFICIAL_RED_V_VIETQR_COMPACT ===
+const BIN_TO_VIETQR_BANK_V38: Record<string, string> = {
+  '970422': 'MBBank',
+  '970436': 'Vietcombank',
+  '970415': 'VietinBank',
+  '970418': 'BIDV',
+  '970407': 'Techcombank',
+  '970416': 'ACB',
+  '970432': 'VPBank',
+  '970423': 'TPBank',
+  '970403': 'Sacombank',
+  '970405': 'Agribank',
+  '970426': 'MSB',
+  '970448': 'OCB',
+  '970441': 'VIB',
+  '970437': 'HDBank',
+  '970454': 'VietCapitalBank',
+  '970429': 'SCB',
+  '970431': 'Eximbank',
+  '970443': 'SHB',
+  '970414': 'Oceanbank',
+  '970452': 'KienLongBank',
+  '970424': 'ShinhanBank',
+};
+
+function parseEmvTlvMapV38(raw: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  let idx = 0;
+  while (idx + 4 <= raw.length) {
+    const tag = raw.slice(idx, idx + 2);
+    const len = Number.parseInt(raw.slice(idx + 2, idx + 4), 10);
+    if (!Number.isFinite(len) || len < 0 || idx + 4 + len > raw.length) break;
+    out[tag] = raw.slice(idx + 4, idx + 4 + len);
+    idx += 4 + len;
+  }
+  return out;
+}
+
+export function deriveOfficialCompactVietQrUrlsV38(
+  payload: string | null | undefined,
+  explicitImageUrl?: string | null,
+): string[] {
+  const urls: string[] = [];
+  if (explicitImageUrl && explicitImageUrl.trim()) {
+    urls.push(explicitImageUrl.trim().replace(/template=qronly\b/g, 'template=compact'));
+  }
+  const cleanPayload = (payload ?? '').trim();
+  if (cleanPayload.startsWith('000201') && cleanPayload.includes('A000000727')) {
+    const top = parseEmvTlvMapV38(cleanPayload);
+    const t38 = top['38'] ? parseEmvTlvMapV38(top['38']) : {};
+    const beneficiary = t38['01'] ? parseEmvTlvMapV38(t38['01']) : {};
+    const bankBin = (beneficiary['00'] ?? '').replace(/\D+/g, '');
+    const accountNumber = (beneficiary['01'] ?? '').replace(/\D+/g, '');
+    const amountNum = Number.parseInt((top['54'] ?? '0').replace(/\D+/g, ''), 10);
+    const t62 = top['62'] ? parseEmvTlvMapV38(top['62']) : {};
+    const des = (t62['08'] ?? t62['01'] ?? '').trim();
+    const bankSlug = BIN_TO_VIETQR_BANK_V38[bankBin] ?? bankBin;
+    if (accountNumber && bankSlug) {
+      const amtPart = Number.isFinite(amountNum) && amountNum > 0 ? `&amount=${amountNum}` : '';
+      const desPart = des ? `&des=${encodeURIComponent(des)}` : '';
+      const q = `acc=${encodeURIComponent(accountNumber)}&bank=${encodeURIComponent(bankSlug)}${amtPart}${desPart}&template=compact`;
+      urls.push(`https://vietqr.app/img?${q}`);
+      urls.push(`https://qr.sepay.vn/img?${q}`);
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+export function VietQrBox({
+  payload,
+  size = 220,
+  imageUrl = null,
+}: {
+  payload: string | null;
+  size?: number;
+  imageUrl?: string | null;
+}) {
+  const remoteCandidates = useMemo(
+    () => deriveOfficialCompactVietQrUrlsV38(payload, imageUrl),
+    [payload, imageUrl],
+  );
+  const [urlStep, setUrlStep] = useState(0);
+  useEffect(() => {
+    setUrlStep(0);
+  }, [payload, imageUrl]);
+
   const matrix = useMemo(() => (payload ? generateQrMatrix(payload) : null), [payload]);
+  const activeRemoteUrl = remoteCandidates[urlStep] ?? null;
+
+  if (activeRemoteUrl) {
+    const boxWidth = Math.max(220, size + 28);
+    const boxHeight = Math.round(boxWidth * 1.18);
+    return (
+      <View style={[styles.wrap, { padding: 10 }]}>
+        <Image
+          source={{ uri: activeRemoteUrl }}
+          style={{ width: boxWidth, height: boxHeight }}
+          resizeMode="contain"
+          accessibilityLabel="Mã VietQR chính thức"
+          onError={() => setUrlStep((prev) => prev + 1)}
+        />
+      </View>
+    );
+  }
+
   if (!matrix || matrix.length === 0) {
     return (
       <View style={styles.fallback}>

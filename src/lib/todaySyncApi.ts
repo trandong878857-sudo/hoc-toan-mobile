@@ -120,7 +120,6 @@ export type MobileCourseCommercialDetail = {
   courseId: number;
   title: string;
   productKind: 'tripwire_pack' | 'exam_pack' | 'course_2tier';
-  targetSegment?: string;
   enrolled: boolean;
   enrolledTier: 'basic' | 'advanced' | null;
   examSlots: Array<{
@@ -748,4 +747,24 @@ export async function shareHocGiHocDiLinkNative(params: {
 
 export function resolveSolutionStreamUrlMobile(streamUrl: string | null | undefined): string | null {
   return resolveMediaUrl(streamUrl);
+}
+
+
+// ===== V3.7: Đồng bộ công tắc Giao diện & Ẩn AI học sinh từ Web Admin =====
+export type MobileStorefrontUiConfigV37 = {
+  hideAiToolsForStudents?: boolean;
+  announcementEnabled?: boolean;
+  announcementText?: string;
+};
+
+export async function fetchMobileStorefrontUiConfigV37(
+  signal?: AbortSignal,
+): Promise<MobileStorefrontUiConfigV37> {
+  try {
+    const res = await fetch('https://hocgihocdi.online/api/showroom/ui-config', { signal });
+    if (!res.ok) return {};
+    return (await res.json()) as MobileStorefrontUiConfigV37;
+  } catch {
+    return {};
+  }
 }

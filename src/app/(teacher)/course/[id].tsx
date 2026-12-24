@@ -1,4 +1,5 @@
 import { MobileTeacherExamPackStudio } from '../../../components/MobileTeacherExamPackStudio';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -238,7 +239,7 @@ export default function TeacherCourseScreen() {
       ) : (
         lessons.map((lesson) => (
           <Card key={lesson.id}>
-            <Text style={styles.cardTitle}>{lesson.title}</Text>
+            <Text style={styles.cardTitle}>{typeof lesson.title === 'string' ? formatInlineTexForNativeText(lesson.title) : lesson.title}</Text>
             <Text style={styles.muted}>
               {lesson.durationMinutes} phút · {lesson.questions.length} câu luyện
               {lesson.hasVideo ? ' · Có video' : ''}
@@ -393,7 +394,7 @@ export default function TeacherCourseScreen() {
       >
         <Text style={styles.dangerText}>{removeCourse.isPending ? 'Đang xóa…' : 'Xóa khóa học'}</Text>
       </Pressable>
-      {teacherAuth?.kind === 'owner' ? <MobileTeacherExamPackStudio courseId={Number(id)} creds={teacherAuth.creds} /> : null}
+      {teacherAuth?.kind === 'owner' ? <MobileTeacherExamPackStudio courseId={courseId} creds={teacherAuth.creds} /> : null}
     </Screen>
   );
 }

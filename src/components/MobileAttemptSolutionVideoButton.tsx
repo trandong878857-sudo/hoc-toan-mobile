@@ -1,3 +1,4 @@
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Alert, Linking, Pressable, StyleSheet, Text } from 'react-native';
@@ -40,7 +41,7 @@ export function MobileAttemptSolutionVideoButton({
       <Ionicons name="play-circle" size={18} color="#fff" />
       <Text style={styles.txt} numberOfLines={1}>
         {solutionVideo.inheritedFromOriginal
-          ? `🎬 Video phương pháp câu tương tự: ${solutionVideo.title}`
+          ? `🎬 Video phương pháp câu tương tự: ${formatInlineTexForNativeText(solutionVideo.title)}`
           : `🎬 Xem video thầy chữa câu này`}
       </Text>
     </Pressable>

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MathContent } from '../../components/MathContent';
@@ -117,9 +118,9 @@ export default function MobileQuickAskScreen() {
         {hint ? (
           <View style={styles.aheadBox}>
             <Text style={styles.aheadTitle}>
-              🚀 Đón trước +1 tuần (Tuần {hint.weekNumber}): {hint.lessonTitle}
+              🚀 Đón trước +1 tuần (Tuần {hint.weekNumber}): {typeof hint.lessonTitle === 'string' ? formatInlineTexForNativeText(hint.lessonTitle) : hint.lessonTitle}
             </Text>
-            {hint.chapterTitle ? <Text style={styles.aheadSub}>{hint.chapterTitle}</Text> : null}
+            {hint.chapterTitle ? <Text style={styles.aheadSub}>{typeof hint.chapterTitle === 'string' ? formatInlineTexForNativeText(hint.chapterTitle) : hint.chapterTitle}</Text> : null}
           </View>
         ) : (
           <Text style={styles.sub}>

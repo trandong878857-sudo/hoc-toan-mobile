@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
@@ -207,7 +208,7 @@ export default function TeacherLibraryExamScreen() {
   return (
     <Screen header keyboard>
       <Card>
-        <Text style={styles.title}>{exam.title}</Text>
+        <Text style={styles.title}>{typeof exam.title === 'string' ? formatInlineTexForNativeText(exam.title) : exam.title}</Text>
         <Text style={styles.muted}>
           {exam.examType} · {totalQuestions} câu · Năm học {exam.schoolYear}
         </Text>

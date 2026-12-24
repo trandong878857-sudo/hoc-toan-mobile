@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatInlineTexForNativeText } from '../../../../components/MobileInlineMathTitle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -1670,7 +1671,7 @@ export default function TakeExamScreen() {
         {/* Tiêu đề đề có thể rất dài: xuống tối đa 3 hàng rồi cắt gọn,
             không đẩy/che phần thông tin và nút bên dưới. */}
         <Text style={styles.title} numberOfLines={3} ellipsizeMode="tail">
-          {examInfo.examTitle}
+          {typeof examInfo.examTitle === 'string' ? formatInlineTexForNativeText(examInfo.examTitle) : examInfo.examTitle}
         </Text>
         <Text style={styles.meta}>
           {[

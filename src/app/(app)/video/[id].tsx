@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -124,7 +125,7 @@ export default function VideoDetailScreen() {
 
   return (
     <Screen header>
-      <Text style={styles.title}>{video.title}</Text>
+      <Text style={styles.title}>{typeof video.title === 'string' ? formatInlineTexForNativeText(video.title) : video.title}</Text>
       <Text style={styles.meta}>
         {[VIDEO_KIND_LABELS[video.kind], video.track, `${video.likeCount} lượt thích`]
           .filter(Boolean)

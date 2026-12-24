@@ -13,6 +13,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import {
   ActivityIndicator,
   Linking,
@@ -1105,9 +1106,9 @@ export function LessonStudyPlayerMobile({
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.boldText}>{les.title}</Text>
+                    <Text style={styles.boldText}>{typeof les.title === 'string' ? formatInlineTexForNativeText(les.title) : les.title}</Text>
                     <Text style={styles.mutedText}>
-                      {les.chapterTitle} · Vững {les.masteryPct}%
+                      {typeof les.chapterTitle === 'string' ? formatInlineTexForNativeText(les.chapterTitle) : les.chapterTitle} · Vững {les.masteryPct}%
                     </Text>
                   </View>
                 </Pressable>

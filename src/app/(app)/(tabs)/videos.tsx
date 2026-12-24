@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -165,7 +166,7 @@ function CommentsSheetModal({
             <View style={{ flex: 1 }}>
               <Text style={styles.sheetTitle}>💬 Bình luận &amp; Hỏi đáp ({comments.length})</Text>
               <Text style={styles.sheetSub} numberOfLines={1}>
-                {item?.title}
+                {typeof item?.title === 'string' ? formatInlineTexForNativeText(item?.title) : item?.title}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -556,7 +557,7 @@ export default function VideosScreen() {
                     <View style={styles.lockedWrap}>
                       <Text style={styles.reasonPill}>⚡ Chuyên đề Thực chiến Plus</Text>
                       <Text style={styles.lockedTitle}>{formatMathPlainLabel(item.title)}</Text>
-                      <Text style={styles.lockedSub}>{item.subtitle}</Text>
+                      <Text style={styles.lockedSub}>{typeof item.subtitle === 'string' ? formatInlineTexForNativeText(item.subtitle) : item.subtitle}</Text>
                       {remainingUnlocks > 0 && item.slug ? (
                         <Pressable
                           style={styles.unlockBtn}
@@ -646,7 +647,7 @@ export default function VideosScreen() {
                     </Text>
                     {item.subtitle ? (
                       <Text style={styles.slideSub} numberOfLines={1}>
-                        {item.subtitle}
+                        {typeof item.subtitle === 'string' ? formatInlineTexForNativeText(item.subtitle) : item.subtitle}
                       </Text>
                     ) : null}
                   </View>

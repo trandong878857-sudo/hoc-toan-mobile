@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -179,7 +180,7 @@ export default function PublicLibraryScreen() {
                   <Text style={styles.typeBadge}>{exam.examType}</Text>
                   <Text style={styles.countBadge}>{exam.questionCount} câu</Text>
                 </View>
-                <Text style={styles.examTitle}>{exam.title}</Text>
+                <Text style={styles.examTitle}>{typeof exam.title === 'string' ? formatInlineTexForNativeText(exam.title) : exam.title}</Text>
                 {exam.school || exam.province || exam.schoolYear ? (
                   <Text style={styles.examMeta}>
                     {[exam.school, exam.province, exam.schoolYear].filter(Boolean).join(' · ')}

@@ -209,7 +209,7 @@ function normalizeEscapedNewlines(raw){
   }
   return s;
 }
-function mediaUrl(u){
+function mediaUrl(u){var dm=/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{20,60})/.exec(u||'')||/[?&]id=([A-Za-z0-9_-]{20,60})/.exec(u||'');if(dm&&(u||'').indexOf('drive.google.com')>=0)return 'https://hocgihocdi.online/api/media/drive-mp4/'+dm[1];
   if(/^(https?:|data:|blob:|\/\/)/i.test(u))return u;
   return 'https://hocgihocdi.online'+(u.charAt(0)==='/'?'':'/')+u;
 }
@@ -579,7 +579,7 @@ function render(payload){
   var html='';
   payload.sections.forEach(function(sec){
     html+='<div class="section">';
-    if(sec.badge)html+='<div class="badge">'+esc(sec.badge)+'</div>';
+    if(sec.badge)html+='<div class="badge">'+inlineHtml(sec.badge)+'</div>';
     html+='<div class="prompt">'+texHtml(sec.tex,payload.tikzUrls)+'</div>';
     if(sec.options&&sec.options.length){
       html+='<div class="options">';

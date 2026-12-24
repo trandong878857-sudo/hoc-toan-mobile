@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -154,7 +155,7 @@ export default function SharedFrameScreen() {
                 ) : null}
                 {data.badge ? (
                   <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{data.badge}</Text>
+                    <Text style={styles.badgeText}>{typeof data.badge === 'string' ? formatInlineTexForNativeText(data.badge) : data.badge}</Text>
                   </View>
                 ) : null}
               </View>
@@ -217,7 +218,7 @@ export default function SharedFrameScreen() {
                   <View style={{ gap: 8 }}>
                     {data.formulaCards.map((fc) => (
                       <View key={fc.slug} style={styles.solutionBox}>
-                        <Text style={styles.sectionLabel}>{fc.title}</Text>
+                        <Text style={styles.sectionLabel}>{typeof fc.title === 'string' ? formatInlineTexForNativeText(fc.title) : fc.title}</Text>
                         <MathContent
                           tex={`${fc.formulaTex}${fc.tipTex ? `\n\n💡 Mẹo nhớ: ${fc.tipTex}` : ''}`}
                         />

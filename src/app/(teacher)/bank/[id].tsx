@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -676,7 +677,7 @@ export function BankQuestionForm({
                     style={({ pressed }) => [styles.pickerRow, pressed && styles.pressed]}
                   >
                     <Text style={styles.pickerRowTitle} numberOfLines={2}>
-                      🎬 {v.title}
+                      🎬 {typeof v.title === 'string' ? formatInlineTexForNativeText(v.title) : v.title}
                     </Text>
                     <Text style={styles.muted}>
                       {[v.track, v.lessonTitle, v.bankQuestionId ? `Đang gắn câu #${v.bankQuestionId}` : 'Chưa gắn câu']

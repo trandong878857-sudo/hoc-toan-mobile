@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACCENT, Card, EmptyState, ErrorState, LoadingState, Screen, SectionTitle, errorMessage } from '../../../components/ui';
@@ -51,7 +52,7 @@ export default function TeacherOverviewScreen() {
         { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
         { label: 'Điểm số & Quá trình học', path: '/(teacher)/scores' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
-        { label: 'Kho video', path: '/(teacher)/videos' },
+        { label: 'Thư viện Video Toán', path: '/(teacher)/videos' },
         { label: 'Đơn hàng & Thu phí', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },
         { label: 'Gợi ý luyện', path: '/(teacher)/suggestions' },
         { label: 'Ngân hàng & Thu phí', path: '/(teacher)/payment' },
@@ -61,7 +62,7 @@ export default function TeacherOverviewScreen() {
         { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
         { label: 'Đề của tôi', path: '/(teacher)/(tabs)/exams' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/(tabs)/bank' },
-        { label: 'Kho video', path: '/(teacher)/videos' },
+        { label: 'Thư viện Video Toán', path: '/(teacher)/videos' },
       ];
 
   return (
@@ -108,7 +109,7 @@ export default function TeacherOverviewScreen() {
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>{workspace.data?.pendingOrders ?? 0}</Text>
-            <Text style={styles.statLabel}>Đơn chờ</Text>
+            <Text style={styles.statLabel}>Báo đã chuyển</Text>
           </View>
         </View>
       )}
@@ -132,7 +133,7 @@ export default function TeacherOverviewScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.linkLabel}>{link.label}</Text>
-          {link.badge ? <Text style={styles.badge}>{link.badge}</Text> : null}
+          {link.badge ? <Text style={styles.badge}>{typeof link.badge === 'string' ? formatInlineTexForNativeText(link.badge) : link.badge}</Text> : null}
           <Text style={styles.chevron}>›</Text>
         </Pressable>
       ))}

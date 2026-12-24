@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -163,7 +164,7 @@ export default function LessonScreen() {
 
   return (
     <Screen header>
-      <Text style={styles.title}>{lesson.title}</Text>
+      <Text style={styles.title}>{typeof lesson.title === 'string' ? formatInlineTexForNativeText(lesson.title) : lesson.title}</Text>
       {lesson.summary ? <Text style={styles.meta}>{lesson.summary}</Text> : null}
 
       <VideoPlayer

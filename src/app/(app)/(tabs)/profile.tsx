@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
@@ -316,7 +317,7 @@ export default function ProfileScreen() {
       ) : (
         classes.map((item) => (
           <Card key={item.courseId} onPress={() => router.push(`/(app)/course/${item.courseId}`)}>
-            <Text style={styles.itemTitle}>{item.title}</Text>
+            <Text style={styles.itemTitle}>{typeof item.title === 'string' ? formatInlineTexForNativeText(item.title) : item.title}</Text>
             <Text style={styles.meta}>
               {[
                 item.grade ? `Lớp ${item.grade}` : '',

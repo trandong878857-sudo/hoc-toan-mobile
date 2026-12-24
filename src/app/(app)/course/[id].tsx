@@ -1,4 +1,5 @@
 import { MobileCourseCommercialPanel } from '../../../components/MobileCourseCommercialPanel';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -133,7 +134,7 @@ export default function CourseDetailScreen() {
       refreshing={course.isRefetching}
       onRefresh={() => void course.refetch()}
     >
-      <Text style={styles.title}>{info.title}</Text>
+      <Text style={styles.title}>{typeof info.title === 'string' ? formatInlineTexForNativeText(info.title) : info.title}</Text>
       {info.grade ? <Text style={styles.meta}>Lớp {info.grade}</Text> : null}
       {info.description ? <Text style={styles.description}>{info.description}</Text> : null}
 
@@ -258,7 +259,7 @@ export default function CourseDetailScreen() {
                   >
                     <View style={styles.lessonTitleRow}>
                       <Text style={styles.lessonTitle} numberOfLines={2}>
-                        {index + 1}. {lesson.title}
+                        {index + 1}. {typeof lesson.title === 'string' ? formatInlineTexForNativeText(lesson.title) : lesson.title}
                       </Text>
                       <Text
                         style={[

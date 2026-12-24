@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TeacherCreds } from '../lib/api';
@@ -265,8 +266,8 @@ export function MobileTeacherExamPackStudio({
                 style={styles.candidateRow}
                 onPress={() => linkMut.mutate(c.id)}
               >
-                <Text style={styles.roleTitle}>{c.title}</Text>
-                <Text style={styles.meta}>{c.subtitle}</Text>
+                <Text style={styles.roleTitle}>{typeof c.title === 'string' ? formatInlineTexForNativeText(c.title) : c.title}</Text>
+                <Text style={styles.meta}>{typeof c.subtitle === 'string' ? formatInlineTexForNativeText(c.subtitle) : c.subtitle}</Text>
               </Pressable>
             ))}
           </ScrollView>
@@ -277,7 +278,7 @@ export function MobileTeacherExamPackStudio({
       <Modal visible={Boolean(videoDrawer)} animationType="slide" onRequestClose={() => setVideoDrawer(null)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalHead}>
-            <Text style={styles.title}>🎬 Video từng câu — {videoDrawer?.title}</Text>
+            <Text style={styles.title}>🎬 Video từng câu — {typeof videoDrawer?.title === 'string' ? formatInlineTexForNativeText(videoDrawer?.title) : videoDrawer?.title}</Text>
             <Pressable onPress={() => setVideoDrawer(null)}>
               <Text style={styles.closeBtn}>Đóng ✕</Text>
             </Pressable>

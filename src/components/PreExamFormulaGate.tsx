@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
@@ -320,7 +321,7 @@ export function PreExamFormulaGate({
 
       {feedback && !feedback.correct ? (
         <View style={styles.rescueBox}>
-          <Text style={styles.rescueTitle}>Công thức chuẩn · {feedback.title}</Text>
+          <Text style={styles.rescueTitle}>Công thức chuẩn · {typeof feedback.title === 'string' ? formatInlineTexForNativeText(feedback.title) : feedback.title}</Text>
           <MathContent
             tex={
               feedback.formulaRows && feedback.formulaRows.length > 0

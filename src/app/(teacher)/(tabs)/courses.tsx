@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
@@ -81,7 +82,7 @@ export default function TeacherCoursesScreen() {
       ) : (
         workspace.data.courses.map((course) => (
           <Card key={course.id} onPress={() => router.push(`/(teacher)/course/${course.id}`)}>
-            <Text style={styles.cardTitle}>{course.title}</Text>
+            <Text style={styles.cardTitle}>{typeof course.title === 'string' ? formatInlineTexForNativeText(course.title) : course.title}</Text>
             <Text style={styles.muted}>
               Khối {course.grade} · {course.lessonCount} bài · {course.questionCount} câu luyện ·{' '}
               {course.status === 'published' ? 'Đang mở' : 'Nháp'}

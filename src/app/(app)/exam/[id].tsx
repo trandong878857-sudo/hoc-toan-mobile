@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -200,7 +201,7 @@ export default function ExamDetailScreen() {
     <View style={styles.flex}>
       <Screen header onScroll={onScroll} scrollRef={scrollRef}>
         <Card>
-          <Text style={styles.title}>{exam.title}</Text>
+          <Text style={styles.title}>{typeof exam.title === 'string' ? formatInlineTexForNativeText(exam.title) : exam.title}</Text>
           {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           <Text style={styles.meta}>{countLine}</Text>
         </Card>
