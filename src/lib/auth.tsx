@@ -14,7 +14,6 @@ import {
 import { Dimensions, Platform } from 'react-native';
 import {
   ApiError,
-  getOwnerLoginEmail,
   getStudentDashboardBySession,
   getTeacherSession,
   isAccountFrozenV99Error,
@@ -22,16 +21,14 @@ import {
   isSessionExpiredError,
   logStudentLogin,
   loginStudentWithPassword,
-  loginTeacherWithPassword,
-  ownerLogin,
-  ownerLogout,
   registerSessionExpiredHandler,
   registerStudent,
   setOwnerCookieToken,
+  staffLoginWithPassword,
+  staffLogout,
+  staffVerifyLoginCode,
   studentLogout,
-  teacherLogout,
   verifyEmailLoginCode,
-  verifyTeacherLoginCode,
   type LoginMethod,
   type StudentSummary,
   type TeacherCreds,
@@ -360,21 +357,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginTeacherWithPasswordCb = useCallback(
     async (email: string, password: string) => {
-      const owner = await getOwnerLoginEmail().catch(() => ({ email: null }));
-      if (owner.email && email.trim().toLowerCase() === owner.email) {
-        const ownerToken = await ownerLogin(password);
-        await adoptTeacherSession({ kind: 'owner', token: ownerToken, teacher: null });
+      const res = await staffLoginWithPassword(email.trim(), password);
+      if (res.kind === 'owner') {
+        await adoptTeacherSession({ kind: 'owner', token: res.token, teacher: null });
         return;
       }
-      const res = await loginTeacherWithPassword(email.trim(), password);
-      await adoptTeacherSession({ kind: 'teacher', token: res.sessionToken, teacher: res.teacher });
+      await adoptTeacherSession({ kind: 'teacher', token: res.token, teacher: res.teacher });
     },
     [adoptTeacherSession],
   );
 
   const loginTeacherWithCodeCb = useCallback(
     async (email: string, code: string) => {
-      const res = await verifyTeacherLoginCode(email.trim(), code);
+      const res = await staffVerifyLoginCode(email.trim(), code);
       await adoptTeacherSession({ kind: 'teacher', token: res.sessionToken, teacher: res.teacher });
     },
     [adoptTeacherSession],
@@ -404,10 +399,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ignore
     }
     if (current?.kind === 'owner') {
-      await ownerLogout().catch(() => undefined);
+      await staffLogout().catch(() => undefined);
       setOwnerCookieToken(null);
     } else if (current) {
-      void teacherLogout(current.token).catch(() => undefined);
+      void staffLogout(current.token).catch(() => undefined);
     }
   }, [applyTeacherSession, queryClient]);
 

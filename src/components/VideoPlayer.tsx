@@ -18,7 +18,9 @@ type Props = {
   onRefreshUrl?: () => Promise<string | null>;
   onFirstPlay?: () => void;
   onEnded?: () => void;
-  onTimeUpdate?: (sec: number) => void;
+  onTimeUpdate?: (sec: number, durationSec?: number) => void;
+  seekToSec?: number | null;
+  resumeSec?: number;
 };
 
 function embedUrl(url: string): string | null {
@@ -30,7 +32,7 @@ function embedUrl(url: string): string | null {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPlayer(
-  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate },
+  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate, seekToSec, resumeSec },
   ref,
 ) {
   const resolved = resolveMediaUrl(url);
@@ -48,12 +50,22 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   useEffect(() => {
     refreshedRef.current = false;
     playedRef.current = false;
-    resumeAtRef.current = 0;
-  }, [resolved]);
+    resumeAtRef.current = typeof resumeSec === 'number' && resumeSec > 0 ? resumeSec : 0;
+  }, [resolved, resumeSec]);
 
   const player = useVideoPlayer(source, (p) => {
     p.timeUpdateEventInterval = 1;
   });
+
+  useEffect(() => {
+    if (typeof seekToSec === 'number' && Number.isFinite(seekToSec) && seekToSec >= 0) {
+      try {
+        player.currentTime = seekToSec;
+      } catch {
+        // ignore seek before ready
+      }
+    }
+  }, [player, seekToSec]);
 
   useImperativeHandle(
     ref,
@@ -95,7 +107,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
       }
     });
     const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
-      onTimeUpdate?.(Math.max(0, Math.floor(currentTime || 0)));
+      const dur = Number.isFinite(player.duration) && player.duration > 0 ? Math.floor(player.duration) : 0;
+      onTimeUpdate?.(Math.max(0, Math.floor(currentTime || 0)), dur);
     });
     const endSub = player.addListener('playToEnd', () => onEnded?.());
     return () => {

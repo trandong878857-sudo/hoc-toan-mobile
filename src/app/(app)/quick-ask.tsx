@@ -117,10 +117,18 @@ export default function MobileQuickAskScreen() {
 
         {hint ? (
           <View style={styles.aheadBox}>
-            <Text style={styles.aheadTitle}>
-              🚀 Đón trước +1 tuần (Tuần {hint.weekNumber}): {typeof hint.lessonTitle === 'string' ? formatInlineTexForNativeText(hint.lessonTitle) : hint.lessonTitle}
-            </Text>
-            {hint.chapterTitle ? <Text style={styles.aheadSub}>{typeof hint.chapterTitle === 'string' ? formatInlineTexForNativeText(hint.chapterTitle) : hint.chapterTitle}</Text> : null}
+            {typeof hint === 'string' ? (
+              <Text style={styles.aheadTitle}>
+                🚀 {formatInlineTexForNativeText(hint)}
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.aheadTitle}>
+                  🚀 Đón trước +1 tuần (Tuần {hint.weekNumber}): {typeof hint.lessonTitle === 'string' ? formatInlineTexForNativeText(hint.lessonTitle) : hint.lessonTitle}
+                </Text>
+                {hint.chapterTitle ? <Text style={styles.aheadSub}>{typeof hint.chapterTitle === 'string' ? formatInlineTexForNativeText(hint.chapterTitle) : hint.chapterTitle}</Text> : null}
+              </>
+            )}
           </View>
         ) : (
           <Text style={styles.sub}>

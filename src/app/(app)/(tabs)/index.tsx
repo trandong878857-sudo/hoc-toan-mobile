@@ -460,7 +460,7 @@ export default function TodayScreen() {
           >
             <Text style={styles.editAnchorText}>Kế hoạch ôn</Text>
           </Pressable>
-          <Pressable style={styles.editAnchorBtn} onPress={() => router.push('/(app)/quick-ask' as never)}>
+          <Pressable style={styles.editAnchorBtn} onPress={() => router.push('/(app)/(tabs)/ask' as never)}>
             <Text style={styles.editAnchorText}>💬 Hỏi liền AI</Text>
           </Pressable>
           {plusBadge.kind === 'upgrade' ? (

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Share } from 'react-native';
 import {
+  buildStudentCreds,
   callAction,
   resolveMediaUrl,
   type ExamLibraryListResponse,
@@ -623,15 +624,23 @@ export type MobileQuickAskStarterItem = {
 
 export type MobileQuickAskStateResponse = {
   grade?: '10' | '11' | '12' | null;
-  upcomingLessonHint?: {
+  upcomingLessonHint?: string | {
     grade: '10' | '11' | '12';
     weekNumber: number;
     lessonTitle: string;
     chapterTitle?: string;
   } | null;
-  suggestedPrompts?: Array<{ tag?: string; prompt: string; askMode?: MobileQuickAskMode }>;
+  suggestedPrompts?: Array<{ tag?: string; label?: string; prompt: string; askMode?: MobileQuickAskMode }>;
   remainingToday?: number | null;
   dailyLimit?: number | null;
+  activeThreadId?: number | null;
+};
+
+type RawQuickAskStateServer = {
+  quota?: { remaining?: number; limit?: number };
+  activeThreadId?: number | null;
+  upcomingLessonHint?: string;
+  suggestedStarters?: Array<{ tag: string; label: string; prompt: string; mode: MobileQuickAskMode }>;
 };
 
 export async function getQuickAskStateMobile(
@@ -639,20 +648,41 @@ export async function getQuickAskStateMobile(
   gradeHint?: string | null,
   signal?: AbortSignal,
 ): Promise<MobileQuickAskStateResponse> {
-  return callAction<MobileQuickAskStateResponse>(
+  const raw = await callAction<RawQuickAskStateServer>(
     'getQuickAskState',
-    {
-      sessionToken: sessionToken || undefined,
-      gradeHint: gradeHint || undefined,
-    },
+    { ...buildStudentCreds(sessionToken) },
     { retryOnNetworkError: true, signal },
   );
+  const g = gradeHint === '10' || gradeHint === '11' || gradeHint === '12' ? gradeHint : null;
+  return {
+    grade: g,
+    upcomingLessonHint: raw.upcomingLessonHint ?? null,
+    suggestedPrompts: (raw.suggestedStarters ?? []).map((st) => ({
+      tag: st.tag || st.label,
+      label: st.label,
+      prompt: st.prompt,
+      askMode: st.mode,
+    })),
+    remainingToday: typeof raw.quota?.remaining === 'number' ? raw.quota.remaining : null,
+    dailyLimit: typeof raw.quota?.limit === 'number' ? raw.quota.limit : null,
+    activeThreadId: raw.activeThreadId ?? null,
+  };
 }
 
 export type MobileQuickAskReply = {
   answerMarkdown: string;
+  formulaSummaryTex?: string;
   followUps?: string[];
   remainingToday?: number | null;
+  threadId?: number | null;
+};
+
+type RawQuickAskTutorServer = {
+  ok: boolean;
+  threadId: number | null;
+  replyTex: string;
+  formulaSummaryTex?: string;
+  quota?: { remaining?: number; limit?: number };
 };
 
 export async function askQuickMathTutorMobile(input: {
@@ -660,15 +690,27 @@ export async function askQuickMathTutorMobile(input: {
   askMode: MobileQuickAskMode;
   gradeHint?: '10' | '11' | '12';
   sessionToken?: string | null;
+  threadId?: number | null;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
 }): Promise<MobileQuickAskReply> {
-  return callAction<MobileQuickAskReply>('askQuickMathTutor', {
-    prompt: input.prompt,
+  const res = await callAction<RawQuickAskTutorServer>('askQuickMathTutor', {
+    ...buildStudentCreds(input.sessionToken),
+    text: input.prompt,
     askMode: input.askMode,
-    gradeHint: input.gradeHint,
-    sessionToken: input.sessionToken || undefined,
-    history: input.history ?? [],
+    ...(input.threadId ? { threadId: input.threadId } : {}),
   });
+  const combined = [
+    res.replyTex?.trim() || '',
+    res.formulaSummaryTex?.trim() ? `\n\n**Công thức cần nhớ:**\n${res.formulaSummaryTex.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('');
+  return {
+    answerMarkdown: combined || 'Gia sư AI chưa trả được lời giải — em thử gửi lại câu hỏi rõ hơn nhé.',
+    formulaSummaryTex: res.formulaSummaryTex,
+    remainingToday: typeof res.quota?.remaining === 'number' ? res.quota.remaining : null,
+    threadId: res.threadId,
+  };
 }
 
 export function buildMobileGradeAwareStarters(rawGrade?: string | null): MobileQuickAskStarterItem[] {

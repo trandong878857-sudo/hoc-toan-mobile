@@ -31,6 +31,7 @@ import {
   aiPreprocessTexShuffle,
   analyzeDocxBase64Shuffle,
   analyzeTexShuffle,
+  buildAuthenticatedShuffleDownloadUrl,
   buildShuffleFileUrl,
   createShuffleOrder,
   getShuffleAdminOverview,
@@ -567,12 +568,25 @@ export default function TeacherShuffleScreen() {
     [creds, selectedPkgId],
   );
 
+  const openSignedShuffleUrl = useCallback(
+    async (rawPathOrUrl: string, docxJobId?: string) => {
+      try {
+        const ticketUrl = await buildAuthenticatedShuffleDownloadUrl(rawPathOrUrl, creds, docxJobId);
+        await Linking.openURL(ticketUrl);
+      } catch (err) {
+        Alert.alert('Không tải được tệp đề', errorMessage(err));
+      }
+    },
+    [creds],
+  );
+
   const handleUnlockAndOpenUrl = async (rawPath: string) => {
     if (!shuffleRes) return;
     const isTexJob = shuffleRes.source_format === 'tex' || mode === 'tex';
-    const fullUrl = buildShuffleFileUrl(rawPath, creds, isTexJob ? undefined : shuffleRes.job_id);
+    const docxJobId = isTexJob ? undefined : shuffleRes.job_id;
+    const fullUrl = buildShuffleFileUrl(rawPath, creds, docxJobId);
     if (jobUnlocked || status?.isOwner || status?.billingEnabled === false) {
-      await Linking.openURL(fullUrl);
+      await openSignedShuffleUrl(fullUrl, docxJobId);
       return;
     }
     if ((status?.credits ?? 0) <= 0) {
@@ -591,7 +605,7 @@ export default function TeacherShuffleScreen() {
       }
       setJobUnlocked(true);
       await refreshStatus();
-      await Linking.openURL(fullUrl);
+      await openSignedShuffleUrl(fullUrl, docxJobId);
     } catch (err) {
       Alert.alert('Không mở khóa được bộ đề', errorMessage(err));
     } finally {
@@ -613,13 +627,13 @@ export default function TeacherShuffleScreen() {
         if (ur.unlocked) {
           setJobUnlocked(true);
           await refreshStatus();
-          await Linking.openURL(waiting);
+          await openSignedShuffleUrl(waiting, kind === 'docx' ? shuffleRes.job_id : undefined);
           return;
         }
       }
       Alert.alert('Thanh toán thành công', `Đã cộng +${paidOrder.credits} lượt tải đề trộn vào tài khoản.`);
     },
-    [creds, mode, refreshStatus, shuffleRes],
+    [creds, mode, openSignedShuffleUrl, refreshStatus, shuffleRes],
   );
 
   const checkSepayReturnStatus = useCallback(

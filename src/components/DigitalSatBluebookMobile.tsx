@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   SafeAreaView,
@@ -60,6 +61,11 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
   const [questions, setQuestions] = useState<MobileSatQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [draft, setDraft] = useState<Record<string, { answer: string; markedForReview?: boolean }>>({});
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [remainingSec, setRemainingSec] = useState(2100);
   const [showDesmosSheet, setShowDesmosSheet] = useState(false);
   const [showRefModal, setShowRefModal] = useState(false);
@@ -69,6 +75,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
     let active = true;
     (async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const res = await apiCall('startOrResumeSatAttempt', { examId });
         if (!active) return;
@@ -78,6 +85,10 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
         setQuestions(res.questions || []);
         setDraft(res.draft || {});
         setRemainingSec(res.remainingSec ?? 2100);
+      } catch (err) {
+        if (active) {
+          setLoadError(err instanceof Error ? err.message : 'Không mở được phòng thi Digital SAT.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -86,6 +97,42 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
       active = false;
     };
   }, [examId, apiCall]);
+
+  const submitCurrentModule = useCallback(async () => {
+    if (!attemptId || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const latestDraft = draftRef.current;
+      if (moduleIndex === 1) {
+        const res = await apiCall('submitSatModule1AndRoute', {
+          attemptId,
+          finalDraftMap: latestDraft,
+        });
+        setStatus('IN_MODULE_2');
+        setModuleIndex(2);
+        setQuestions(res.questions || []);
+        setDraft(res.draft || {});
+        setRemainingSec(res.remainingSec ?? 2100);
+        setCurrentIdx(0);
+      } else {
+        const review = await apiCall('submitSatModule2AndFinish', {
+          attemptId,
+          finalDraftMap: latestDraft,
+        });
+        setStatus('COMPLETED');
+        setReviewResult(review);
+      }
+    } catch (err) {
+      Alert.alert(
+        'Chưa nộp được bài',
+        err instanceof Error ? err.message : 'Kết nối gián đoạn — em bấm nộp lại nhé.',
+      );
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }, [attemptId, moduleIndex, apiCall]);
 
   useEffect(() => {
     if (loading || status === 'COMPLETED' || !attemptId) return;
@@ -100,7 +147,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [loading, status, attemptId, moduleIndex]);
+  }, [loading, status, attemptId, moduleIndex, submitCurrentModule]);
 
   const currentQuestion = questions[currentIdx];
   const qKey = currentQuestion ? String(currentQuestion.libQuestionId) : '';
@@ -109,35 +156,13 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
   const setAnswer = (val: string) => {
     if (!qKey || status === 'COMPLETED') return;
     const next = {
-      ...draft,
-      [qKey]: { ...draft[qKey], answer: val },
+      ...draftRef.current,
+      [qKey]: { ...draftRef.current[qKey], answer: val },
     };
+    draftRef.current = next;
     setDraft(next);
     if (attemptId) {
-      void apiCall('saveSatModuleDraft', { attemptId, moduleIndex, draftMap: next });
-    }
-  };
-
-  const submitCurrentModule = async () => {
-    if (!attemptId) return;
-    if (moduleIndex === 1) {
-      const res = await apiCall('submitSatModule1AndRoute', {
-        attemptId,
-        finalDraftMap: draft,
-      });
-      setStatus('IN_MODULE_2');
-      setModuleIndex(2);
-      setQuestions(res.questions || []);
-      setDraft(res.draft || {});
-      setRemainingSec(res.remainingSec ?? 2100);
-      setCurrentIdx(0);
-    } else {
-      const review = await apiCall('submitSatModule2AndFinish', {
-        attemptId,
-        finalDraftMap: draft,
-      });
-      setStatus('COMPLETED');
-      setReviewResult(review);
+      void apiCall('saveSatModuleDraft', { attemptId, moduleIndex, draftMap: next }).catch(() => undefined);
     }
   };
 
@@ -145,6 +170,19 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
     return (
       <SafeAreaView style={styles.center}>
         <Text style={styles.loadingText}>Đang tải Phòng thi Digital SAT...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <SafeAreaView style={styles.center}>
+        <Text style={[styles.loadingText, { color: '#b91c1c', textAlign: 'center', paddingHorizontal: 20 }]}>
+          {loadError}
+        </Text>
+        <Pressable style={[styles.navBtn, { marginTop: 14 }]} onPress={onExit}>
+          <Text style={styles.navPrimaryText}>← Quay lại</Text>
+        </Pressable>
       </SafeAreaView>
     );
   }
@@ -254,11 +292,12 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
             </Pressable>
           ) : (
             <Pressable
-              style={[styles.navBtn, { backgroundColor: '#15803d' }]}
-              onPress={submitCurrentModule}
+              style={[styles.navBtn, { backgroundColor: '#15803d', opacity: submitting ? 0.6 : 1 }]}
+              disabled={submitting}
+              onPress={() => void submitCurrentModule()}
             >
               <Text style={styles.navPrimaryText}>
-                {moduleIndex === 1 ? 'Nộp Mod 1' : 'Nộp bài'}
+                {submitting ? 'Đang nộp…' : moduleIndex === 1 ? 'Nộp Mod 1' : 'Nộp bài'}
               </Text>
             </Pressable>
           )}
@@ -266,7 +305,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
       )}
 
       {/* Ngăn kéo Bottom Sheet chứa WebView Desmos */}
-      <Modal visible={showDesmosSheet} animationType="slide" transparent>
+      <Modal visible={showDesmosSheet} animationType="slide" transparent onRequestClose={() => setShowDesmosSheet(false)}>
         <View style={styles.sheetBackdrop}>
           <View style={styles.sheetContainer}>
             <View style={styles.sheetHeader}>
@@ -286,7 +325,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
       </Modal>
 
       {/* Bảng công thức Reference Sheet */}
-      <Modal visible={showRefModal} animationType="fade" transparent>
+      <Modal visible={showRefModal} animationType="fade" transparent onRequestClose={() => setShowRefModal(false)}>
         <View style={styles.sheetBackdrop}>
           <View style={[styles.sheetContainer, { height: '58%', padding: 18 }]}>
             <View style={styles.sheetHeader}>

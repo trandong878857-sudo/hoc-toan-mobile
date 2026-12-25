@@ -367,7 +367,6 @@ export default function TeacherExamsScreen() {
   if (!teacherAuth) {
     return (
       <Screen tab keyboard>
-      <MobileLibrarySortFilterBar />
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>
     );
@@ -408,6 +407,7 @@ export default function TeacherExamsScreen() {
           onPress={() => router.push('/(teacher)/matrices')}
         />
       </View>
+      {segment === 'library' ? <MobileLibrarySortFilterBar /> : null}
 
       {segment === 'generated' ? (
         bank.isPending ? (

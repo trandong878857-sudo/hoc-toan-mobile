@@ -2167,11 +2167,151 @@ export type TeacherSummary = {
 
 export type TeacherLoginResult = { sessionToken: string; teacher: TeacherSummary };
 
-export async function getOwnerLoginEmail(signal?: AbortSignal): Promise<{ email: string | null }> {
-  return callAction('getOwnerLoginEmail', {}, { retryOnNetworkError: true, signal });
+function extractSetCookieHex64(res: Response, cookieName: string): string | null {
+  const hdrs = res.headers as unknown as { get: (k: string) => string | null; getSetCookie?: () => string[] };
+  const parts: string[] = [];
+  if (typeof hdrs.getSetCookie === 'function') {
+    try {
+      const list = hdrs.getSetCookie();
+      if (Array.isArray(list)) parts.push(...list);
+    } catch {
+      // ignore
+    }
+  }
+  const combined = hdrs.get('set-cookie');
+  if (combined) parts.push(combined);
+  const re = new RegExp(`${cookieName}=([0-9a-f]{64})`, 'i');
+  for (const raw of parts) {
+    const m = re.exec(raw);
+    if (m?.[1]) return m[1].toLowerCase();
+  }
+  return null;
 }
 
-/** Đăng nhập chủ sở hữu: POST /owner/login, lấy token từ set-cookie. */
+export type StaffLoginResult =
+  | { kind: 'owner'; token: string; teacher: null }
+  | { kind: 'teacher'; token: string; teacher: TeacherSummary };
+
+/** Cổng đăng nhập nhân sự hợp nhất (v10.5-W2): POST /api/auth/staff-login cho cả Owner và Giáo viên ngoài. */
+export async function staffLoginWithPassword(
+  email: string,
+  password: string,
+): Promise<StaffLoginResult> {
+  const res = await fetch(`${API_BASE}/api/auth/staff-login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: email.trim(), password }),
+  });
+  const body = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    role?: 'owner' | 'teacher';
+    teacher?: TeacherSummary;
+    error?: string;
+    code?: string;
+  } | null;
+  if (!res.ok || !body?.ok) {
+    throw new ApiError(body?.error ?? 'Email hoặc mật khẩu chưa đúng.', {
+      status: res.status || 401,
+      code: body?.code,
+    });
+  }
+  if (body.role === 'owner') {
+    const token = extractSetCookieHex64(res, 'ht-owner-session');
+    if (!token) {
+      throw new ApiError('Máy chủ không trả phiên Chủ sở hữu. Hãy thử lại.', { status: res.status });
+    }
+    return { kind: 'owner', token, teacher: null };
+  }
+  const teacherToken = extractSetCookieHex64(res, 'ht-teacher-session');
+  if (!teacherToken || !body.teacher) {
+    throw new ApiError('Máy chủ không trả phiên Giáo viên. Hãy thử lại.', { status: res.status });
+  }
+  return { kind: 'teacher', token: teacherToken, teacher: body.teacher };
+}
+
+/** Gửi mã OTP 6 số đăng nhập Giáo viên qua cổng hợp nhất POST /api/auth/staff-request-code (v10.5-W2). */
+export async function staffRequestLoginCode(
+  email: string,
+): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
+  const res = await fetch(`${API_BASE}/api/auth/staff-request-code`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: email.trim() }),
+  });
+  const body = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    expiresInSec?: number;
+    delivery?: 'queued' | 'unavailable';
+    error?: string;
+    code?: string;
+  } | null;
+  if (!res.ok || !body?.ok) {
+    throw new ApiError(body?.error ?? 'Không gửi được mã xác thực. Hãy thử lại.', {
+      status: res.status || 400,
+      code: body?.code,
+    });
+  }
+  const ttlSec = typeof body.expiresInSec === 'number' ? body.expiresInSec : 1200;
+  return {
+    ok: true,
+    expiresAt: new Date(Date.now() + ttlSec * 1000).toISOString(),
+    delivery: body.delivery === 'unavailable' ? 'unavailable' : 'queued',
+  };
+}
+
+/** Xác thực mã OTP 6 số Giáo viên qua cổng hợp nhất POST /api/auth/staff-verify-code (v10.5-W2). */
+export async function staffVerifyLoginCode(
+  email: string,
+  code: string,
+): Promise<TeacherLoginResult> {
+  const res = await fetch(`${API_BASE}/api/auth/staff-verify-code`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: email.trim(), code: code.trim() }),
+  });
+  const body = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    role?: string;
+    teacher?: TeacherSummary;
+    error?: string;
+    code?: string;
+  } | null;
+  if (!res.ok || !body?.ok || !body.teacher) {
+    throw new ApiError(body?.error ?? 'Mã xác thực chưa đúng hoặc đã hết hạn.', {
+      status: res.status || 401,
+      code: body?.code,
+    });
+  }
+  const sessionToken = extractSetCookieHex64(res, 'ht-teacher-session');
+  if (!sessionToken) {
+    throw new ApiError('Máy chủ không trả phiên Giáo viên. Hãy thử lại.', { status: res.status });
+  }
+  return { sessionToken, teacher: body.teacher };
+}
+
+/** Đăng xuất nhân sự (Owner & Giáo viên) qua cổng hợp nhất POST /api/auth/staff-logout. */
+export async function staffLogout(teacherToken?: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  const cookies: string[] = [];
+  if (ownerCookieToken) cookies.push(`ht-owner-session=${ownerCookieToken}`);
+  if (teacherToken) {
+    cookies.push(`ht-teacher-session=${teacherToken}`);
+    headers['x-teacher-token'] = teacherToken;
+  }
+  if (cookies.length) headers.cookie = cookies.join('; ');
+  await fetch(`${API_BASE}/api/auth/staff-logout`, {
+    method: 'POST',
+    headers,
+  }).catch(() => undefined);
+}
+
+export async function getOwnerLoginEmail(signal?: AbortSignal): Promise<{ email: string | null }> {
+  void signal;
+  // v10.5-W2: getOwnerLoginEmail bị vô hiệu hóa để không lộ email Owner; giữ export tương thích trả null.
+  return { email: null };
+}
+
+/** Đăng nhập chủ sở hữu (legacy fallback): POST /owner/login, lấy token từ set-cookie. */
 export async function ownerLogin(password: string): Promise<string> {
   const res = await fetch(`${API_BASE}/owner/login`, {
     method: 'POST',
@@ -2182,39 +2322,39 @@ export async function ownerLogin(password: string): Promise<string> {
   if (!res.ok) {
     throw new ApiError(body?.error ?? 'Đăng nhập chưa được. Hãy thử lại.', { status: res.status });
   }
-  const setCookie = res.headers.get('set-cookie') ?? '';
-  const match = /ht-owner-session=([^;]+)/.exec(setCookie);
-  if (!match) {
+  const token = extractSetCookieHex64(res, 'ht-owner-session');
+  if (!token) {
     throw new ApiError('Máy chủ không trả phiên đăng nhập. Hãy thử lại.', { status: res.status });
   }
-  return match[1];
+  return token;
 }
 
 export async function ownerLogout(): Promise<void> {
-  await fetch(`${API_BASE}/owner/logout`, {
-    method: 'POST',
-    headers: ownerCookieToken ? { cookie: `ht-owner-session=${ownerCookieToken}` } : {},
-  }).catch(() => undefined);
+  await staffLogout();
 }
 
 export async function loginTeacherWithPassword(
   email: string,
   password: string,
 ): Promise<TeacherLoginResult> {
-  return callAction<TeacherLoginResult>('loginTeacherWithPassword', { email, password });
+  const res = await staffLoginWithPassword(email, password);
+  if (res.kind !== 'teacher') {
+    throw new ApiError('Tài khoản này là Chủ sở hữu — hãy dùng staffLoginWithPassword.', { status: 400 });
+  }
+  return { sessionToken: res.token, teacher: res.teacher };
 }
 
 export async function requestTeacherLoginCode(
   email: string,
 ): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
-  return callAction('requestTeacherLoginCode', { email });
+  return staffRequestLoginCode(email);
 }
 
 export async function verifyTeacherLoginCode(
   email: string,
   code: string,
 ): Promise<TeacherLoginResult> {
-  return callAction<TeacherLoginResult>('verifyTeacherLoginCode', { email, code });
+  return staffVerifyLoginCode(email, code);
 }
 
 export async function registerTeacher(input: {
@@ -2261,7 +2401,8 @@ export async function getTeacherSession(
 }
 
 export async function teacherLogout(teacherToken: string): Promise<{ ok: boolean }> {
-  return callAction('teacherLogout', { teacherToken });
+  await staffLogout(teacherToken);
+  return { ok: true };
 }
 
 export async function setTeacherPassword(
@@ -3873,6 +4014,36 @@ export function buildShuffleFileUrl(rawPath: string, _creds: TeacherCreds, docxJ
   }
   // Hợp đồng v9.9 P1: tuyệt đối KHÔNG gắn ?ownerToken= hoặc ?teacherToken= lên query URL!
   return sanitizeOutboundUrlNoQueryTokens(`${API_BASE}${path}`);
+}
+
+/**
+ * Xin vé tải tệp ngắn hạn (120s, khóa đúng 1 đường dẫn file trộn) bằng header/cookie phiên hợp lệ,
+ * giúp Linking.openURL tải tệp an toàn mà không bao giờ đặt session token lên URL.
+ */
+export async function buildAuthenticatedShuffleDownloadUrl(
+  rawPathOrUrl: string,
+  creds: TeacherCreds,
+  docxJobId?: string,
+): Promise<string> {
+  const cleanUrl = rawPathOrUrl.startsWith('http://') || rawPathOrUrl.startsWith('https://')
+    ? sanitizeOutboundUrlNoQueryTokens(rawPathOrUrl)
+    : buildShuffleFileUrl(rawPathOrUrl, creds, docxJobId);
+  let targetPath = cleanUrl;
+  try {
+    targetPath = new URL(cleanUrl).pathname;
+  } catch {
+    if (!targetPath.startsWith('/')) targetPath = `/${targetPath}`;
+  }
+  const ticketRes = await callShuffleEndpoint<{ ok?: boolean; ticket?: string; expiresInSec?: number }>(
+    '/api/docx-shuffle/download-ticket',
+    creds,
+    { method: 'POST', body: { path: targetPath } },
+  );
+  if (!ticketRes?.ticket) {
+    throw new Error('Không tạo được vé tải tệp an toàn. Hãy thử lại.');
+  }
+  const sep = cleanUrl.includes('?') ? '&' : '?';
+  return `${cleanUrl}${sep}dlTicket=${encodeURIComponent(ticketRes.ticket)}`;
 }
 
 export function getShuffleStatus(creds: TeacherCreds, signal?: AbortSignal): Promise<ShuffleStatusInfo> {

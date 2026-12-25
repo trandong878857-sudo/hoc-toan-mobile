@@ -221,7 +221,9 @@ export default function TeacherCourseScreen() {
           ))}
         </View>
         <Field label="Mô tả" value={description} onChangeText={setDescription} multiline />
-        <Field label="Giá quản lý (đồng, 0 = miễn phí)" value={price} onChangeText={setPrice} keyboardType="number-pad" />
+        {!MOBILE_HIDE_COMMERCE ? (
+          <Field label="Giá quản lý (đồng, 0 = miễn phí)" value={price} onChangeText={setPrice} keyboardType="number-pad" />
+        ) : null}
         <Text style={styles.fieldLabel}>Trạng thái</Text>
         <View style={styles.chipRow}>
           <Chip label="Nháp" active={status === 'draft'} onPress={() => setStatus('draft')} />

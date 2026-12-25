@@ -4,6 +4,8 @@ import { SafeAreaView } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { LessonStudyPlayerMobile, type MobileLessonStudyApi } from "../../../../components/LessonStudyPlayerMobile";
 import { MathContent } from "../../../../components/MathContent";
+import { VideoPlayer } from "../../../../components/VideoPlayer";
+import { openQuickAskWithContext } from "../../../../lib/quickAskContext";
 import {
   getLessonStudyRoom,
   getLessonTwinExercise,
@@ -50,7 +52,22 @@ export default function CourseLessonStudyScreen() {
         accessCode={params.accessCode ? String(params.accessCode) : undefined}
         api={studyApi}
         renderMath={(tex) => <MathContent tex={tex} autoHeight />}
-        onOpenQuickAsk={() => router.push("/(app)/(tabs)/ask" as never)}
+        renderVideoPlayer={({ videoUrl, seekToSec, resumeSec, onProgressSec }) => (
+          <VideoPlayer
+            url={videoUrl}
+            seekToSec={seekToSec}
+            resumeSec={resumeSec}
+            onTimeUpdate={(sec, dur) => onProgressSec(sec, dur ?? 0)}
+          />
+        )}
+        onOpenQuickAsk={(prefill) => {
+          openQuickAskWithContext({
+            promptText: prefill.promptText,
+            contextKind: prefill.contextKind === "bank_question" ? "bank" : "lesson",
+            contextId: prefill.contextId,
+            contextLabel: prefill.contextLabel,
+          });
+        }}
         onBack={() => router.back()}
       />
     </SafeAreaView>
