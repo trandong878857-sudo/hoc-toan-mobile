@@ -17,6 +17,8 @@ import {
   getOwnerLoginEmail,
   getStudentDashboardBySession,
   getTeacherSession,
+  isAccountFrozenV99Error,
+  isHostSealedWaitingKeysError,
   isSessionExpiredError,
   logStudentLogin,
   loginStudentWithPassword,
@@ -187,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             applyTeacherSession(next);
             void saveTeacherSession(next).catch(() => undefined);
           } catch (err) {
-            if (isSessionExpiredError(err) || (err instanceof ApiError && err.status === 403)) {
+            if (!isHostSealedWaitingKeysError(err) && (isSessionExpiredError(err) || isAccountFrozenV99Error(err))) {
               await forceClearExpiredSession();
             }
           }
@@ -224,7 +226,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStudent(saved.student);
         }
       } catch (err) {
-        if (isSessionExpiredError(err) || (err instanceof ApiError && err.status === 403)) {
+        if (!isHostSealedWaitingKeysError(err) && (isSessionExpiredError(err) || isAccountFrozenV99Error(err))) {
           await clearSession().catch(() => undefined);
           await clearStaleAsyncStorageAuth();
           queryClient.clear();

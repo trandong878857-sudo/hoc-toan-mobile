@@ -1,3 +1,4 @@
+import { sanitizeOutboundUrlNoQueryTokens } from './securityContractV99';
 import { applyMobileLibraryPrefsToResponse, getMobileBankVideoFilter } from './todaySyncApi';
 // Client gọi API server Học Toán Online: một endpoint duy nhất POST /actions.
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -3846,21 +3847,25 @@ async function callShuffleEndpoint<T>(
   return data as T;
 }
 
-export function buildShuffleFileUrl(rawPath: string, creds: TeacherCreds, docxJobId?: string): string {
+export function buildShuffleAuthHeaders(creds: TeacherCreds): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (ownerCookieToken) {
+    headers.cookie = `ht-owner-session=${ownerCookieToken}`;
+  } else if (creds.teacherToken) {
+    headers['x-teacher-token'] = creds.teacherToken;
+  }
+  return headers;
+}
+
+export function buildShuffleFileUrl(rawPath: string, _creds: TeacherCreds, docxJobId?: string): string {
   let path = rawPath;
   if (docxJobId && !rawPath.startsWith('/api/docx-shuffle/')) {
     const segs = rawPath.split('/');
     const fName = segs[segs.length - 1] || rawPath;
     path = `/api/docx-shuffle/jobs/${encodeURIComponent(docxJobId)}/files/${encodeURIComponent(fName)}`;
   }
-  const sep = path.includes('?') ? '&' : '?';
-  if (ownerCookieToken) {
-    return `${API_BASE}${path}${sep}ownerToken=${encodeURIComponent(ownerCookieToken)}`;
-  }
-  if (creds.teacherToken) {
-    return `${API_BASE}${path}${sep}teacherToken=${encodeURIComponent(creds.teacherToken)}`;
-  }
-  return `${API_BASE}${path}`;
+  // Hợp đồng v9.9 P1: tuyệt đối KHÔNG gắn ?ownerToken= hoặc ?teacherToken= lên query URL!
+  return sanitizeOutboundUrlNoQueryTokens(`${API_BASE}${path}`);
 }
 
 export function getShuffleStatus(creds: TeacherCreds, signal?: AbortSignal): Promise<ShuffleStatusInfo> {
@@ -4532,4 +4537,89 @@ export function saveCheckoutUiConfigOwnerMobile(
     method: 'POST',
     body: { checkoutUi: checkoutUiPatch },
   });
+}
+
+// ============================================================================
+// HỢP ĐỒNG THI CÔNG KỸ THUẬT v9.9 — MOBILE RPC WRAPPERS (ANDROID APK / IOS IPA)
+// ============================================================================
+
+export * from './securityContractV99';
+
+export function revokeAllMySessionsMobile(input: {
+  sessionToken?: string;
+  teacherToken?: string;
+}): Promise<{ ok: boolean; newSessionEpoch: number }> {
+  return callAction('revokeAllMySessions', input);
+}
+
+export function pauseEntitlementLeaveMobile(
+  sessionToken: string,
+  entitlementId: number,
+): Promise<{ ok: boolean; frozenRemainingMs: number; autoResumeAtMs: number }> {
+  return callAction('pauseEntitlementLeave', { sessionToken, entitlementId });
+}
+
+export function resumeEntitlementLeaveMobile(
+  sessionToken: string,
+  entitlementId: number,
+): Promise<{ ok: boolean; newExpiresAtMs: number; freezeUsedMs: number }> {
+  return callAction('resumeEntitlementLeave', { sessionToken, entitlementId });
+}
+
+export function requestGradeChangeMobile(
+  sessionToken: string,
+  targetGrade: '10' | '11' | '12',
+  reason = '',
+): Promise<{ appliedImmediately: boolean; lockedAfter24h: boolean }> {
+  return callAction('requestGradeChange', { sessionToken, targetGrade, reason });
+}
+
+export function manageCourseTeachersMobile(
+  creds: TeacherCreds,
+  input: {
+    courseId: number;
+    targetTeacherId: number;
+    role: 'co_teacher' | 'ta';
+    canPublishOpenLink?: boolean;
+    status?: 'active' | 'revoked';
+  },
+): Promise<{ ok: boolean }> {
+  return callAction('manageCourseTeachers', {
+    ...input,
+    ...(creds.teacherToken ? { teacherToken: creds.teacherToken } : {}),
+  });
+}
+
+export function initiateOwnershipTransferMobile(
+  creds: TeacherCreds,
+  input: { resourceKind: 'course' | 'library_exam'; resourceId: number; toTeacherId: number },
+): Promise<{ transferId: number; expiresAtMs: number }> {
+  return callAction('initiateOwnershipTransfer', {
+    ...input,
+    ...(creds.teacherToken ? { teacherToken: creds.teacherToken } : {}),
+  });
+}
+
+export function acceptOwnershipTransferMobile(
+  creds: TeacherCreds,
+  transferId: number,
+): Promise<{ ok: boolean }> {
+  return callAction('acceptOwnershipTransfer', {
+    transferId,
+    ...(creds.teacherToken ? { teacherToken: creds.teacherToken } : {}),
+  });
+}
+
+export function listApprovalTicketsMobile(
+  creds: TeacherCreds,
+  status?: 'pending' | 'approved' | 'consumed' | 'rejected',
+): Promise<{ tickets: Array<Record<string, unknown>> }> {
+  return callAction(
+    'listApprovalTickets',
+    {
+      ...(status ? { status } : {}),
+      ...(creds.teacherToken ? { teacherToken: creds.teacherToken } : {}),
+    },
+    { retryOnNetworkError: true },
+  );
 }
