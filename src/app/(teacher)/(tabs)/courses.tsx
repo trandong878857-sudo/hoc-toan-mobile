@@ -15,7 +15,7 @@ import {
   SectionTitle,
   errorMessage,
 } from '../../../components/ui';
-import { getWorkspaceTeacher, saveCourse } from '../../../lib/api';
+import { getWorkspaceTeacher, MOBILE_HIDE_COMMERCE, saveCourse } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 
 // Tab Khóa học: danh sách khóa của giáo viên + form tạo khóa mới.
@@ -87,10 +87,11 @@ export default function TeacherCoursesScreen() {
               Khối {course.grade} · {course.lessonCount} bài · {course.questionCount} câu luyện ·{' '}
               {course.status === 'published' ? 'Đang mở' : 'Nháp'}
             </Text>
-            <Text style={styles.muted}>
-              Giá quản lý: {course.priceVnd.toLocaleString('vi-VN')}đ
-              {course.classCode ? ` · Mã lớp ${course.classCode}` : ''}
-            </Text>
+            {!MOBILE_HIDE_COMMERCE || course.classCode ? (
+              <Text style={styles.muted}>
+                {course.classCode ? `Mã lớp: ${course.classCode}` : 'Học liệu nội bộ lớp'}
+              </Text>
+            ) : null}
           </Card>
         ))
       )}
@@ -109,11 +110,11 @@ export default function TeacherCoursesScreen() {
             ))}
           </View>
           <Field label="Mô tả" value={description} onChangeText={setDescription} multiline />
-          <Field label="Giá (đồng, 0 = miễn phí)" value={price} onChangeText={setPrice} keyboardType="number-pad" />
+          {!MOBILE_HIDE_COMMERCE ? <Field label="Chế độ truy cập" value={price} onChangeText={setPrice} keyboardType="number-pad" /> : null}
           <Text style={styles.fieldLabel}>Trạng thái</Text>
           <View style={styles.chipRow}>
             <Chip label="Nháp" active={status === 'draft'} onPress={() => setStatus('draft')} />
-            <Chip label="Mở bán / công khai" active={status === 'published'} onPress={() => setStatus('published')} />
+            <Chip label="Công khai" active={status === 'published'} onPress={() => setStatus('published')} />
           </View>
           <PrimaryButton
             title={create.isPending ? 'Đang tạo…' : 'Tạo khóa học'}

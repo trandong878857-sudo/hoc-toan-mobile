@@ -1,3 +1,4 @@
+import { MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE } from '../../lib/api';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -13,7 +14,6 @@ import {
 } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview';
 import { MathContent } from '../../components/MathContent';
-import { VietQrBox } from '../../components/VietQrBox';
 import {
   ACCENT,
   Card,
@@ -549,6 +549,7 @@ export default function TeacherShuffleScreen() {
 
   const openPayModal = useCallback(
     async (pkgId?: string) => {
+    if (MOBILE_HIDE_COMMERCE) { Alert.alert('Thông báo', MOBILE_COMMERCE_NOTICE); return; }
       const chosen = pkgId ?? selectedPkgId;
       setSelectedPkgId(chosen);
       setPayOpen(true);
@@ -727,15 +728,17 @@ export default function TeacherShuffleScreen() {
           ) : status?.billingEnabled === false ? (
             <Text style={styles.freeBadge}>Đang miễn phí</Text>
           ) : (
-            <Pressable style={styles.topupBtn} onPress={() => void openPayModal()}>
-              <Text style={styles.topupText}>🎟 {status?.credits ?? 0} lượt · + Nạp</Text>
-            </Pressable>
+            <View style={styles.topupBtn}>
+              <Text style={styles.topupText}>
+                {status?.isOwner ? '🎟 Không giới hạn' : `🎟 Còn ${status?.credits ?? 0} lượt trộn`}
+              </Text>
+            </View>
           )}
         </View>
       </Card>
 
       {/* Bảng quản trị nhanh cho Owner trên di động */}
-      {status?.isOwner && adminOpen && adminOverview ? (
+      {!MOBILE_HIDE_COMMERCE && status?.isOwner && adminOpen && adminOverview ? (
         <Card>
           <SectionTitle>Quản trị Thu phí & SePay (Admin)</SectionTitle>
           <View style={styles.switchRow}>
@@ -1167,7 +1170,7 @@ export default function TeacherShuffleScreen() {
               shuffling
                 ? 'Đang trộn đề…'
                 : isZeroCredits
-                  ? `💳 Nạp lượt (${formatVnd(packages[0]?.amountVnd ?? 10_000)}) & Trộn đề`
+                  ? 'Đã hết lượt trộn khả dụng trên tài khoản'
                   : 'Gửi máy trộn (Miễn phí xem trước)'
             }
             onPress={() => void handleRunShuffle()}
@@ -1193,7 +1196,7 @@ export default function TeacherShuffleScreen() {
                   ? `⬇ Tải trọn bộ ${shuffleRes.count} mã đề (.zip)`
                   : (status?.credits ?? 0) > 0
                     ? '🔓 Mở khóa & Tải trọn bộ (.zip) — 1 lượt'
-                    : `💳 Nạp ${formatVnd(packages[0]?.amountVnd ?? 10_000)} Mở khóa & Tải trọn bộ (.zip)`
+                    : 'Cần còn lượt trộn khả dụng trên tài khoản để tải (.zip)'
               }
               onPress={() => void handleUnlockAndOpenUrl(shuffleRes.zip ?? '')}
               disabled={unlocking}
@@ -1255,7 +1258,7 @@ export default function TeacherShuffleScreen() {
       ) : null}
 
       {/* Hộp thoại quét VietQR nạp lượt tự động qua SePay */}
-      <Modal visible={payOpen} animationType="slide" transparent onRequestClose={() => setPayOpen(false)}>
+      <Modal visible={!MOBILE_HIDE_COMMERCE && payOpen} animationType="slide" transparent onRequestClose={() => setPayOpen(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.partHeader}>
@@ -1294,7 +1297,7 @@ export default function TeacherShuffleScreen() {
                     </Text>
                   </View>
                 ) : null}
-                {activeOrder.qrPayload ? <VietQrBox payload={activeOrder.qrPayload} size={186} /> : null}
+                {null}
                 {activeOrder.accountNumber ? (
                   <>
                     <Text style={styles.bankLine}>
@@ -1322,7 +1325,7 @@ export default function TeacherShuffleScreen() {
 
       {/* Modal WebView cổng thanh toán SePay Payment Gateway */}
       <Modal
-        visible={sepayWebViewOpen && Boolean(activeOrder?.sepayPgCheckout)}
+        visible={!MOBILE_HIDE_COMMERCE && sepayWebViewOpen && Boolean(activeOrder?.sepayPgCheckout)}
         animationType="slide"
         onRequestClose={() => setSepayWebViewOpen(false)}
       >

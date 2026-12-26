@@ -1,3 +1,10 @@
+// ==============================================================================
+// v10.4-W3 (HS-10 / P0-8): Khóa cứng ẩn 100% giá tiền VNĐ, nút mua gói & mã VietQR/SePay trên Mobile APK
+// ==============================================================================
+export const MOBILE_HIDE_COMMERCE = true;
+export const MOBILE_COMMERCE_NOTICE =
+  'Ứng dụng di động chỉ dành cho học tập và luyện đề — không hiển thị học phí hay giao dịch thanh toán trong ứng dụng.';
+
 import { sanitizeOutboundUrlNoQueryTokens } from './securityContractV99';
 import { applyMobileLibraryPrefsToResponse, getMobileBankVideoFilter } from './todaySyncApi';
 // Client gọi API server Học Toán Online: một endpoint duy nhất POST /actions.

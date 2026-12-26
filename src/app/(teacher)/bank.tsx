@@ -179,14 +179,20 @@ export default function TeacherBankScreen() {
 
       {summary ? (
         <Text style={styles.muted}>
-          Ngân hàng: {summary.total} câu ({summary.approved} đã duyệt, {summary.draft} nháp) · Khớp lọc: {total} câu
+          Ngân hàng chuẩn đã duyệt: {summary.approved.toLocaleString('vi-VN')} câu{summary.draft > 0 ? ` (+${summary.draft} câu nháp riêng)` : ''} · Khớp bộ lọc: {total.toLocaleString('vi-VN')} câu
         </Text>
       ) : null}
 
       {bank.isPending ? (
         <LoadingState />
       ) : bank.isError ? (
-        <ErrorState message={errorMessage(bank.error)} onRetry={() => void bank.refetch()} />
+        <Card>
+          <SectionTitle>Chưa tải được Ngân hàng câu hỏi</SectionTitle>
+          <Text style={styles.muted}>
+            Kết nối tới máy chủ bị gián đoạn ({errorMessage(bank.error)}). Thầy/cô kiểm tra lại mạng rồi bấm Thử tải lại bên dưới.
+          </Text>
+          <PrimaryButton title="🔄 Thử tải lại ngân hàng" onPress={() => void bank.refetch()} />
+        </Card>
       ) : questions.length === 0 ? (
         <EmptyState message="Không thấy câu nào khớp." />
       ) : (

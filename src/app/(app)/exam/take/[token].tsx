@@ -1629,12 +1629,24 @@ export default function TakeExamScreen() {
     );
   }
   if (info.isError) {
+    const rawMsg = errorMessage(info.error);
+    const isExpiredOrInvalid = /hết hạn|expired|invalid|không tồn tại|không tìm thấy|404|410/i.test(rawMsg);
     return (
       <Screen header>
-        <ErrorState
-          message={`Chưa tải được đề. ${errorMessage(info.error)}`}
-          onRetry={() => void info.refetch()}
-        />
+        <Card>
+          <SectionTitle>
+            {isExpiredOrInvalid ? 'Liên kết đề thi đã hết hạn hoặc không hợp lệ' : 'Kết nối mạng đang chập chờn'}
+          </SectionTitle>
+          <Text style={{ fontSize: 14, color: '#4b5563', lineHeight: 20, marginBottom: 8 }}>
+            {isExpiredOrInvalid
+              ? 'Mã link đề này có thể đã hết thời gian mở hoặc thầy/cô vừa tạo lại mã đề mới. Em hãy xin lại link mới từ thầy/cô hoặc mở đề trực tiếp trong Thư viện đề nhé.'
+              : `Chưa tải được dữ liệu đề thi (${rawMsg}). Bài làm nháp trên máy của em vẫn an toàn — bấm Thử tải lại ngay bên dưới.`}
+          </Text>
+          <View style={{ gap: 8 }}>
+            <PrimaryButton title="🔄 Thử tải lại đề" onPress={() => void info.refetch()} />
+            <PrimaryButton title="← Quay lại màn trước" onPress={() => router.back()} />
+          </View>
+        </Card>
       </Screen>
     );
   }
@@ -1643,8 +1655,16 @@ export default function TakeExamScreen() {
   if (!examInfo.found || !examInfo.enabled) {
     return (
       <Screen header>
-        <EmptyState message="Đề không tồn tại hoặc đã đóng." />
-        <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+        <Card>
+          <SectionTitle>Liên kết đề thi đã đóng hoặc hết lượt mở</SectionTitle>
+          <Text style={{ fontSize: 14, color: '#4b5563', lineHeight: 20, marginBottom: 8 }}>
+            Đề thi này hiện đã hết hạn nhận bài hoặc mã chia sẻ không còn hiệu lực. Em hãy kiểm tra lại mã link với giáo viên phụ trách hoặc chọn đề khác trong Thư viện đề.
+          </Text>
+          <View style={{ gap: 8 }}>
+            <PrimaryButton title="🔄 Kiểm tra lại" onPress={() => void info.refetch()} />
+            <PrimaryButton title="← Quay lại" onPress={() => router.back()} />
+          </View>
+        </Card>
       </Screen>
     );
   }

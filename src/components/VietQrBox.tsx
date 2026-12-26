@@ -1,3 +1,4 @@
+import { MOBILE_HIDE_COMMERCE } from '../lib/api';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -346,7 +347,16 @@ export function deriveOfficialCompactVietQrUrlsV38(
   return Array.from(new Set(urls));
 }
 
-export function VietQrBox({
+export function VietQrBox(props: {
+  payload: string | null;
+  size?: number;
+  imageUrl?: string | null;
+}) {
+  if (MOBILE_HIDE_COMMERCE) return null;
+  return <VietQrBoxInner {...props} />;
+}
+
+function VietQrBoxInner({
   payload,
   size = 220,
   imageUrl = null,

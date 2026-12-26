@@ -1,3 +1,4 @@
+import { MOBILE_HIDE_COMMERCE } from '../../../lib/api';
 import { MobileTeacherExamPackStudio } from '../../../components/MobileTeacherExamPackStudio';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -224,7 +225,7 @@ export default function TeacherCourseScreen() {
         <Text style={styles.fieldLabel}>Trạng thái</Text>
         <View style={styles.chipRow}>
           <Chip label="Nháp" active={status === 'draft'} onPress={() => setStatus('draft')} />
-          <Chip label="Mở bán / công khai" active={status === 'published'} onPress={() => setStatus('published')} />
+          <Chip label="Công khai" active={status === 'published'} onPress={() => setStatus('published')} />
         </View>
         <PrimaryButton
           title={save.isPending ? 'Đang lưu…' : 'Lưu khóa học'}

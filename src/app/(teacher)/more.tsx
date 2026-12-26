@@ -1,3 +1,4 @@
+import { MOBILE_HIDE_COMMERCE } from '../../lib/api';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { EmptyState, Screen } from '../../components/ui';
@@ -22,9 +23,13 @@ export default function TeacherMoreScreen() {
     { label: 'Thư viện Video Toán', hint: 'Bài giảng SGK · Casio · Chữa đề', path: '/(teacher)/videos' },
     ...(isOwner
       ? [
-          { label: 'Đơn hàng & Thu phí', hint: 'Đơn khóa học, nạp lượt trộn & log SePay', path: '/(teacher)/orders' },
+          ...(!MOBILE_HIDE_COMMERCE
+            ? [
+                { label: 'Đơn hàng', hint: 'Đối soát đơn đăng ký', path: '/(teacher)/orders' },
+                { label: 'Cấu hình thanh toán', hint: 'Thông tin chuyển khoản', path: '/(teacher)/payment' },
+              ]
+            : []),
           { label: 'Gợi ý luyện', hint: 'Đề luyện theo chỗ yếu của học sinh', path: '/(teacher)/suggestions' },
-          { label: 'Ngân hàng & Thu phí', hint: 'VietQR, SePay & công tắc thu phí', path: '/(teacher)/payment' },
           { label: 'Quản trị giáo viên', hint: 'Duyệt, tạm khóa tài khoản giáo viên', path: '/(teacher)/teachers' },
         ]
       : []),
