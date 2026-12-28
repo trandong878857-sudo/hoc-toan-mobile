@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useState, useSyncExternalStore } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 // Avatar Trạng nguyên giống bản web: một store duy nhất cấp module để mọi
 // chỗ hiện avatar cùng trạng thái. Chào 5 giây đầu -> làm việc; 12 giây
@@ -23,7 +23,7 @@ const LABELS: Record<TrangNguyenState, string> = {
 };
 
 let phase: TrangNguyenState = 'chao';
-let listeners = new Set<() => void>();
+const listeners = new Set<() => void>();
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let started = false;
 
@@ -66,28 +66,107 @@ export function useTrangNguyenState(): TrangNguyenState {
   return useSyncExternalStore(subscribe, getPhase);
 }
 
+export function getAvatarInitials(name?: string | null, fallback = 'GV'): string {
+  const cleaned = String(name ?? '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) return fallback;
+  const parts = cleaned.split(' ').filter(Boolean);
+  if (parts.length >= 2) {
+    const first = Array.from(parts[0] ?? '')[0] ?? '';
+    const last = Array.from(parts[parts.length - 1] ?? '')[0] ?? '';
+    const initials = `${first}${last}`.toLocaleUpperCase('vi');
+    return initials || fallback;
+  }
+  const chars = Array.from(parts[0] ?? '').slice(0, 2).join('').toLocaleUpperCase('vi');
+  return chars || fallback;
+}
+
+export function UserAvatar({
+  src,
+  name,
+  fallbackInitials = 'GV',
+  size = 44,
+  accessibilityLabel,
+  style,
+}: {
+  src?: string | number | null;
+  name?: string | null;
+  fallbackInitials?: string;
+  size?: number;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | number | null>(null);
+
+  const normalizedSrc =
+    typeof src === 'number'
+      ? src
+      : typeof src === 'string' && src.trim().length > 0
+        ? src.trim()
+        : null;
+
+  const resolvedSource =
+    typeof normalizedSrc === 'number'
+      ? normalizedSrc
+      : typeof normalizedSrc === 'string'
+        ? { uri: normalizedSrc }
+        : null;
+
+  const initials = getAvatarInitials(name, fallbackInitials);
+  const failed = normalizedSrc !== null && failedSrc === normalizedSrc;
+  const showFallback = !resolvedSource || failed;
+
+  return (
+    <View
+      style={[
+        styles.halo,
+        showFallback ? styles.fallbackBg : null,
+        { width: size, height: size, borderRadius: size / 2 },
+        style,
+      ]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={accessibilityLabel || (name ? `Avatar của ${name}` : 'Avatar người dùng')}
+    >
+      {showFallback ? (
+        <Text
+          style={[styles.initialsText, { fontSize: Math.max(11, Math.round(size * 0.38)) }]}
+          numberOfLines={1}
+        >
+          {initials}
+        </Text>
+      ) : (
+        <Image
+          source={resolvedSource}
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+          contentFit="cover"
+          onError={() => setFailedSrc(normalizedSrc)}
+        />
+      )}
+    </View>
+  );
+}
+
 export default function TrangNguyenAvatar({
   state,
   size = 44,
+  name,
+  fallbackInitials = 'GV',
 }: {
   state?: TrangNguyenState;
   size?: number;
+  name?: string | null;
+  fallbackInitials?: string;
 }) {
   const autoState = useTrangNguyenState();
   const shown = state ?? autoState;
   return (
-    <View
-      style={[styles.halo, { width: size, height: size, borderRadius: size / 2 }]}
-      accessible
-      accessibilityRole="image"
+    <UserAvatar
+      src={GIFS[shown]}
+      name={name}
+      fallbackInitials={fallbackInitials}
+      size={size}
       accessibilityLabel={LABELS[shown]}
-    >
-      <Image
-        source={GIFS[shown]}
-        style={{ width: size, height: size, borderRadius: size / 2 }}
-        contentFit="cover"
-      />
-    </View>
+    />
   );
 }
 
@@ -97,5 +176,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: '#0B6B4F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fallbackBg: {
+    backgroundColor: '#0B6B4F',
+  },
+  initialsText: {
+    color: '#ffffff',
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
 });
