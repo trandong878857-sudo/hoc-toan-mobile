@@ -1,10 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
+import {
+  MobileInlineMathTitle,
+  formatInlineTexForNativeText,
+} from '../../../components/MobileInlineMathTitle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Alert,
   AppState,
@@ -22,7 +25,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { formatMathPlainLabel } from '../../../components/MathContent';
 import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import { ACCENT, LoadingState, errorMessage } from '../../../components/ui';
@@ -40,6 +42,17 @@ import { useAuth } from '../../../lib/auth';
 import { highlightCasioKeys, openCasioSheet, type CasioModel } from '../../../lib/casioControl';
 
 const PREFERRED_MODEL_KEY = 'ht_preferred_casio_model_v1';
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 65 };
+
+function syncVideoPlayerState(
+  player: ReturnType<typeof useVideoPlayer>,
+  muted: boolean,
+  shouldPlay: boolean,
+) {
+  player.muted = muted;
+  if (shouldPlay) player.play();
+  else player.pause();
+}
 
 function ytEmbed(url: string): string | null {
   const m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
@@ -51,12 +64,14 @@ function ActiveDirectVideo({
   active,
   muted,
   paused,
+  videoViewRef,
   onTogglePause,
 }: {
   uri: string;
   active: boolean;
   muted: boolean;
   paused: boolean;
+  videoViewRef: RefObject<VideoView | null>;
   onTogglePause: () => void;
 }) {
   const player = useVideoPlayer(uri, (p) => {
@@ -66,9 +81,7 @@ function ActiveDirectVideo({
 
   useEffect(() => {
     try {
-      player.muted = muted;
-      if (active && !paused) player.play();
-      else player.pause();
+      syncVideoPlayerState(player, muted, active && !paused);
     } catch {
       // ignore
     }
@@ -88,10 +101,12 @@ function ActiveDirectVideo({
   return (
     <Pressable style={styles.mediaFill} onPress={onTogglePause}>
       <VideoView
+        ref={videoViewRef}
         player={player}
         style={styles.mediaFill}
         contentFit="contain"
         nativeControls={false}
+        fullscreenOptions={{ enable: true }}
       />
       {paused ? (
         <View style={styles.pauseOverlay} pointerEvents="none">
@@ -101,6 +116,210 @@ function ActiveDirectVideo({
         </View>
       ) : null}
     </Pressable>
+  );
+}
+
+function VideoFeedSlide({
+  item,
+  stageHeight,
+  isCurrent,
+  model,
+  muted,
+  paused,
+  remainingUnlocks,
+  unlockPending,
+  onTogglePause,
+  onToggleMute,
+  onSwitchModel,
+  onUnlock,
+  onOpenPlus,
+  onToggleLike,
+  onToggleSave,
+  onOpenComments,
+  onShare,
+}: {
+  item: FeedVideoItem;
+  stageHeight: number;
+  isCurrent: boolean;
+  model: CasioModel;
+  muted: boolean;
+  paused: boolean;
+  remainingUnlocks: number;
+  unlockPending: boolean;
+  onTogglePause: () => void;
+  onToggleMute: () => void;
+  onSwitchModel: () => void;
+  onUnlock: (slug: string) => void;
+  onOpenPlus: () => void;
+  onToggleLike: (item: FeedVideoItem) => void;
+  onToggleSave: (item: FeedVideoItem) => void;
+  onOpenComments: (item: FeedVideoItem) => void;
+  onShare: (item: FeedVideoItem) => void;
+}) {
+  const videoViewRef = useRef<VideoView | null>(null);
+  const rawUrl =
+    item.category === 'calculator'
+      ? model === '580'
+        ? item.video580Url || item.video880Url
+        : item.video880Url || item.video580Url
+      : item.videoUrl;
+  const resolvedUrl = resolveMediaUrl(rawUrl);
+  const yt = resolvedUrl ? ytEmbed(resolvedUrl) : null;
+  const activeKeys =
+    item.category === 'calculator'
+      ? model === '580'
+        ? item.keys580.length
+          ? item.keys580
+          : item.keys880
+        : item.keys880.length
+          ? item.keys880
+          : item.keys580
+      : [];
+
+  return (
+    <View style={[styles.slide, { height: stageHeight }]}>
+      {/* Tầng trên: khung phát video sạch, tuyệt đối không có chữ hay nút phủ đè lên nội dung bài giảng */}
+      <View style={styles.mediaStage}>
+        {item.locked ? (
+          <View style={styles.lockedWrap}>
+            <Text style={styles.reasonPill}>⚡ Chuyên đề Thực chiến Plus</Text>
+            <MobileInlineMathTitle text={item.title} style={styles.lockedTitle} numberOfLines={3} />
+            <Text style={styles.lockedSub}>
+              {typeof item.subtitle === 'string'
+                ? formatInlineTexForNativeText(item.subtitle)
+                : item.subtitle}
+            </Text>
+            {remainingUnlocks > 0 && item.slug ? (
+              <Pressable
+                style={styles.unlockBtn}
+                disabled={unlockPending}
+                onPress={() => onUnlock(item.slug)}
+              >
+                <Text style={styles.unlockBtnText}>
+                  {unlockPending
+                    ? 'Đang mở…'
+                    : `🎁 Mở miễn phí hôm nay (còn ${remainingUnlocks})`}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable style={styles.plusBtn} onPress={onOpenPlus}>
+              <Text style={styles.plusBtnText}>⚡ Mở khóa với Học Tốt Plus</Text>
+            </Pressable>
+          </View>
+        ) : !isCurrent || !resolvedUrl ? (
+          <View style={styles.placeholderWrap}>
+            <Ionicons name="play-circle-outline" size={44} color="#94A3B8" />
+            <MobileInlineMathTitle
+              text={item.title}
+              style={styles.placeholderTitle}
+              numberOfLines={2}
+            />
+          </View>
+        ) : yt ? (
+          <WebView
+            source={{ uri: yt }}
+            style={styles.mediaFill}
+            allowsInlineMediaPlayback
+            allowsFullscreenVideo
+            mediaPlaybackRequiresUserAction={false}
+          />
+        ) : (
+          <ActiveDirectVideo
+            key={`${item.key}-${resolvedUrl}`}
+            uri={resolvedUrl}
+            active={isCurrent}
+            muted={muted}
+            paused={paused}
+            videoViewRef={videoViewRef}
+            onTogglePause={onTogglePause}
+          />
+        )}
+      </View>
+
+      {/* Tầng chân dưới tách riêng: hàng chip + tiêu đề MobileInlineMathTitle + nút tương tác */}
+      <View style={styles.bottomDock}>
+        <View style={styles.chipsRow}>
+          <Text style={styles.reasonPill}>{item.reasonTag}</Text>
+          {item.category === 'calculator' && !item.locked ? (
+            <>
+              <Pressable style={styles.modelChip} onPress={onSwitchModel}>
+                <Text style={styles.modelChipText}>
+                  {model === '580' ? 'fx-580VN X ⇄ 880' : 'fx-880BTG ⇄ 580'}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={styles.modelChip}
+                onPress={() => {
+                  if (activeKeys.length > 0) {
+                    highlightCasioKeys(activeKeys, { model, label: item.title });
+                  } else {
+                    openCasioSheet({ model });
+                  }
+                }}
+              >
+                <Text style={styles.modelChipText}>🧮 Bấm thử</Text>
+              </Pressable>
+            </>
+          ) : null}
+          {!item.locked && resolvedUrl && !yt ? (
+            <>
+              <Pressable style={styles.modelChip} onPress={onToggleMute}>
+                <Text style={styles.modelChipText}>{muted ? '🔇' : '🔊'}</Text>
+              </Pressable>
+              <Pressable
+                style={styles.modelChip}
+                onPress={() => {
+                  void videoViewRef.current?.enterFullscreen().catch(() => undefined);
+                }}
+              >
+                <Text style={styles.modelChipText}>⛶ Toàn màn hình</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+
+        <MobileInlineMathTitle text={item.title} style={styles.slideTitle} numberOfLines={2} />
+        {item.subtitle ? (
+          <MobileInlineMathTitle text={item.subtitle} style={styles.slideSub} numberOfLines={1} />
+        ) : null}
+
+        <View style={styles.actionsRow}>
+          <Pressable
+            style={[styles.actionPill, item.liked && styles.actionPillLiked]}
+            onPress={() => onToggleLike(item)}
+          >
+            <Ionicons
+              name={item.liked ? 'heart' : 'heart-outline'}
+              size={17}
+              color={item.liked ? '#F87171' : '#FFFFFF'}
+            />
+            <Text style={styles.actionPillText}>{item.likeCount}</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.actionPill, item.saved && styles.actionPillSaved]}
+            onPress={() => onToggleSave(item)}
+          >
+            <Ionicons
+              name={item.saved ? 'bookmark' : 'bookmark-outline'}
+              size={16}
+              color={item.saved ? '#FBBF24' : '#FFFFFF'}
+            />
+            <Text style={styles.actionPillText}>{item.saved ? 'Đã lưu' : 'Lưu'}</Text>
+          </Pressable>
+
+          <Pressable style={styles.actionPill} onPress={() => onOpenComments(item)}>
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.actionPillText}>{item.commentCount}</Text>
+          </Pressable>
+
+          <Pressable style={styles.actionPill} onPress={() => onShare(item)}>
+            <Ionicons name="arrow-redo-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.actionPillText}>Chia sẻ</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -319,29 +538,6 @@ export default function VideosScreen() {
   );
   const remainingUnlocks = feedQuery.data?.pages[0]?.remainingFreeUnlocksToday ?? 0;
 
-  useEffect(() => {
-    setActiveIndex(0);
-    setPaused(false);
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [category, savedOnly]);
-
-  // Đặt lại trạng thái tạm dừng mỗi khi vuốt sang clip mới
-  useEffect(() => {
-    setPaused(false);
-  }, [activeIndex]);
-
-  // Đánh dấu đã xem sau 3 giây dừng ở clip để feed cá nhân hóa chính xác hơn
-  useEffect(() => {
-    const currentItem = items[activeIndex];
-    if (!isFocused || !appActive || !currentItem || currentItem.locked) return;
-    if (watchedKeysRef.current.has(currentItem.key)) return;
-    const timer = setTimeout(() => {
-      watchedKeysRef.current.add(currentItem.key);
-      markMut.mutate({ item: currentItem, markWatched: true });
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [activeIndex, appActive, isFocused, items]);
-
   const markMut = useMutation({
     mutationFn: (vars: {
       item: FeedVideoItem;
@@ -369,6 +565,19 @@ export default function VideosScreen() {
       }));
     },
   });
+  const markVideo = markMut.mutate;
+
+  // Đánh dấu đã xem sau 3 giây dừng ở clip để feed cá nhân hóa chính xác hơn
+  useEffect(() => {
+    const currentItem = items[activeIndex];
+    if (!isFocused || !appActive || !currentItem || currentItem.locked) return;
+    if (watchedKeysRef.current.has(currentItem.key)) return;
+    const timer = setTimeout(() => {
+      watchedKeysRef.current.add(currentItem.key);
+      markVideo({ item: currentItem, markWatched: true });
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [activeIndex, appActive, isFocused, items, markVideo]);
 
   const unlockMut = useMutation({
     mutationFn: (code: string) =>
@@ -393,17 +602,25 @@ export default function VideosScreen() {
     },
   });
 
+  const resetFeedPosition = useCallback(() => {
+    setActiveIndex(0);
+    setPaused(false);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, []);
+
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: Array<{ isViewable?: boolean | null; index?: number | null }> }) => {
+    ({ viewableItems }: { viewableItems: { isViewable?: boolean | null; index?: number | null }[] }) => {
       const first = viewableItems.find((v) => v.isViewable && typeof v.index === 'number');
       if (first && typeof first.index === 'number') {
-        setActiveIndex(first.index);
+        const nextIdx = first.index;
+        setActiveIndex((prev) => {
+          if (prev !== nextIdx) setPaused(false);
+          return nextIdx;
+        });
       }
     },
     [],
   );
-
-  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 65 }).current;
 
   const onStageLayout = (e: LayoutChangeEvent) => {
     const h = Math.floor(e.nativeEvent.layout.height);
@@ -450,7 +667,10 @@ export default function VideosScreen() {
       <View style={styles.topBar}>
         <View style={styles.catTabs}>
           <Pressable
-            onPress={() => setCategory('calculator')}
+            onPress={() => {
+              setCategory('calculator');
+              resetFeedPosition();
+            }}
             style={[styles.catTab, category === 'calculator' && styles.catTabActive]}
           >
             <Text
@@ -461,7 +681,10 @@ export default function VideosScreen() {
             </Text>
           </Pressable>
           <Pressable
-            onPress={() => setCategory('lesson')}
+            onPress={() => {
+              setCategory('lesson');
+              resetFeedPosition();
+            }}
             style={[styles.catTab, category === 'lesson' && styles.catTabActive]}
           >
             <Text
@@ -473,7 +696,10 @@ export default function VideosScreen() {
           </Pressable>
         </View>
         <Pressable
-          onPress={() => setSavedOnly((v) => !v)}
+          onPress={() => {
+            setSavedOnly((v) => !v);
+            resetFeedPosition();
+          }}
           style={[styles.savedChip, savedOnly && styles.savedChipActive]}
         >
           <Text
@@ -497,7 +723,7 @@ export default function VideosScreen() {
             </Text>
             <Text style={styles.emptySub}>
               {savedOnly
-                ? 'Bấm biểu tượng Lưu bên phải video để xem lại nhanh tại đây.'
+                ? 'Bấm nút Lưu bên dưới video để xem lại nhanh tại đây.'
                 : 'Chuyển sang tab bên cạnh để xem thêm video học tập.'}
             </Text>
           </View>
@@ -518,7 +744,7 @@ export default function VideosScreen() {
             snapToInterval={stageHeight}
             snapToAlignment="start"
             onViewableItemsChanged={onViewableItemsChanged}
-            viewabilityConfig={viewabilityConfig}
+            viewabilityConfig={VIEWABILITY_CONFIG}
             onEndReached={() => {
               if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
                 void feedQuery.fetchNextPage();
@@ -530,169 +756,32 @@ export default function VideosScreen() {
             windowSize={3}
             maxToRenderPerBatch={2}
             updateCellsBatchingPeriod={60}
-            renderItem={({ item, index }) => {
-              const isCurrent = isFocused && appActive && index === activeIndex && !commentItem;
-              const rawUrl =
-                item.category === 'calculator'
-                  ? model === '580'
-                    ? item.video580Url || item.video880Url
-                    : item.video880Url || item.video580Url
-                  : item.videoUrl;
-              const resolvedUrl = resolveMediaUrl(rawUrl);
-              const yt = resolvedUrl ? ytEmbed(resolvedUrl) : null;
-              const activeKeys =
-                item.category === 'calculator'
-                  ? model === '580'
-                    ? item.keys580.length
-                      ? item.keys580
-                      : item.keys880
-                    : item.keys880.length
-                      ? item.keys880
-                      : item.keys580
-                  : [];
-
-              return (
-                <View style={[styles.slide, { height: stageHeight }]}>
-                  {item.locked ? (
-                    <View style={styles.lockedWrap}>
-                      <Text style={styles.reasonPill}>⚡ Chuyên đề Thực chiến Plus</Text>
-                      <Text style={styles.lockedTitle}>{formatMathPlainLabel(item.title)}</Text>
-                      <Text style={styles.lockedSub}>{typeof item.subtitle === 'string' ? formatInlineTexForNativeText(item.subtitle) : item.subtitle}</Text>
-                      {remainingUnlocks > 0 && item.slug ? (
-                        <Pressable
-                          style={styles.unlockBtn}
-                          disabled={unlockMut.isPending}
-                          onPress={() => unlockMut.mutate(item.slug)}
-                        >
-                          <Text style={styles.unlockBtnText}>
-                            {unlockMut.isPending
-                              ? 'Đang mở…'
-                              : `🎁 Mở miễn phí hôm nay (còn ${remainingUnlocks})`}
-                          </Text>
-                        </Pressable>
-                      ) : null}
-                      <Pressable
-                        style={styles.plusBtn}
-                        onPress={() => {
-                          setPlusReason(
-                            'Nâng cấp Học Tốt Plus để xem trọn bộ video hướng dẫn 2 đời máy 580 & 880.',
-                          );
-                          setPlusOpen(true);
-                        }}
-                      >
-                        <Text style={styles.plusBtnText}>⚡ Mở khóa với Học Tốt Plus</Text>
-                      </Pressable>
-                    </View>
-                  ) : !isCurrent || !resolvedUrl ? (
-                    <View style={styles.placeholderWrap}>
-                      <Ionicons name="play-circle-outline" size={44} color="#94A3B8" />
-                      <Text style={styles.placeholderTitle} numberOfLines={2}>
-                        {formatMathPlainLabel(item.title)}
-                      </Text>
-                    </View>
-                  ) : yt ? (
-                    <WebView
-                      source={{ uri: yt }}
-                      style={styles.mediaFill}
-                      allowsInlineMediaPlayback
-                      mediaPlaybackRequiresUserAction={false}
-                    />
-                  ) : (
-                    <ActiveDirectVideo
-                      key={`${item.key}-${resolvedUrl}`}
-                      uri={resolvedUrl}
-                      active={isCurrent}
-                      muted={muted}
-                      paused={paused}
-                      onTogglePause={() => setPaused((p) => !p)}
-                    />
-                  )}
-
-                  {/* Phủ thông tin tối giản góc dưới trái */}
-                  <View style={styles.bottomOverlay} pointerEvents="box-none">
-                    <View style={styles.chipsRow}>
-                      <Text style={styles.reasonPill}>{item.reasonTag}</Text>
-                      {item.category === 'calculator' && !item.locked ? (
-                        <>
-                          <Pressable
-                            style={styles.modelChip}
-                            onPress={() => setModel(model === '580' ? '880' : '580')}
-                          >
-                            <Text style={styles.modelChipText}>
-                              {model === '580' ? 'fx-580VN X ⇄ 880' : 'fx-880BTG ⇄ 580'}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            style={styles.modelChip}
-                            onPress={() => {
-                              if (activeKeys.length > 0) {
-                                highlightCasioKeys(activeKeys, { model, label: item.title });
-                              } else {
-                                openCasioSheet({ model });
-                              }
-                            }}
-                          >
-                            <Text style={styles.modelChipText}>🧮 Bấm thử</Text>
-                          </Pressable>
-                        </>
-                      ) : null}
-                      {!item.locked && resolvedUrl && !yt ? (
-                        <Pressable style={styles.modelChip} onPress={() => setMuted((m) => !m)}>
-                          <Text style={styles.modelChipText}>{muted ? '🔇' : '🔊'}</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                    <Text style={styles.slideTitle} numberOfLines={2}>
-                      {formatMathPlainLabel(item.title)}
-                    </Text>
-                    {item.subtitle ? (
-                      <Text style={styles.slideSub} numberOfLines={1}>
-                        {typeof item.subtitle === 'string' ? formatInlineTexForNativeText(item.subtitle) : item.subtitle}
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  {/* Cột tương tác dọc bên phải: 4 nút chuẩn */}
-                  <View style={styles.rightRail}>
-                    <Pressable style={styles.railBtn} onPress={() => handleToggleLike(item)}>
-                      <View style={[styles.railIconCircle, item.liked && styles.railIconLiked]}>
-                        <Ionicons
-                          name={item.liked ? 'heart' : 'heart-outline'}
-                          size={23}
-                          color={item.liked ? '#F87171' : '#FFFFFF'}
-                        />
-                      </View>
-                      <Text style={styles.railCount}>{item.likeCount}</Text>
-                    </Pressable>
-
-                    <Pressable style={styles.railBtn} onPress={() => handleToggleSave(item)}>
-                      <View style={[styles.railIconCircle, item.saved && styles.railIconSaved]}>
-                        <Ionicons
-                          name={item.saved ? 'bookmark' : 'bookmark-outline'}
-                          size={22}
-                          color={item.saved ? '#FBBF24' : '#FFFFFF'}
-                        />
-                      </View>
-                      <Text style={styles.railCount}>{item.saved ? 'Đã lưu' : 'Lưu'}</Text>
-                    </Pressable>
-
-                    <Pressable style={styles.railBtn} onPress={() => setCommentItem(item)}>
-                      <View style={styles.railIconCircle}>
-                        <Ionicons name="chatbubble-ellipses-outline" size={22} color="#FFFFFF" />
-                      </View>
-                      <Text style={styles.railCount}>{item.commentCount}</Text>
-                    </Pressable>
-
-                    <Pressable style={styles.railBtn} onPress={() => void handleShareItem(item)}>
-                      <View style={styles.railIconCircle}>
-                        <Ionicons name="arrow-redo-outline" size={22} color="#FFFFFF" />
-                      </View>
-                      <Text style={styles.railCount}>Chia sẻ</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              );
-            }}
+            renderItem={({ item, index }) => (
+              <VideoFeedSlide
+                item={item}
+                stageHeight={stageHeight}
+                isCurrent={isFocused && appActive && index === activeIndex && !commentItem}
+                model={model}
+                muted={muted}
+                paused={paused}
+                remainingUnlocks={remainingUnlocks}
+                unlockPending={unlockMut.isPending}
+                onTogglePause={() => setPaused((p) => !p)}
+                onToggleMute={() => setMuted((m) => !m)}
+                onSwitchModel={() => setModel(model === '580' ? '880' : '580')}
+                onUnlock={(slug) => unlockMut.mutate(slug)}
+                onOpenPlus={() => {
+                  setPlusReason(
+                    'Nâng cấp Học Tốt Plus để xem trọn bộ video hướng dẫn 2 đời máy 580 & 880.',
+                  );
+                  setPlusOpen(true);
+                }}
+                onToggleLike={handleToggleLike}
+                onToggleSave={handleToggleSave}
+                onOpenComments={setCommentItem}
+                onShare={(it) => void handleShareItem(it)}
+              />
+            )}
           />
         )}
       </View>
@@ -787,8 +876,14 @@ const styles = StyleSheet.create({
   },
   slide: {
     width: '100%',
+    flexDirection: 'column',
     backgroundColor: '#000000',
-    position: 'relative',
+  },
+  mediaStage: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: '#000000',
+    overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -874,12 +969,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 13,
   },
-  bottomOverlay: {
-    position: 'absolute',
-    left: 12,
-    right: 72,
-    bottom: 16,
-    gap: 5,
+  bottomDock: {
+    flexShrink: 0,
+    width: '100%',
+    backgroundColor: '#0B0F14',
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+    gap: 7,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -898,7 +997,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   modelChip: {
-    backgroundColor: 'rgba(15,23,42,0.75)',
+    backgroundColor: 'rgba(30,41,59,0.9)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.24)',
     paddingHorizontal: 9,
@@ -912,48 +1011,45 @@ const styles = StyleSheet.create({
   },
   slideTitle: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '800',
-    textShadowColor: 'rgba(0,0,0,0.75)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
+    lineHeight: 20,
   },
   slideSub: {
-    color: '#E2E8F0',
-    fontSize: 12.5,
+    color: '#CBD5E1',
+    fontSize: 12,
   },
-  rightRail: {
-    position: 'absolute',
-    right: 10,
-    bottom: 20,
+  actionsRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: 2,
   },
-  railBtn: {
-    alignItems: 'center',
-    gap: 3,
-  },
-  railIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(15,23,42,0.7)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+  actionPill: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
-  railIconLiked: {
-    backgroundColor: 'rgba(239,68,68,0.28)',
-    borderColor: 'rgba(248,113,113,0.6)',
+  actionPillLiked: {
+    backgroundColor: 'rgba(239,68,68,0.24)',
+    borderColor: 'rgba(248,113,113,0.55)',
   },
-  railIconSaved: {
-    backgroundColor: 'rgba(245,158,11,0.3)',
-    borderColor: 'rgba(251,191,36,0.6)',
+  actionPillSaved: {
+    backgroundColor: 'rgba(245,158,11,0.24)',
+    borderColor: 'rgba(251,191,36,0.55)',
   },
-  railCount: {
-    color: '#FFFFFF',
-    fontSize: 11,
+  actionPillText: {
+    color: '#F8FAFC',
+    fontSize: 11.5,
     fontWeight: '700',
   },
   emptyWrap: {

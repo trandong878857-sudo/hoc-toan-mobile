@@ -33,12 +33,12 @@ const STORAGE_VIEW_MODE_KEY = 'ht:casio-mobile-view-v3';
 
 const CASIO_URLS: Record<CasioModel, { primary: string; fallback: string; label: string }> = {
   '580': {
-    primary: 'https://hocgihocdi.online/casio-proxy/580/',
+    primary: 'https://hocgihocdi.online/casio-proxy/580/?v=k4r2',
     fallback: 'https://bitex-calculator-beta.netlify.app/',
     label: 'fx-580VN X',
   },
   '880': {
-    primary: 'https://hocgihocdi.online/casio-proxy/880/',
+    primary: 'https://hocgihocdi.online/casio-proxy/880/?v=k4r2',
     fallback: 'https://fx880btgplus.netlify.app/',
     label: 'fx-880BTG',
   },
@@ -50,8 +50,8 @@ type ViewMode = 'fit' | 'scroll';
 /**
  * Script tiêm vào WebView Casio (hoạt động mượt cả qua Reverse-Proxy lẫn khi rơi về link Netlify gốc):
  * 1) Ẩn sạch thanh công cụ ngoài luồng (.app-toolbar, #install-shortcut, #app-menu-button, #utility-dialog).
- * 2) Nhận { hocgihocdi: "setViewMode", mode: "fit" | "scroll", zoom } (hài hòa với bản vá proxy, tự vá khi ở fallback Netlify + tạo Sticky Mini-LCD nếu chưa có).
- * 3) Chỉ rung Haptics khi học sinh thực sự chạm vào phần tử .key của máy tính (không rung khi kéo thanh trượt cuộn).
+ * 2) Nhận { hocgihocdi: "setViewMode", mode: "fit" | "scroll", zoom } giữ nguyên width thiết kế gốc (375px / 506px) và scale(s) từ top center.
+ * 3) Rung Haptics thụ động tại pointerdown (KHÔNG stopImmediatePropagation chặn sự kiện gốc của 580/880), chỉ lọc click đúp cùng 1 phím < 45ms.
  * 4) Nhận { hocgihocdi: "scrollRatio", ratio } / "scrollTop" / "scrollBottom" từ Dải cuộn nhanh 28px native bên phải & báo vị trí cuộn về native.
  * 5) Hỗ trợ { bitex: "export", id } (nghe phản hồi bridge.js + fallback đọc trực tiếp LCD/engine) và { bitex: "highlight", id, keys }.
  */
@@ -90,6 +90,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       '.app-toolbar, #install-shortcut, #app-menu-button, #utility-dialog { display: none !important; }' +
       '*, *::before, *::after { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; -webkit-tap-highlight-color: transparent !important; }' +
       '.calculator, .device, #device, #device-stage, .device-stage { transform-origin: top center !important; }' +
+      '.calculator .key::after, .device .key::after { content: none !important; pointer-events: none !important; }' +
       'html.ht-mode-scroll .calculator, html.ht-mode-scroll .device { --device-width: min(calc(326px * var(--hg-zoom, 1.05)), calc(100vw - 4px)) !important; width: var(--device-width) !important; max-width: calc(100vw - 4px) !important; height: auto !important; max-height: none !important; transform: none !important; transform-origin: top center !important; flex-shrink: 0 !important; margin: 0 auto !important; }' +
       '.bitex-guide { outline: 3px solid #f59e0b !important; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.55) !important; animation: htGuidePulse 0.9s infinite alternate !important; }' +
       '@keyframes htGuidePulse { from { filter: brightness(1.05); } to { filter: brightness(1.3); } }';
@@ -97,8 +98,11 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       ? ''
       : 'html.ht-mode-scroll, html.ht-mode-scroll body { height: auto !important; min-height: 100% !important; overflow-x: hidden !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; }' +
         'html.ht-mode-scroll .app-shell, html.ht-mode-scroll main.app-shell, html.ht-mode-scroll #device-stage, html.ht-mode-scroll .device-stage { height: auto !important; min-height: auto !important; overflow: visible !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; padding: 6px 2px 24px !important; }' +
-        'html.ht-mode-fit, html.ht-mode-fit body { height: 100% !important; max-height: 100% !important; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }' +
-        'html.ht-mode-fit .app-shell, html.ht-mode-fit main.app-shell { height: 100% !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; }' +
+        'html.ht-mode-fit, html.ht-mode-fit body { width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }' +
+        'html.ht-mode-fit body { display: flex !important; align-items: flex-start !important; justify-content: center !important; }' +
+        'html.ht-mode-fit .app-shell, html.ht-mode-fit main.app-shell, html.ht-mode-fit #device-stage, html.ht-mode-fit .device-stage { width: 100% !important; height: 100% !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; }' +
+        'html.ht-mode-fit .calculator { width: 375px !important; min-width: 375px !important; max-width: none !important; height: auto !important; max-height: none !important; flex-shrink: 0 !important; transform-origin: top center !important; margin: 0 !important; }' +
+        'html.ht-mode-fit .device { width: 506px !important; min-width: 506px !important; max-width: none !important; height: auto !important; max-height: none !important; flex-shrink: 0 !important; transform-origin: top center !important; margin: 0 !important; }' +
         '#ht-mini-lcd { position: sticky; top: 0; left: 0; right: 0; z-index: 40; display: none; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; background: #18251f; border-bottom: 1.5px solid #2e4a3d; box-shadow: 0 2px 8px rgba(0,0,0,0.22); color: #e7f6ee; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; width: 100%; box-sizing: border-box; }' +
         '#ht-mini-lcd.ht-mini-visible { display: flex !important; }' +
         '#ht-mini-lcd-content { flex: 1; min-width: 0; max-height: 44px; overflow: hidden; font-size: 12.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; color: #d6f5e3; }' +
@@ -107,71 +111,45 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
     document.head.appendChild(rnStyle);
   } catch (e) {}
 
-  // K4-1: Bắt kích hoạt phím + rung Haptics ngay tại pointerdown (khử dội 35ms, không đợi click tổng hợp trễ 300ms)
+  // Sự kiện chạm gốc đi tự nhiên vào máy 580 và 880 (KHÔNG stopImmediatePropagation ở capture phase):
+  // chỉ rung Haptics thụ động tại pointerdown và chặn click đúp cùng 1 phím cách nhau < 45ms.
   var KEY_SEL = '.key:not(.key-locked), #keypad .key:not(.key-locked), button[data-key], button[data-action], button[data-digit]';
-  var DEBOUNCE_MS = 35;
-  var lastKeyTriggerAt = -1e9;
-  var lastPdSuppressUntil = -1e9;
-  var lastTriggeredKey = null;
-  var dispatchingOurClick = false;
+  var DUP_CLICK_MS = 45;
+  var lastHapticAt = -1e9;
+  var lastClickAt = -1e9;
+  var lastClickKey = null;
 
   function fireKeyHaptic(keyEl) {
+    var now = performance.now();
+    if (now - lastHapticAt < DUP_CLICK_MS) return;
+    lastHapticAt = now;
     try {
-      var keyLabel = (keyEl && (keyEl.getAttribute('data-key') || keyEl.id || keyEl.textContent || '')).trim().slice(0, 24);
+      var keyLabel = (keyEl && (keyEl.getAttribute('data-key') || keyEl.getAttribute('data-digit') || keyEl.getAttribute('data-action') || keyEl.id || keyEl.textContent || '')).trim().slice(0, 24);
       postRN({ type: 'CASIO_KEY', key: keyLabel });
     } catch (e) {}
   }
 
-  function handlePointerDownTouch(ev) {
+  document.addEventListener('pointerdown', function(ev) {
     try {
       if (ev.pointerType && ev.pointerType !== 'touch' && ev.pointerType !== 'pen') return;
       var keyEl = ev.target && ev.target.closest ? ev.target.closest(KEY_SEL) : null;
       if (!keyEl) return;
-      var now = performance.now();
-      if (now - lastKeyTriggerAt < DEBOUNCE_MS) {
-        if (!document.documentElement.classList.contains('ht-mode-scroll')) {
-          ev.preventDefault();
-          ev.stopImmediatePropagation();
-        }
-        return;
-      }
-      lastKeyTriggerAt = now;
-      lastTriggeredKey = keyEl;
       fireKeyHaptic(keyEl);
-
-      // Ở chế độ Fit (không xung đột cuộn), kích hoạt ngay tại pointerdown + chặn click trễ 300ms
-      if (!document.documentElement.classList.contains('ht-mode-scroll')) {
-        lastPdSuppressUntil = now + 420;
-        keyEl.classList.add('touch-pressed');
-        setTimeout(function() { keyEl.classList.remove('touch-pressed'); }, 110);
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        dispatchingOurClick = true;
-        try {
-          keyEl.click();
-        } finally {
-          dispatchingOurClick = false;
-        }
-      }
     } catch (e) {}
-  }
+  }, { passive: true });
 
-  document.addEventListener('pointerdown', handlePointerDownTouch, { capture: true, passive: false });
   document.addEventListener('click', function(ev) {
     try {
-      if (dispatchingOurClick) return;
-      var now = performance.now();
       var keyEl = ev.target && ev.target.closest ? ev.target.closest(KEY_SEL) : null;
       if (!keyEl) return;
-      if (now <= lastPdSuppressUntil && ev.isTrusted) {
+      var now = performance.now();
+      if (keyEl === lastClickKey && (now - lastClickAt) < DUP_CLICK_MS) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
         return;
       }
-      if (!ev.isTrusted && keyEl === lastTriggeredKey && (now - lastKeyTriggerAt) < DEBOUNCE_MS) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-      }
+      lastClickAt = now;
+      lastClickKey = keyEl;
     } catch (e) {}
   }, true);
 
@@ -184,12 +162,13 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
 
   function getReadyWidth() {
     var docW = (document.documentElement && document.documentElement.clientWidth) || 0;
-    var bodyW = (document.body && document.body.clientWidth) || 0;
-    return Math.max(docW, bodyW, window.innerWidth || 0);
+    var winW = window.innerWidth || 0;
+    if (docW > 0 && winW > 0) return Math.min(docW, winW);
+    return docW || winW || 0;
   }
 
   function getStageEl() {
-    return document.querySelector('.calculator') || document.querySelector('.device') || document.querySelector('#device-stage') || document.body;
+    return document.querySelector('.calculator[role="region"]') || document.querySelector('.calculator') || document.querySelector('.device') || document.querySelector('#device-stage') || document.body;
   }
 
   function applyFallbackViewMode(mode, zoom) {
@@ -206,17 +185,15 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       root.classList.remove('ht-mode-scroll');
       root.classList.add('ht-mode-fit');
       if (el) {
-        el.style.transform = '';
-        el.style.transformOrigin = 'top center';
-        var rect = el.getBoundingClientRect();
-        var vw = Math.max(MIN_READY_WIDTH - 6, readyW - 6);
-        var vh = Math.max(200, window.innerHeight - 6);
-        if (rect.width > 0 && rect.height > 0 && (rect.height > vh || rect.width > vw)) {
-          var s = Math.min(vw / rect.width, vh / rect.height, 1);
-          if (s < 0.995) {
-            el.style.transform = 'scale(' + s.toFixed(4) + ')';
-            el.style.transformOrigin = 'top center';
-          }
+        var is880 = el.classList.contains('device') || el.id === 'device';
+        var natW = el.offsetWidth || (is880 ? 506 : 375);
+        var natH = el.offsetHeight || (is880 ? 1059 : 760);
+        var vw = Math.max(220, readyW - 8);
+        var vh = Math.max(220, window.innerHeight - 8);
+        if (natW > 0 && natH > 0) {
+          var s = Math.min(vw / natW, vh / natH, 1);
+          el.style.transform = s < 0.999 && s > 0.2 ? 'scale(' + s.toFixed(4) + ')' : '';
+          el.style.transformOrigin = 'top center';
         }
       }
       window.scrollTo(0, 0);
@@ -1127,6 +1104,13 @@ export function CasioBottomSheet() {
               {viewMode === 'fit' ? 'Thấy đủ phím' : 'Kéo thanh phải để cuộn'}
             </Text>
           </View>
+          {model === '880' ? (
+            <View style={styles.hint880Bar}>
+              <Text style={styles.hint880Text} numberOfLines={1}>
+                💡 fx-880BTG ở màn HOME: bấm EXE để vào Ptính thường
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {toastState ? (
@@ -1489,6 +1473,16 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '600',
     color: '#63736B',
+  },
+  hint880Bar: {
+    paddingHorizontal: 10,
+    paddingBottom: 5,
+    paddingTop: 1,
+  },
+  hint880Text: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F6248',
   },
   toastBanner: {
     flexDirection: 'row',
