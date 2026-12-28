@@ -66,12 +66,30 @@ export type CallActionOptions = {
   signal?: AbortSignal;
 };
 
-// Phiên chủ sở hữu (owner) xác thực bằng cookie ht-owner-session từ
-// POST /owner/login — app giữ token trong SecureStore và gắn header Cookie
-// cho các action phía giáo viên. Giáo viên ngoài dùng teacherToken trong args.
+// Phiên nhân sự trên bản APK mới xác thực qua Authorization: Bearer
+// (không gửi Cookie). Học sinh dùng args.sessionToken / args.accessCode.
 let ownerCookieToken: string | null = null;
 export function setOwnerCookieToken(token: string | null): void {
   ownerCookieToken = token;
+}
+
+/**
+ * K1 (2.C): Chuyển thông báo lỗi hạ tầng có thuật ngữ kỹ thuật (CSRF, Origin, Referer,
+ * Sec-Fetch-Site, X-Requested-With, X-Request-Id...) sang tiếng Việt thân thiện cho học sinh.
+ */
+export function sanitizeMobileInfraErrorMessage(rawMessage: string | null | undefined, code?: string): string {
+  const trimmed = String(rawMessage ?? '').trim();
+  const upperCode = String(code ?? '').trim().toUpperCase();
+  if (
+    upperCode.startsWith('CSRF_') ||
+    /\b(csrf|origin|referer|sec-fetch-site|x-requested-with|x-request-id)\b/i.test(trimmed)
+  ) {
+    return 'Phiên kết nối cần làm mới. Hãy thử lại hoặc đăng nhập lại để tiếp tục học.';
+  }
+  if (upperCode === 'AMBIGUOUS_CREDENTIALS' || upperCode === 'MALFORMED_CREDENTIAL') {
+    return 'Phiên đăng nhập chưa đồng bộ. Hãy đăng xuất rồi đăng nhập lại.';
+  }
+  return trimmed || 'Không thể kết nối máy chủ lúc này. Hãy thử lại.';
 }
 
 // Kiểm tra lỗi phiên đăng nhập hết hạn / không hợp lệ theo cả HTTP 401 lẫn thông điệp lỗi
@@ -81,9 +99,11 @@ export function isSessionExpiredMessage(message: string | null | undefined): boo
   if (!lower) return false;
   return (
     lower.includes('phiên đăng nhập đã hết hạn') ||
+    lower.includes('phiên đăng nhập đã bị thu hồi') ||
     lower.includes('phiên không hợp lệ') ||
     lower.includes('phiên hết hạn') ||
     lower.includes('phiên giáo viên đã hết hạn') ||
+    lower.includes('phiên giáo viên đã bị thu hồi') ||
     lower.includes('mã học sinh không đúng') ||
     lower.includes('chưa đăng nhập') ||
     lower.includes('hãy đăng nhập trước') ||
@@ -165,6 +185,13 @@ export async function callAction<T>(
 ): Promise<T> {
   const actionCallId = newActionCallId();
   const canRetryNetwork = opts?.retryOnNetworkError ?? false;
+  const teacherArgToken =
+    !ownerCookieToken &&
+    typeof args.teacherToken === 'string' &&
+    /^[0-9a-f]{64}$/i.test(args.teacherToken.trim())
+      ? args.teacherToken.trim()
+      : null;
+  const staffBearerToken = ownerCookieToken || teacherArgToken;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), /scan|paper|socratic|ai|diagnos|hint|quick|tutor/i.test(action) ? AI_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
@@ -174,10 +201,12 @@ export async function callAction<T>(
     try {
       const res = await fetch(`${API_BASE}/actions`, {
         method: 'POST',
+        credentials: 'omit',
         headers: {
           'content-type': 'application/json',
           'x-request-id': actionCallId,
-          ...(ownerCookieToken ? { cookie: `ht-owner-session=${ownerCookieToken}` } : {}),
+          'x-hghd-client': 'mobile',
+          ...(staffBearerToken ? { authorization: `Bearer ${staffBearerToken}` } : {}),
         },
         body: JSON.stringify({ action, args, actionCallId }),
         signal: controller.signal,
@@ -185,8 +214,9 @@ export async function callAction<T>(
       const body = (await res.json().catch(() => null)) as ErrorBody | null;
       if (!res.ok || body?.error) {
         const status = res.status || 500;
-        const errMsg = body?.error ?? `Lỗi máy chủ (${status}). Hãy thử lại.`;
-        const expired = status === 401 || isSessionExpiredMessage(errMsg);
+        const rawErrMsg = body?.error ?? `Lỗi máy chủ (${status}). Hãy thử lại.`;
+        const errMsg = sanitizeMobileInfraErrorMessage(rawErrMsg, body?.code);
+        const expired = status === 401 || isSessionExpiredMessage(rawErrMsg);
         const apiErr = new ApiError(errMsg, {
           status: expired ? 401 : status,
           code: body?.code,
@@ -2199,7 +2229,12 @@ export async function staffLoginWithPassword(
 ): Promise<StaffLoginResult> {
   const res = await fetch(`${API_BASE}/api/auth/staff-login`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    credentials: 'omit',
+    headers: {
+      'content-type': 'application/json',
+      'x-request-id': newActionCallId(),
+      'x-hghd-client': 'mobile',
+    },
     body: JSON.stringify({ email: email.trim(), password }),
   });
   const body = (await res.json().catch(() => null)) as {
@@ -2210,10 +2245,13 @@ export async function staffLoginWithPassword(
     code?: string;
   } | null;
   if (!res.ok || !body?.ok) {
-    throw new ApiError(body?.error ?? 'Email hoặc mật khẩu chưa đúng.', {
-      status: res.status || 401,
-      code: body?.code,
-    });
+    throw new ApiError(
+      sanitizeMobileInfraErrorMessage(body?.error ?? 'Email hoặc mật khẩu chưa đúng.', body?.code),
+      {
+        status: res.status || 401,
+        code: body?.code,
+      },
+    );
   }
   if (body.role === 'owner') {
     const token = extractSetCookieHex64(res, 'ht-owner-session');
@@ -2235,7 +2273,12 @@ export async function staffRequestLoginCode(
 ): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
   const res = await fetch(`${API_BASE}/api/auth/staff-request-code`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    credentials: 'omit',
+    headers: {
+      'content-type': 'application/json',
+      'x-request-id': newActionCallId(),
+      'x-hghd-client': 'mobile',
+    },
     body: JSON.stringify({ email: email.trim() }),
   });
   const body = (await res.json().catch(() => null)) as {
@@ -2246,10 +2289,13 @@ export async function staffRequestLoginCode(
     code?: string;
   } | null;
   if (!res.ok || !body?.ok) {
-    throw new ApiError(body?.error ?? 'Không gửi được mã xác thực. Hãy thử lại.', {
-      status: res.status || 400,
-      code: body?.code,
-    });
+    throw new ApiError(
+      sanitizeMobileInfraErrorMessage(body?.error ?? 'Không gửi được mã xác thực. Hãy thử lại.', body?.code),
+      {
+        status: res.status || 400,
+        code: body?.code,
+      },
+    );
   }
   const ttlSec = typeof body.expiresInSec === 'number' ? body.expiresInSec : 1200;
   return {
@@ -2266,7 +2312,12 @@ export async function staffVerifyLoginCode(
 ): Promise<TeacherLoginResult> {
   const res = await fetch(`${API_BASE}/api/auth/staff-verify-code`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    credentials: 'omit',
+    headers: {
+      'content-type': 'application/json',
+      'x-request-id': newActionCallId(),
+      'x-hghd-client': 'mobile',
+    },
     body: JSON.stringify({ email: email.trim(), code: code.trim() }),
   });
   const body = (await res.json().catch(() => null)) as {
@@ -2277,10 +2328,13 @@ export async function staffVerifyLoginCode(
     code?: string;
   } | null;
   if (!res.ok || !body?.ok || !body.teacher) {
-    throw new ApiError(body?.error ?? 'Mã xác thực chưa đúng hoặc đã hết hạn.', {
-      status: res.status || 401,
-      code: body?.code,
-    });
+    throw new ApiError(
+      sanitizeMobileInfraErrorMessage(body?.error ?? 'Mã xác thực chưa đúng hoặc đã hết hạn.', body?.code),
+      {
+        status: res.status || 401,
+        code: body?.code,
+      },
+    );
   }
   const sessionToken = extractSetCookieHex64(res, 'ht-teacher-session');
   if (!sessionToken) {
@@ -2289,20 +2343,37 @@ export async function staffVerifyLoginCode(
   return { sessionToken, teacher: body.teacher };
 }
 
-/** Đăng xuất nhân sự (Owner & Giáo viên) qua cổng hợp nhất POST /api/auth/staff-logout. */
+/** Đăng xuất nhân sự (Owner & Giáo viên) qua cổng hợp nhất POST /api/auth/staff-logout bằng Bearer (không gửi Cookie). */
 export async function staffLogout(teacherToken?: string): Promise<void> {
-  const headers: Record<string, string> = {};
-  const cookies: string[] = [];
-  if (ownerCookieToken) cookies.push(`ht-owner-session=${ownerCookieToken}`);
-  if (teacherToken) {
-    cookies.push(`ht-teacher-session=${teacherToken}`);
-    headers['x-teacher-token'] = teacherToken;
+  const tokens = Array.from(
+    new Set([ownerCookieToken, teacherToken].map((t) => (t ?? '').trim()).filter(Boolean)),
+  );
+  if (tokens.length === 0) {
+    await fetch(`${API_BASE}/api/auth/staff-logout`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: {
+        'content-type': 'application/json',
+        'x-request-id': newActionCallId(),
+        'x-hghd-client': 'mobile',
+      },
+      body: '{}',
+    }).catch(() => undefined);
+    return;
   }
-  if (cookies.length) headers.cookie = cookies.join('; ');
-  await fetch(`${API_BASE}/api/auth/staff-logout`, {
-    method: 'POST',
-    headers,
-  }).catch(() => undefined);
+  for (const tok of tokens) {
+    await fetch(`${API_BASE}/api/auth/staff-logout`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: {
+        'content-type': 'application/json',
+        'x-request-id': newActionCallId(),
+        'x-hghd-client': 'mobile',
+        authorization: `Bearer ${tok}`,
+      },
+      body: '{}',
+    }).catch(() => undefined);
+  }
 }
 
 export async function getOwnerLoginEmail(signal?: AbortSignal): Promise<{ email: string | null }> {
@@ -2315,12 +2386,20 @@ export async function getOwnerLoginEmail(signal?: AbortSignal): Promise<{ email:
 export async function ownerLogin(password: string): Promise<string> {
   const res = await fetch(`${API_BASE}/owner/login`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    credentials: 'omit',
+    headers: {
+      'content-type': 'application/json',
+      'x-request-id': newActionCallId(),
+      'x-hghd-client': 'mobile',
+    },
     body: JSON.stringify({ password }),
   });
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
   if (!res.ok) {
-    throw new ApiError(body?.error ?? 'Đăng nhập chưa được. Hãy thử lại.', { status: res.status });
+    throw new ApiError(
+      sanitizeMobileInfraErrorMessage(body?.error ?? 'Đăng nhập chưa được. Hãy thử lại.', body?.code),
+      { status: res.status, code: body?.code },
+    );
   }
   const token = extractSetCookieHex64(res, 'ht-owner-session');
   if (!token) {
@@ -3970,37 +4049,44 @@ async function callShuffleEndpoint<T>(
   creds: TeacherCreds,
   opts: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
+  const method = opts.method ?? 'GET';
+  const bearerToken = (creds.teacherToken || ownerCookieToken || '').trim();
   const headers: Record<string, string> = {
     'x-device-fp': await getMobileDeviceFp(),
+    'x-request-id': newActionCallId(),
+    'x-hghd-client': 'mobile',
   };
-  if (creds.teacherToken) {
-    headers['x-teacher-token'] = creds.teacherToken;
-  } else if (ownerCookieToken) {
-    headers.cookie = `ht-owner-session=${ownerCookieToken}`;
-    headers['x-owner-token'] = ownerCookieToken;
+  if (bearerToken) {
+    headers.authorization = `Bearer ${bearerToken}`;
   }
-  if (opts.body !== undefined) {
+  const hasJsonBody = opts.body !== undefined || method === 'POST';
+  if (hasJsonBody) {
     headers['content-type'] = 'application/json';
   }
   const res = await fetch(`${API_BASE}${path}`, {
-    method: opts.method ?? 'GET',
+    method,
+    credentials: 'omit',
     headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : method === 'POST' ? '{}' : undefined,
     signal: opts.signal,
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok && res.status !== 402) {
-    throw new Error(typeof data.error === 'string' ? data.error : `Lỗi kết nối máy trộn (${res.status})`);
+    const rawErr = typeof data.error === 'string' ? data.error : `Lỗi kết nối máy trộn (${res.status})`;
+    const code = typeof data.code === 'string' ? data.code : undefined;
+    throw new Error(sanitizeMobileInfraErrorMessage(rawErr, code));
   }
   return data as T;
 }
 
 export function buildShuffleAuthHeaders(creds: TeacherCreds): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (ownerCookieToken) {
-    headers.cookie = `ht-owner-session=${ownerCookieToken}`;
-  } else if (creds.teacherToken) {
-    headers['x-teacher-token'] = creds.teacherToken;
+  const headers: Record<string, string> = {
+    'x-request-id': newActionCallId(),
+    'x-hghd-client': 'mobile',
+  };
+  const bearerToken = (ownerCookieToken || creds.teacherToken || '').trim();
+  if (bearerToken) {
+    headers.authorization = `Bearer ${bearerToken}`;
   }
   return headers;
 }
@@ -4636,25 +4722,30 @@ async function callOwnerCmsEndpointMobileV37<T>(
   creds: TeacherCreds,
   opts: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (ownerCookieToken) {
-    headers.cookie = `ht-owner-session=${ownerCookieToken}`;
-    headers['x-owner-token'] = ownerCookieToken;
-  } else if (creds.teacherToken) {
-    headers['x-teacher-token'] = creds.teacherToken;
+  const method = opts.method ?? 'GET';
+  const bearerToken = (ownerCookieToken || creds.teacherToken || '').trim();
+  const headers: Record<string, string> = {
+    'x-request-id': newActionCallId(),
+    'x-hghd-client': 'mobile',
+  };
+  if (bearerToken) {
+    headers.authorization = `Bearer ${bearerToken}`;
   }
-  if (opts.body !== undefined) {
+  if (opts.body !== undefined || method === 'POST') {
     headers['content-type'] = 'application/json';
   }
   const res = await fetch(`${API_BASE}${cmsPath}`, {
-    method: opts.method ?? 'GET',
+    method,
+    credentials: 'omit',
     headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : method === 'POST' ? '{}' : undefined,
     signal: opts.signal,
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    throw new Error(typeof data.error === 'string' ? data.error : `Lỗi máy chủ (${res.status})`);
+    const rawErr = typeof data.error === 'string' ? data.error : `Lỗi máy chủ (${res.status})`;
+    const code = typeof data.code === 'string' ? data.code : undefined;
+    throw new Error(sanitizeMobileInfraErrorMessage(rawErr, code));
   }
   return data as T;
 }
