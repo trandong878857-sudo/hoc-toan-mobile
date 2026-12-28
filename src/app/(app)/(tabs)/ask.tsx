@@ -19,6 +19,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -431,6 +432,62 @@ export default function QuickAskScreen() {
     !isPlusCap &&
     Boolean(text.trim() || attachedImage || attachedAudio);
 
+  // K4-2: Lắng nghe chiều cao bàn phím thực (Keyboard events + safe area inset) để co khung tin nhắn & không che ô gõ trên Android/iOS
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
+  const unfoldedHeightRef = useRef(0);
+  const layoutHeightRef = useRef(0);
+  const tabBarHeight = 58 + (Platform.OS === 'android' ? Math.max(insets.bottom, 10) : insets.bottom);
+
+  const scrollToBottom = useCallback((animated = true) => {
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated });
+    }, 80);
+  }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const kbH = Math.max(0, Math.round(e.endCoordinates?.height ?? 0));
+      setKeyboardHeight(kbH);
+      if (Platform.OS === 'android') {
+        const computeAndroidLift = () => {
+          const osAlreadyResized =
+            unfoldedHeightRef.current > 0 &&
+            layoutHeightRef.current > 0 &&
+            unfoldedHeightRef.current - layoutHeightRef.current > kbH * 0.45;
+          setAndroidKeyboardPad(osAlreadyResized ? 0 : Math.max(0, kbH - tabBarHeight + 8));
+        };
+        computeAndroidLift();
+        if (settleTimer) clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => {
+          computeAndroidLift();
+          scrollRef.current?.scrollToEnd({ animated: true });
+        }, 70);
+      } else {
+        scrollToBottom(true);
+      }
+    });
+
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      setKeyboardHeight(0);
+      setAndroidKeyboardPad(0);
+    });
+
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [tabBarHeight, scrollToBottom]);
+
   const handleSend = () => {
     if (!canSend) return;
     if (isFreeExhausted) {
@@ -444,9 +501,24 @@ export default function QuickAskScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+    <SafeAreaView
+      style={styles.root}
+      edges={['left', 'right']}
+      onLayout={(ev) => {
+        const h = ev.nativeEvent.layout.height;
+        layoutHeightRef.current = h;
+        if (keyboardHeight === 0 && h > 0) {
+          unfoldedHeightRef.current = h;
+        }
+      }}
+    >
       <KeyboardAvoidingView
-        style={styles.root}
+        style={[
+          styles.root,
+          Platform.OS === 'android' && androidKeyboardPad > 0
+            ? { paddingBottom: androidKeyboardPad }
+            : null,
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}
       >
@@ -599,6 +671,12 @@ export default function QuickAskScreen() {
             casioInset > 0 && { paddingBottom: 16 + casioInset },
           ]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          onContentSizeChange={() => {
+            if (keyboardHeight > 0) {
+              scrollRef.current?.scrollToEnd({ animated: true });
+            }
+          }}
           bounces={false}
           alwaysBounceVertical={false}
           overScrollMode="never"
@@ -717,6 +795,7 @@ export default function QuickAskScreen() {
             style={styles.textInput}
             value={text}
             onChangeText={setText}
+            onFocus={() => scrollToBottom(true)}
             placeholder="Nhập đề Toán hoặc chỗ em đang vướng…"
             placeholderTextColor="#8B968F"
             multiline

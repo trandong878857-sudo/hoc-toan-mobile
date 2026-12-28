@@ -1,11 +1,14 @@
 // Trình phát video: MP4/WebM (URL ký hết hạn 3600s) phát bằng expo-video,
 // lỗi phát thì xin URL mới đúng 1 lần rồi phát tiếp từ vị trí cũ;
 // YouTube/Vimeo nhúng bằng WebView.
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { resolveMediaUrl } from '../lib/api';
+
+const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 
 export type VideoPlayerHandle = {
   pauseAndGetTime: () => number;
@@ -38,6 +41,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   const resolved = resolveMediaUrl(url);
   const embed = resolved ? embedUrl(resolved) : null;
   const [source, setSource] = useState<string | null>(embed ? null : resolved);
+  const [speed, setSpeed] = useState<number>(1);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const videoViewRef = useRef<VideoView | null>(null);
   const refreshedRef = useRef(false);
   const playedRef = useRef(false);
   const resumeAtRef = useRef(0);
@@ -46,6 +52,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   if (prevResolved !== resolved) {
     setPrevResolved(resolved);
     setSource(embed ? null : resolved);
+    setLoadError(false);
   }
   useEffect(() => {
     refreshedRef.current = false;
@@ -55,7 +62,18 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
 
   const player = useVideoPlayer(source, (p) => {
     p.timeUpdateEventInterval = 1;
+    p.preservesPitch = true;
+    p.playbackRate = speed;
   });
+
+  useEffect(() => {
+    try {
+      player.preservesPitch = true;
+      player.playbackRate = speed;
+    } catch {
+      // ignore before player ready
+    }
+  }, [player, speed]);
 
   useEffect(() => {
     if (typeof seekToSec === 'number' && Number.isFinite(seekToSec) && seekToSec >= 0) {
@@ -86,18 +104,37 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   useEffect(() => {
     if (!source) return;
     const statusSub = player.addListener('statusChange', ({ status, error }) => {
-      if (status === 'readyToPlay' && resumeAtRef.current > 0) {
-        player.currentTime = resumeAtRef.current;
-        resumeAtRef.current = 0;
-        player.play();
+      if (status === 'readyToPlay') {
+        setLoadError(false);
+        try {
+          player.preservesPitch = true;
+          player.playbackRate = speed;
+        } catch {
+          // ignore
+        }
+        if (resumeAtRef.current > 0) {
+          player.currentTime = resumeAtRef.current;
+          resumeAtRef.current = 0;
+          player.play();
+        }
       }
-      if (status === 'error' && error && !refreshedRef.current && onRefreshUrl) {
-        refreshedRef.current = true;
-        resumeAtRef.current = player.currentTime || 0;
-        void onRefreshUrl().then((fresh) => {
-          const next = resolveMediaUrl(fresh);
-          if (next) setSource(next);
-        });
+      if (status === 'error' && error) {
+        if (!refreshedRef.current && onRefreshUrl) {
+          refreshedRef.current = true;
+          resumeAtRef.current = player.currentTime || 0;
+          void onRefreshUrl()
+            .then((fresh) => {
+              const next = resolveMediaUrl(fresh);
+              if (next) {
+                setSource(next);
+              } else {
+                setLoadError(true);
+              }
+            })
+            .catch(() => setLoadError(true));
+        } else {
+          setLoadError(true);
+        }
       }
     });
     const playingSub = player.addListener('playingChange', ({ isPlaying }) => {
@@ -119,6 +156,36 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, source]);
+
+  const handleCycleSpeed = () => {
+    const idx = PLAYBACK_SPEEDS.indexOf(speed as (typeof PLAYBACK_SPEEDS)[number]);
+    const next = PLAYBACK_SPEEDS[(idx + 1) % PLAYBACK_SPEEDS.length] ?? 1;
+    setSpeed(next);
+  };
+
+  const handleFullscreen = () => {
+    void videoViewRef.current?.enterFullscreen().catch(() => undefined);
+  };
+
+  const handleRetry = () => {
+    setLoadError(false);
+    refreshedRef.current = false;
+    if (onRefreshUrl) {
+      void onRefreshUrl()
+        .then((fresh) => {
+          const next = resolveMediaUrl(fresh) ?? source;
+          if (next) {
+            setSource(next);
+            void player.replaceAsync(next).catch(() => setLoadError(true));
+          }
+        })
+        .catch(() => {
+          if (source) void player.replaceAsync(source).catch(() => setLoadError(true));
+        });
+    } else if (source) {
+      void player.replaceAsync(source).catch(() => setLoadError(true));
+    }
+  };
 
   if (!resolved) {
     return (
@@ -146,19 +213,57 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
     );
   }
   return (
-    <View style={styles.box}>
-      <VideoView
-        player={player}
-        style={styles.fill}
-        nativeControls
-        contentFit="contain"
-        fullscreenOptions={{ enable: true }}
-      />
+    <View style={styles.shell}>
+      <View style={styles.box}>
+        {loadError ? (
+          <View style={styles.errorBox}>
+            <Ionicons name="cloud-offline-outline" size={26} color="#FCA5A5" />
+            <Text style={styles.errorTitle}>Không tải được video lúc này</Text>
+            <Text style={styles.errorSub}>Kiểm tra mạng Wi-Fi / 4G rồi bấm thử tải lại.</Text>
+            <Pressable style={styles.retryBtn} onPress={handleRetry}>
+              <Text style={styles.retryBtnText}>↻ Tải lại video</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <VideoView
+            ref={videoViewRef}
+            player={player}
+            style={styles.fill}
+            nativeControls
+            contentFit="contain"
+            fullscreenOptions={{ enable: true }}
+          />
+        )}
+      </View>
+      <View style={styles.controlBar}>
+        <Pressable
+          style={styles.controlChip}
+          onPress={handleCycleSpeed}
+          accessibilityRole="button"
+          accessibilityLabel="Đổi tốc độ phát video"
+        >
+          <Ionicons name="speedometer-outline" size={14} color="#0B6B4F" />
+          <Text style={styles.controlChipText}>Tốc độ {speed}×</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.controlChip, styles.fullscreenChip]}
+          onPress={handleFullscreen}
+          accessibilityRole="button"
+          accessibilityLabel="Xem toàn màn hình"
+        >
+          <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
+          <Text style={styles.fullscreenChipText}>Toàn màn hình</Text>
+        </Pressable>
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  shell: {
+    width: '100%',
+    gap: 8,
+  },
   box: {
     width: '100%',
     aspectRatio: 16 / 9,
@@ -169,4 +274,66 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { backgroundColor: '#e7ece7', alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: '#5a665e', fontSize: 15 },
+  controlBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  controlChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#E6F4EC',
+    borderWidth: 1,
+    borderColor: '#A9D3BC',
+  },
+  controlChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0B6B4F',
+  },
+  fullscreenChip: {
+    backgroundColor: '#0B6B4F',
+    borderColor: '#0B6B4F',
+  },
+  fullscreenChipText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  errorBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    gap: 6,
+    backgroundColor: '#111827',
+  },
+  errorTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  errorSub: {
+    color: '#CBD5E1',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#0B6B4F',
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
 });
