@@ -9,7 +9,16 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Platform,
+  Pressable,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CasioBottomSheet } from '../components/CasioBottomSheet';
 import { ACCENT } from '../components/PrimaryButton';
@@ -150,6 +159,21 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   useAppStateFocus();
+  useEffect(() => {
+    RNStatusBar.setBarStyle('dark-content', false);
+    if (Platform.OS === 'android') {
+      const legacyBar = RNStatusBar as typeof RNStatusBar & {
+        setBackgroundColor?: (color: string, animated?: boolean) => void;
+        setTranslucent?: (translucent: boolean) => void;
+      };
+      try {
+        legacyBar.setBackgroundColor?.('#F4F5F3', false);
+        legacyBar.setTranslucent?.(false);
+      } catch {
+        // Ignore on Android 15+ edge-to-edge where system bar background is transparent
+      }
+    }
+  }, []);
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>

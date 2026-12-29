@@ -1,8 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
+import { StudentFeedbackButton } from './StudentFeedbackButton';
+import {
+  StudentPlusModal,
+  studentPlusBadgeInfo,
+  useStudentPlusStatus,
+} from './StudentPlusModal';
+import TrangNguyenAvatar from './TrangNguyenAvatar';
 import {
   ACCENT,
   Card,
@@ -15,7 +22,7 @@ import {
   Screen,
   SectionTitle,
   errorMessage,
-} from '../../../components/ui';
+} from './ui';
 import {
   deleteStudentAccount,
   getPushSettings,
@@ -30,22 +37,16 @@ import {
   updatePushSettings,
   type PushSettings,
   type StudentLearningMode,
-} from '../../../lib/api';
-import {
-  StudentPlusModal,
-  studentPlusBadgeInfo,
-  useStudentPlusStatus,
-} from '../../../components/StudentPlusModal';
-import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
-import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
-import { fmtShortVnDate } from '../../../lib/precisionCatalog';
-import { formatGradeLabel } from '../../../lib/formatters';
-import { useAuth } from '../../../lib/auth';
-import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
+} from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { formatGradeLabel } from '../lib/formatters';
+import { fmtShortVnDate } from '../lib/precisionCatalog';
+import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys';
 
-// Tab Hồ sơ: thông tin, lớp của tôi, mã kích hoạt, mật khẩu, nhắc học,
-// đăng xuất và xóa tài khoản. Không giá/mua trên bản native (Apple 3.1.1).
-export default function ProfileScreen({ isStack = false }: { isStack?: boolean } = {}) {
+// Màn Hồ sơ & Cài đặt học sinh (Stack route độc lập /(app)/student-account,
+// mở từ nút Avatar trên mọi tab kể cả khi showToday = false).
+// Tuân thủ Apple 3.1.1 / Google Play: không hiển thị giá tiền, VietQR hay câu bán hàng.
+export function StudentAccountScreen() {
   const { token, student, logout, syncStudent } = useAuth();
   const queryClient = useQueryClient();
   const [plusOpen, setPlusOpen] = useState(false);
@@ -84,10 +85,6 @@ export default function ProfileScreen({ isStack = false }: { isStack?: boolean }
 
   const info = dashboard.data?.student ?? student;
   const classes = myClasses.data?.classes ?? [];
-  // Đã vào lớp rồi thì ẩn nút "Vào lớp bằng mã". Chống nhấp nháy: khi
-  // myClasses còn đang tải (chưa biết có lớp hay chưa) thì chưa hiện nút —
-  // mục "Lớp của tôi" lúc đó cũng đang hiện trạng thái tải nên không lệch;
-  // tránh cảnh nút hiện lên rồi biến mất với em đã có lớp.
   const hasClass = classes.length > 0 || Boolean(info?.className);
   const showJoinClass = !hasClass && !myClasses.isPending;
   const enrolledIds = new Set(enrollments.data?.courseIds ?? []);
@@ -225,7 +222,7 @@ export default function ProfileScreen({ isStack = false }: { isStack?: boolean }
   const push = pushSettings.data;
 
   return (
-    <Screen header={isStack} tab={!isStack} keyboard>
+    <Screen header keyboard>
       {dashboard.isError ? (
         <Card>
           <Text style={styles.deleteError}>{errorMessage(dashboard.error)}</Text>
@@ -240,31 +237,31 @@ export default function ProfileScreen({ isStack = false }: { isStack?: boolean }
           <TrangNguyenAvatar size={64} />
           <View style={styles.identityText}>
             <Text style={styles.name}>{info?.name ?? 'Học sinh'}</Text>
-        {info?.className ? <Text style={styles.meta}>Lớp: {info.className}</Text> : null}
-        {info?.email ? <Text style={styles.meta}>{info.email}</Text> : null}
-        {dashboard.data?.student.schoolName ? (
-          <Text style={styles.meta}>
-            {[dashboard.data.student.schoolName, dashboard.data.student.province]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        ) : null}
-        {plusBadge.kind === 'plus' ? (
-          <View style={styles.plusBadge}>
-            <Text style={styles.plusBadgeText}>{plusBadge.text}</Text>
-          </View>
-        ) : plusBadge.kind === 'upgrade' ? (
-          <Pressable onPress={() => setPlusOpen(true)} style={styles.plusUpgradeBtn}>
-            <Text style={styles.plusUpgradeText}>{plusBadge.text}</Text>
-          </Pressable>
-        ) : null}
+            {info?.className ? <Text style={styles.meta}>Lớp: {info.className}</Text> : null}
+            {info?.email ? <Text style={styles.meta}>{info.email}</Text> : null}
+            {dashboard.data?.student.schoolName ? (
+              <Text style={styles.meta}>
+                {[dashboard.data.student.schoolName, dashboard.data.student.province]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : null}
+            {plusBadge.kind === 'plus' ? (
+              <View style={styles.plusBadge}>
+                <Text style={styles.plusBadgeText}>{plusBadge.text}</Text>
+              </View>
+            ) : plusBadge.kind === 'upgrade' ? (
+              <Pressable onPress={() => setPlusOpen(true)} style={styles.plusUpgradeBtn}>
+                <Text style={styles.plusUpgradeText}>{plusBadge.text}</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       </Card>
 
       <Card>
         <View style={styles.commitHeaderRow}>
-          <Text style={styles.itemTitle}>Lộ trình & Mốc học tập</Text>
+          <Text style={styles.itemTitle}>Lộ trình &amp; Mốc học tập</Text>
           <Pressable
             onPress={() => router.push('/(app)/onboarding?edit=1')}
             style={styles.editCommitBtn}
@@ -310,6 +307,7 @@ export default function ProfileScreen({ isStack = false }: { isStack?: boolean }
           />
         </View>
       </Card>
+
       <SectionTitle>Lớp của tôi</SectionTitle>
       {myClasses.isPending ? (
         <LoadingState />
@@ -318,7 +316,11 @@ export default function ProfileScreen({ isStack = false }: { isStack?: boolean }
       ) : (
         classes.map((item) => (
           <Card key={item.courseId} onPress={() => router.push(`/(app)/course/${item.courseId}`)}>
-            <Text style={styles.itemTitle}>{typeof item.title === 'string' ? formatInlineTexForNativeText(item.title) : item.title}</Text>
+            <Text style={styles.itemTitle}>
+              {typeof item.title === 'string'
+                ? formatInlineTexForNativeText(item.title)
+                : item.title}
+            </Text>
             <Text style={styles.meta}>
               {[
                 formatGradeLabel(item.grade),
@@ -621,3 +623,5 @@ const styles = StyleSheet.create({
   },
   plusUpgradeText: { fontSize: 12.5, fontWeight: '800', color: ACCENT },
 });
+
+export default StudentAccountScreen;

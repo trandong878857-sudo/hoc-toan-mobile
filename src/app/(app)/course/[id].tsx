@@ -130,10 +130,8 @@ export default function CourseDetailScreen() {
   const sortedLessons = [...lessons].sort((a, b) => a.position - b.position);
   const showCourse2TierStudyBtn =
     !locked &&
-    sortedLessons.length > 0 &&
-    (productKind === 'course_2tier' ||
-      (productKind === undefined &&
-        !/10\+10|2\+2|gói khởi động|tổ hợp.*đề|vé học|vé thử|thi thử 7 ngày/i.test(info.title)));
+    (commercialDetail.data?.hasFourStepContent === true ||
+      course.data.hasFourStepContent === true);
 
   // Trạng thái từng nút: đã đạt tốt (>= 80% điểm luyện tốt nhất) = xanh đặc
   // dấu tích; bài hiện tại = bài đầu tiên chưa đạt, nổi bật; còn lại xám.

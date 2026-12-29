@@ -4,7 +4,8 @@ import {
   formatInlineTexForNativeText,
 } from '../../../components/MobileInlineMathTitle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -17,6 +18,7 @@ import {
   Platform,
   Pressable,
   Share,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -27,6 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
+import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
 import { ACCENT, LoadingState, errorMessage } from '../../../components/ui';
 import {
   deleteVideoComment,
@@ -462,7 +465,30 @@ export default function VideosScreen() {
   useFocusEffect(
     useCallback(() => {
       setIsFocused(true);
-      return () => setIsFocused(false);
+      const legacyBar = RNStatusBar as typeof RNStatusBar & {
+        setBackgroundColor?: (color: string, animated?: boolean) => void;
+        setTranslucent?: (translucent: boolean) => void;
+      };
+      RNStatusBar.setBarStyle('light-content', true);
+      if (Platform.OS === 'android') {
+        try {
+          legacyBar.setBackgroundColor?.('#000000', true);
+          legacyBar.setTranslucent?.(false);
+        } catch {
+          // Ignore on Android 15+ edge-to-edge where backgroundColor is managed by system bar
+        }
+      }
+      return () => {
+        setIsFocused(false);
+        RNStatusBar.setBarStyle('dark-content', true);
+        if (Platform.OS === 'android') {
+          try {
+            legacyBar.setBackgroundColor?.('#F4F5F3', true);
+          } catch {
+            // ignore
+          }
+        }
+      };
     }, []),
   );
   const queryClient = useQueryClient();
@@ -663,6 +689,7 @@ export default function VideosScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
+      {isFocused ? <ExpoStatusBar style="light" /> : null}
       {/* Thanh chuyển nhanh tối giản ở mép trên (vừa khít 1 hàng 360px) */}
       <View style={styles.topBar}>
         <View style={styles.catTabs}>
@@ -677,7 +704,7 @@ export default function VideosScreen() {
               numberOfLines={1}
               style={[styles.catTabText, category === 'calculator' && styles.catTabTextActive]}
             >
-              Máy tính cầm tay
+              Máy tính
             </Text>
           </Pressable>
           <Pressable
@@ -691,24 +718,35 @@ export default function VideosScreen() {
               numberOfLines={1}
               style={[styles.catTabText, category === 'lesson' && styles.catTabTextActive]}
             >
-              Bài giảng &amp; Chữa bài
+              Bài giảng
             </Text>
           </Pressable>
         </View>
-        <Pressable
-          onPress={() => {
-            setSavedOnly((v) => !v);
-            resetFeedPosition();
-          }}
-          style={[styles.savedChip, savedOnly && styles.savedChipActive]}
-        >
-          <Text
-            numberOfLines={1}
-            style={[styles.savedChipText, savedOnly && styles.savedChipTextActive]}
+        <View style={styles.topRightGroup}>
+          <Pressable
+            onPress={() => {
+              setSavedOnly((v) => !v);
+              resetFeedPosition();
+            }}
+            style={[styles.savedChip, savedOnly && styles.savedChipActive]}
           >
-            🔖 {savedOnly ? 'Đã lưu' : 'Lưu'}
-          </Text>
-        </Pressable>
+            <Text
+              numberOfLines={1}
+              style={[styles.savedChipText, savedOnly && styles.savedChipTextActive]}
+            >
+              🔖 {savedOnly ? 'Đã lưu' : 'Lưu'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/(app)/student-account')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Hồ sơ và Cài đặt"
+            style={styles.topAvatarBtn}
+          >
+            <TrangNguyenAvatar size={26} />
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.stageContainer} onLayout={onStageLayout}>
@@ -852,6 +890,23 @@ const styles = StyleSheet.create({
   },
   catTabTextActive: {
     color: '#0F172A',
+  },
+  topRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  topAvatarBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   savedChip: {
     paddingHorizontal: 8,

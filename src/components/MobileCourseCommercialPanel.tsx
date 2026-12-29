@@ -208,7 +208,7 @@ export function MobileCourseCommercialPanel({
           <Text style={styles.sub}>
             Học trọn quy trình 4 bước chuẩn SGK Kết nối tri thức: Video phân cảnh · Phiếu công thức PDF 1 trang · Chốt lý thuyết · Bài tập SGK &amp; đổi số 1–1.
           </Text>
-          {tripwirePass.linkedCourseId ? (
+          {tripwirePass.linkedCourseId && tripwirePass.linkedHasFourStepContent !== false ? (
             <View style={{ marginTop: 6 }}>
               <PrimaryButton
                 title="📖 Vào Phòng học 4 bước (Video · PDF · Bài tập SGK)"
@@ -217,7 +217,7 @@ export function MobileCourseCommercialPanel({
             </View>
           ) : (
             <Text style={styles.empty}>
-              Phòng học 4 bước SGK {sgkGradeText} đang được nạp cho tài khoản của em.
+              Khóa học này chưa có bài học 4 bước cho {sgkGradeText}.
             </Text>
           )}
         </Card>

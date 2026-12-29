@@ -68,7 +68,13 @@ export default function CourseLessonStudyScreen() {
             contextLabel: prefill.contextLabel,
           });
         }}
-        onBack={() => router.back()}
+        onBack={() => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace('/(app)/(tabs)/courses');
+          }
+        }}
       />
     </SafeAreaView>
   );

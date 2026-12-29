@@ -571,6 +571,7 @@ export type WorkspaceCourse = {
   teacherName: string;
   productKind?: 'tripwire_pack' | 'exam_pack' | 'course_2tier';
   targetSegment?: string;
+  hasFourStepContent?: boolean;
 };
 
 export type WorkspaceResponse = {
@@ -619,6 +620,7 @@ export type CourseDetailResponse = {
   requiresActivation: boolean;
   paymentInstructions: string;
   bankConfigured: boolean;
+  hasFourStepContent?: boolean;
   lessons: CourseLesson[];
   quizAttempts: { lessonId: number; score: number; total: number; createdAt: string }[];
 };

@@ -423,6 +423,25 @@ export function LessonStudyPlayerMobile({
   const s3 = room.step3Exercises;
   const s4 = room.step4Summary;
   const hasLessons = (room.syllabus?.length ?? 0) > 0;
+  const isEmptyRoom =
+    room.empty === true || room.hasFourStepContent === false || !hasLessons;
+
+  if (isEmptyRoom) {
+    return (
+      <View style={styles.centerBox}>
+        <Text style={styles.titleText}>Khóa học này chưa có bài học 4 bước</Text>
+        <Text style={[styles.mutedText, { textAlign: "center" }]}>
+          Nội dung bài học 4 bước hiện chưa sẵn sàng cho khóa học này. Em hãy quay lại danh sách khóa học để chọn bài luyện phù hợp.
+        </Text>
+        {onBack ? (
+          <Pressable style={styles.primaryBtn} onPress={onBack}>
+            <Text style={styles.primaryBtnText}>Quay lại danh sách khóa học</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
+
   const hasStudyContent =
     hasLessons &&
     (Boolean(s1?.hasVideo) ||
@@ -747,54 +766,61 @@ export function LessonStudyPlayerMobile({
           </View>
 
           <View style={effectiveLessonCompleted ? styles.masteryBadgeDone : styles.masteryBadge}>
-            <Text style={styles.masteryBadgeText}>
-              {!hasLessons
-                ? "Chưa có bài học"
-                : effectiveLessonCompleted
-                  ? `✓ Đạt ${effectiveMasteryPct}%`
-                  : `Vững ${effectiveMasteryPct}%`}
+            <Text
+              style={[
+                styles.masteryBadgeText,
+                effectiveLessonCompleted && styles.whiteText,
+              ]}
+            >
+              {effectiveLessonCompleted
+                ? `✓ Đạt ${effectiveMasteryPct}%`
+                : `Vững ${effectiveMasteryPct}%`}
             </Text>
           </View>
         </View>
       </View>
 
-      {/* 4-STEP BAR */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
-        <View style={styles.rowWrap}>
-          {(
-            [
-              { step: 1, title: "1. Video & PDF", done: Boolean(s1?.videoCompleted) },
-              { step: 2, title: "2. Chốt lý thuyết", done: Boolean(s2?.passed) },
-              {
-                step: 3,
-                title: `3. Bài tập (${s3?.solvedCount ?? 0}/${s3?.totalCount ?? 0})`,
-                done:
-                  Number(s3?.totalCount ?? 0) > 0 &&
-                  Number(s3?.solvedCount ?? 0) >= Math.ceil(Number(s3.totalCount) * 0.7),
-              },
-              { step: 4, title: "4. Tổng kết", done: effectiveLessonCompleted },
-            ] as const
-          ).map((st) => (
-            <Pressable
-              key={st.step}
+      {/* 4-STEP BAR: cuộn ngang không wrap để chip Bước 4 hiển thị trọn vẹn trên 360dp/390dp/SM-T531 */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.stepBarScroll}
+        contentContainerStyle={styles.stepBarContent}
+      >
+        {(
+          [
+            { step: 1, title: "1. Video & PDF", done: Boolean(s1?.videoCompleted) },
+            { step: 2, title: "2. Chốt lý thuyết", done: Boolean(s2?.passed) },
+            {
+              step: 3,
+              title: `3. Bài tập (${s3?.solvedCount ?? 0}/${s3?.totalCount ?? 0})`,
+              done:
+                Number(s3?.totalCount ?? 0) > 0 &&
+                Number(s3?.solvedCount ?? 0) >= Math.ceil(Number(s3.totalCount) * 0.7),
+            },
+            { step: 4, title: "4. Tổng kết", done: effectiveLessonCompleted },
+          ] as const
+        ).map((st) => (
+          <Pressable
+            key={st.step}
+            style={[
+              styles.stepChip,
+              activeStep === st.step && styles.stepChipActive,
+            ]}
+            onPress={() => setActiveStep(st.step)}
+          >
+            <Text
+              numberOfLines={1}
               style={[
-                styles.stepChip,
-                activeStep === st.step && styles.stepChipActive,
+                styles.stepChipText,
+                activeStep === st.step && styles.whiteText,
               ]}
-              onPress={() => setActiveStep(st.step)}
             >
-              <Text
-                style={[
-                  styles.stepChipText,
-                  activeStep === st.step && styles.whiteText,
-                ]}
-              >
-                {st.done ? "✓ " : ""}
-                {st.title}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+              {st.done ? "✓ " : ""}
+              {st.title}
+            </Text>
+          </Pressable>
+        ))}
       </ScrollView>
 
       {/* STEP 1: VIDEO PHÂN CẢNH + PHIẾU PDF 1 TRANG */}
@@ -846,35 +872,39 @@ export function LessonStudyPlayerMobile({
           {(s1?.sceneTimeline?.length ?? 0) > 0 && (
             <View style={{ gap: 6 }}>
               <Text style={styles.boldText}>🎬 Mốc phân cảnh bài giảng:</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={styles.rowWrap}>
-                  {s1.sceneTimeline.map((sc: any) => (
-                    <Pressable
-                      key={sc.scene}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalRowContent}
+              >
+                {s1.sceneTimeline.map((sc: any) => (
+                  <Pressable
+                    key={sc.scene}
+                    style={[
+                      styles.smallBtn,
+                      { flexShrink: 0 },
+                      currentSec >= sc.startSec &&
+                        currentSec < sc.endSec &&
+                        styles.brandActiveBtn,
+                    ]}
+                    onPress={() => {
+                      setSeekToSec(Number(sc.startSec));
+                      setCurrentSec(Number(sc.startSec));
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
                       style={[
-                        styles.smallBtn,
+                        styles.smallBtnText,
                         currentSec >= sc.startSec &&
                           currentSec < sc.endSec &&
-                          styles.brandActiveBtn,
+                          styles.whiteText,
                       ]}
-                      onPress={() => {
-                        setSeekToSec(Number(sc.startSec));
-                        setCurrentSec(Number(sc.startSec));
-                      }}
                     >
-                      <Text
-                        style={[
-                          styles.smallBtnText,
-                          currentSec >= sc.startSec &&
-                            currentSec < sc.endSec &&
-                            styles.whiteText,
-                        ]}
-                      >
-                        {formatClock(sc.startSec)} · {sc.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                      {formatClock(sc.startSec)} · {sc.label}
+                    </Text>
+                  </Pressable>
+                ))}
               </ScrollView>
             </View>
           )}
@@ -989,23 +1019,28 @@ export function LessonStudyPlayerMobile({
             ✍️ Khay Bài Tập {tier === "sbt" ? "Sách Bài Tập" : "SGK KNTT"}
           </Text>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.rowWrap}>
-              {exercises.map((item: any) => {
-                const isCur = Number(activeEx?.questionId) === Number(item.questionId);
-                return (
-                  <Pressable
-                    key={item.questionId}
-                    style={[styles.smallBtn, isCur && styles.brandActiveBtn]}
-                    onPress={() => setActiveQuestionId(Number(item.questionId))}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalRowContent}
+          >
+            {exercises.map((item: any) => {
+              const isCur = Number(activeEx?.questionId) === Number(item.questionId);
+              return (
+                <Pressable
+                  key={item.questionId}
+                  style={[styles.smallBtn, { flexShrink: 0 }, isCur && styles.brandActiveBtn]}
+                  onPress={() => setActiveQuestionId(Number(item.questionId))}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.smallBtnText, isCur && styles.whiteText]}
                   >
-                    <Text style={[styles.smallBtnText, isCur && styles.whiteText]}>
-                      {item.sgkBadge.split("·")[0].trim()}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                    {item.sgkBadge.split("·")[0].trim()}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
 
           {activeEx ? (
@@ -1189,16 +1224,30 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   masteryBadgeText: { color: "#065F46", fontWeight: "800", fontSize: 12.5 },
+  stepBarScroll: { flexGrow: 0, width: "100%" },
+  stepBarContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingRight: 20,
+  },
+  horizontalRowContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingRight: 16,
+  },
   stepChip: {
+    flexShrink: 0,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#CBD5E1",
     borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
   },
   stepChipActive: { backgroundColor: "#0B6B4F", borderColor: "#0B6B4F" },
-  stepChipText: { color: "#0F172A", fontWeight: "700", fontSize: 13 },
+  stepChipText: { color: "#0F172A", fontWeight: "700", fontSize: 12.5 },
   videoBox: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#0F172A", borderRadius: 14, overflow: "hidden" },
   videoFallbackBox: {
     width: "100%",

@@ -142,6 +142,7 @@ export type MobileTripwirePassInfo = {
   linkedCourseTitle?: string;
   linkedProductKind?: 'tripwire_pack' | 'exam_pack' | 'course_2tier' | null;
   linkedTargetSegment?: string;
+  linkedHasFourStepContent?: boolean;
   studentGrade: '10' | '11' | '12';
 };
 
@@ -150,6 +151,7 @@ export type MobileCourseCommercialDetail = {
   title: string;
   productKind: 'tripwire_pack' | 'exam_pack' | 'course_2tier';
   targetSegment?: string;
+  hasFourStepContent?: boolean;
   enrolled: boolean;
   enrolledTier: 'basic' | 'advanced' | null;
   tripwirePass?: MobileTripwirePassInfo | null;

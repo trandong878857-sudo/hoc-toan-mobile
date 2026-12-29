@@ -17,8 +17,9 @@ export default function AppGroupLayout() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
-        name="profile"
+        name="student-account"
         options={{
+          headerShown: true,
           title: 'Hồ sơ & Cài đặt',
           headerLeft: () => (
             <Pressable
@@ -26,7 +27,7 @@ export default function AppGroupLayout() {
                 if (router.canGoBack()) {
                   router.back();
                 } else {
-                  router.replace('/(app)/(tabs)');
+                  router.replace('/(app)/(tabs)/courses');
                 }
               }}
               hitSlop={10}

@@ -12,8 +12,8 @@ import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 function ProfileAvatarButton() {
   return (
     <Pressable
-      onPress={() => router.push('/(app)/profile')}
-      hitSlop={10}
+      onPress={() => router.push('/(app)/student-account')}
+      hitSlop={{ top: 8, bottom: 8, left: 6, right: 10 }}
       accessibilityRole="button"
       accessibilityLabel="Hồ sơ và Cài đặt"
       style={styles.avatarBtn}
@@ -26,7 +26,7 @@ function ProfileAvatarButton() {
 }
 
 // 5 TAB ĐÁY cho Học sinh: "Hôm nay" · "Hỏi liền" · "Video" · "Trên lớp" · "Ôn tập".
-// Hồ sơ & Cài đặt/Plus/Nhắc học nằm ở nút Avatar tròn góc phải header.
+// Hồ sơ & Cài đặt/Plus/Nhắc học nằm ở nút Avatar tròn góc phải header -> Stack /(app)/student-account.
 export default function TabsLayout() {
   const { token, student } = useAuth();
   const insets = useSafeAreaInsets();
@@ -66,6 +66,8 @@ export default function TabsLayout() {
         },
         headerStyle: { backgroundColor: '#F4F5F3' },
         headerTitleStyle: { fontWeight: '800', color: '#141917' },
+        headerTitleContainerStyle: { marginRight: 16 },
+        headerRightContainerStyle: { paddingLeft: 8, paddingRight: 12 },
         headerRight: () => <ProfileAvatarButton />,
       }}
     >
@@ -144,38 +146,14 @@ export default function TabsLayout() {
           ),
         }}
       />
-
-      {/* Giữ route Hồ sơ hợp lệ khi mở từ Avatar, không chiếm chỗ thanh tab đáy */}
-      <Tabs.Screen
-        name="profile"
-        options={{
-          href: null,
-          title: 'Hồ sơ & Cài đặt',
-          headerRight: () => null,
-          headerLeft: () => (
-            <Pressable
-              onPress={() => {
-                if (router.canGoBack()) {
-                  router.back();
-                } else {
-                  router.replace('/(app)/(tabs)');
-                }
-              }}
-              hitSlop={10}
-              style={styles.backBtn}
-            >
-              <Ionicons name="arrow-back" size={22} color={ACCENT} />
-            </Pressable>
-          ),
-        }}
-      />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
   avatarBtn: {
-    marginRight: 14,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
   },
   avatarRing: {
     width: 34,
@@ -187,9 +165,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-  },
-  backBtn: {
-    marginLeft: 14,
-    padding: 4,
   },
 });
