@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  FlatList,
   Linking,
   Modal,
   Pressable,
@@ -26,15 +28,17 @@ import {
 } from '../../components/ui';
 import {
   deleteSolutionVideo,
-  listSolutionVideosTeacher,
+  queryVideoCatalogMobile,
   resolveMediaUrl,
   saveSolutionVideo,
+  toSolutionVideoFromCatalogItem,
   type SolutionVideo,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
 type VideoViewMode = 'row' | 'grid';
 const VIEW_KEY = 'ht-mobile-videos-view-mode';
+const PAGE_SIZE = 30;
 
 const KIND_LABELS: Record<SolutionVideo['kind'], string> = {
   lesson: 'Bài giảng SGK',
@@ -49,7 +53,8 @@ export default function TeacherVideosMobileScreen() {
   const creds = teacherAuth?.creds ?? {};
 
   const [viewMode, setViewMode] = useState<VideoViewMode>('row');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | SolutionVideo['kind']>('all');
   const [gradeFilter, setGradeFilter] = useState<'all' | '10' | '11' | '12'>('all');
 
@@ -69,16 +74,42 @@ export default function TeacherVideosMobileScreen() {
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 260);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const changeView = (next: VideoViewMode) => {
     setViewMode(next);
     void AsyncStorage.setItem(VIEW_KEY, next).catch(() => undefined);
   };
 
-  const videosQuery = useQuery({
-    queryKey: ['mobile-teacher-videos', teacherAuth?.kind],
-    queryFn: ({ signal }) => listSolutionVideosTeacher(creds.teacherToken, signal),
+  const videosQuery = useInfiniteQuery({
+    queryKey: ['mobile-teacher-videos-k7', teacherAuth?.kind, creds.teacherToken ?? '', kindFilter, gradeFilter, debouncedSearch],
+    queryFn: ({ pageParam, signal }) =>
+      queryVideoCatalogMobile(
+        {
+          page: pageParam,
+          limit: PAGE_SIZE,
+          kind: kindFilter,
+          grade: gradeFilter,
+          q: debouncedSearch || undefined,
+          teacherToken: creds.teacherToken,
+        },
+        signal,
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     enabled: Boolean(teacherAuth),
+    staleTime: 30_000,
   });
+
+  const invalidateVideos = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['mobile-teacher-videos-k7'] }),
+      queryClient.invalidateQueries({ queryKey: ['mobile-teacher-videos'] }),
+    ]);
+  };
 
   const saveMut = useMutation({
     mutationFn: () =>
@@ -93,7 +124,7 @@ export default function TeacherVideosMobileScreen() {
       }),
     onSuccess: async () => {
       setEditing(null);
-      await queryClient.invalidateQueries({ queryKey: ['mobile-teacher-videos'] });
+      await invalidateVideos();
       Alert.alert('Đã lưu video', 'Kho video đã được cập nhật.');
     },
     onError: (err) => Alert.alert('Không lưu được video', errorMessage(err)),
@@ -102,7 +133,7 @@ export default function TeacherVideosMobileScreen() {
   const deleteMut = useMutation({
     mutationFn: (id: number) => deleteSolutionVideo(creds, id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['mobile-teacher-videos'] });
+      await invalidateVideos();
     },
     onError: (err) => Alert.alert('Không xóa được video', errorMessage(err)),
   });
@@ -135,20 +166,22 @@ export default function TeacherVideosMobileScreen() {
     ]);
   };
 
-  const allVideos = videosQuery.data?.videos ?? [];
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return allVideos.filter((v) => {
-      if (kindFilter !== 'all' && v.kind !== kindFilter) return false;
-      if (gradeFilter !== 'all' && !(v.grade ?? '').includes(gradeFilter)) return false;
-      if (q) {
-        const hay = `${v.title} ${v.lessonTitle ?? ''} ${v.track ?? ''} #${v.id} ${v.bankQuestionId ?? ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+  const videos = useMemo(() => {
+    const seen = new Set<number>();
+    const out: SolutionVideo[] = [];
+    for (const p of videosQuery.data?.pages ?? []) {
+      for (const item of p.items) {
+        if (item.cardKind !== 'solution_video') continue;
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        out.push(toSolutionVideoFromCatalogItem(item));
       }
-      return true;
-    });
-  }, [allVideos, search, kindFilter, gradeFilter]);
+    }
+    return out;
+  }, [videosQuery.data?.pages]);
+
+  const totalInScope = videosQuery.data?.pages[0]?.totalCardsInScope ?? 0;
+  const totalFiltered = videosQuery.data?.pages[0]?.totalFiltered ?? videos.length;
 
   if (!teacherAuth) {
     return (
@@ -159,119 +192,148 @@ export default function TeacherVideosMobileScreen() {
   }
 
   return (
-    <Screen
-      header
-      refreshing={videosQuery.isRefetching}
-      onRefresh={() => {
-        void videosQuery.refetch();
-      }}
-    >
-      <View style={styles.topBar}>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          <Chip label="☰ Hàng ngang" active={viewMode === 'row'} onPress={() => changeView('row')} />
-          <Chip label="⊞ Ô lưới" active={viewMode === 'grid'} onPress={() => changeView('grid')} />
+    <Screen header scroll={false}>
+      <View style={styles.headerBlock}>
+        <View style={styles.topBar}>
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            <Chip label="☰ Hàng ngang" active={viewMode === 'row'} onPress={() => changeView('row')} />
+            <Chip label="⊞ Ô lưới" active={viewMode === 'grid'} onPress={() => changeView('grid')} />
+          </View>
+          <Chip label="＋ Thêm video" active onPress={() => openEditor()} />
         </View>
-        <Chip label="＋ Thêm video" active onPress={() => openEditor()} />
+
+        <TextInput
+          value={searchInput}
+          onChangeText={setSearchInput}
+          placeholder={`Tìm trong ${totalInScope > 0 ? totalInScope.toLocaleString('vi-VN') : 'kho'} video (tên bài, #ID, mã câu)…`}
+          placeholderTextColor="#9aa39c"
+          style={styles.search}
+        />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.chipRow}>
+            <Chip label="Tất cả loại" active={kindFilter === 'all'} onPress={() => setKindFilter('all')} />
+            {(['lesson', 'solution', 'exam_prep', 'vact'] as const).map((k) => (
+              <Chip
+                key={k}
+                label={KIND_LABELS[k]}
+                active={kindFilter === k}
+                onPress={() => setKindFilter(k)}
+              />
+            ))}
+          </View>
+        </ScrollView>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.chipRow}>
+            {(['all', '10', '11', '12'] as const).map((g) => (
+              <Chip
+                key={g}
+                label={g === 'all' ? 'Mọi khối' : `Khối ${g}`}
+                active={gradeFilter === g}
+                onPress={() => setGradeFilter(g)}
+              />
+            ))}
+          </View>
+        </ScrollView>
       </View>
 
-      <TextInput
-        value={search}
-        onChangeText={setSearch}
-        placeholder={`Tìm trong ${allVideos.length} video (tên bài, mã #ID, mã câu)…`}
-        placeholderTextColor="#9aa39c"
-        style={styles.search}
-      />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.chipRow}>
-          <Chip label="Tất cả loại" active={kindFilter === 'all'} onPress={() => setKindFilter('all')} />
-          {(['lesson', 'solution', 'exam_prep', 'vact'] as const).map((k) => (
-            <Chip
-              key={k}
-              label={KIND_LABELS[k]}
-              active={kindFilter === k}
-              onPress={() => setKindFilter(k)}
-            />
-          ))}
-        </View>
-      </ScrollView>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.chipRow}>
-          {(['all', '10', '11', '12'] as const).map((g) => (
-            <Chip
-              key={g}
-              label={g === 'all' ? 'Mọi khối' : `Khối ${g}`}
-              active={gradeFilter === g}
-              onPress={() => setGradeFilter(g)}
-            />
-          ))}
-        </View>
-      </ScrollView>
-
       {videosQuery.isPending ? (
-        <LoadingState />
+        <View style={styles.stateWrap}>
+          <LoadingState />
+        </View>
       ) : videosQuery.isError ? (
-        <ErrorState message={errorMessage(videosQuery.error)} onRetry={() => void videosQuery.refetch()} />
-      ) : filtered.length === 0 ? (
-        <EmptyState message="Không có video khớp bộ lọc hiện tại." />
-      ) : viewMode === 'row' ? (
-        <View style={{ gap: 6 }}>
-          {filtered.map((v) => (
-            <View key={v.id} style={styles.compactRow}>
-              <Pressable style={{ flex: 1, gap: 2 }} onPress={() => openPreview(v)}>
-                <Text style={styles.rowTitle} numberOfLines={1}>
-                  🎬 #{v.id} · {v.title}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {[
-                    KIND_LABELS[v.kind] ?? v.kind,
-                    v.grade ? `K${v.grade}` : null,
-                    v.bankQuestionId ? `Câu #${v.bankQuestionId}` : null,
-                    v.visibility === 'private' ? '🔒 Riêng tư' : 'Công khai',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              </Pressable>
-              <Pressable style={styles.miniAct} onPress={() => openPreview(v)}>
-                <Text style={styles.miniActText}>Phát</Text>
-              </Pressable>
-              <Pressable style={styles.miniAct} onPress={() => openEditor(v)}>
-                <Text style={styles.miniActText}>Sửa</Text>
-              </Pressable>
-              <Pressable style={styles.miniDanger} onPress={() => confirmDelete(v)}>
-                <Text style={styles.miniDangerText}>Xóa</Text>
-              </Pressable>
-            </View>
-          ))}
+        <View style={styles.stateWrap}>
+          <ErrorState message={errorMessage(videosQuery.error)} onRetry={() => void videosQuery.refetch()} />
         </View>
       ) : (
-        <View style={styles.gridWrap}>
-          {filtered.map((v) => (
-            <View key={v.id} style={styles.gridCol}>
-              <Card onPress={() => openPreview(v)}>
-                <Text style={styles.gridBadge}>
-                  #{v.id} · {KIND_LABELS[v.kind] ?? v.kind}
-                </Text>
-                <Text style={styles.rowTitle} numberOfLines={2}>
-                  {v.title}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {v.bankQuestionId ? `Gắn Câu #${v.bankQuestionId}` : v.lessonTitle ?? 'Chưa gắn câu'}
-                </Text>
-                <View style={styles.gridActions}>
-                  <Pressable onPress={() => openEditor(v)}>
-                    <Text style={styles.miniActText}>Sửa</Text>
-                  </Pressable>
-                  <Pressable onPress={() => confirmDelete(v)}>
-                    <Text style={styles.miniDangerText}>Xóa</Text>
-                  </Pressable>
-                </View>
-              </Card>
-            </View>
-          ))}
-        </View>
+        <FlatList
+          key={viewMode}
+          data={videos}
+          numColumns={viewMode === 'grid' ? 2 : 1}
+          columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
+          keyExtractor={(v) => String(v.id)}
+          refreshing={videosQuery.isRefetching && !videosQuery.isFetchingNextPage}
+          onRefresh={() => void videosQuery.refetch()}
+          contentContainerStyle={styles.listContent}
+          initialNumToRender={12}
+          maxToRenderPerBatch={12}
+          windowSize={5}
+          removeClippedSubviews
+          onEndReachedThreshold={0.35}
+          onEndReached={() => {
+            if (videosQuery.hasNextPage && !videosQuery.isFetchingNextPage) {
+              void videosQuery.fetchNextPage();
+            }
+          }}
+          ListEmptyComponent={<EmptyState message="Không có video khớp bộ lọc hiện tại." />}
+          ListFooterComponent={
+            videosQuery.hasNextPage ? (
+              <View style={{ paddingVertical: 10 }}>
+                {videosQuery.isFetchingNextPage ? (
+                  <ActivityIndicator color={ACCENT} />
+                ) : (
+                  <PrimaryButton
+                    title={`Tải thêm video (${videos.length}/${totalFiltered})`}
+                    onPress={() => void videosQuery.fetchNextPage()}
+                  />
+                )}
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item: v }) =>
+            viewMode === 'row' ? (
+              <View style={styles.compactRow}>
+                <Pressable style={{ flex: 1, gap: 2 }} onPress={() => openPreview(v)}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    🎬 #{v.id} · {v.title}
+                  </Text>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    {[
+                      KIND_LABELS[v.kind] ?? v.kind,
+                      v.grade ? `K${v.grade}` : null,
+                      v.bankQuestionId ? `Câu #${v.bankQuestionId}` : null,
+                      v.visibility === 'private' ? '🔒 Riêng tư' : 'Công khai',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </Pressable>
+                <Pressable style={styles.miniAct} onPress={() => openPreview(v)}>
+                  <Text style={styles.miniActText}>Phát</Text>
+                </Pressable>
+                <Pressable style={styles.miniAct} onPress={() => openEditor(v)}>
+                  <Text style={styles.miniActText}>Sửa</Text>
+                </Pressable>
+                <Pressable style={styles.miniDanger} onPress={() => confirmDelete(v)}>
+                  <Text style={styles.miniDangerText}>Xóa</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.gridCol}>
+                <Card onPress={() => openPreview(v)}>
+                  <Text style={styles.gridBadge}>
+                    #{v.id} · {KIND_LABELS[v.kind] ?? v.kind}
+                  </Text>
+                  <Text style={styles.rowTitle} numberOfLines={2}>
+                    {v.title}
+                  </Text>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    {v.bankQuestionId ? `Gắn Câu #${v.bankQuestionId}` : v.lessonTitle ?? 'Chưa gắn câu'}
+                  </Text>
+                  <View style={styles.gridActions}>
+                    <Pressable onPress={() => openEditor(v)}>
+                      <Text style={styles.miniActText}>Sửa</Text>
+                    </Pressable>
+                    <Pressable onPress={() => confirmDelete(v)}>
+                      <Text style={styles.miniDangerText}>Xóa</Text>
+                    </Pressable>
+                  </View>
+                </Card>
+              </View>
+            )
+          }
+        />
       )}
 
       <Modal visible={Boolean(editing)} animationType="slide" onRequestClose={() => setEditing(null)}>
@@ -339,6 +401,22 @@ export default function TeacherVideosMobileScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerBlock: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  stateWrap: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 20,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 28,
+    gap: 6,
+  },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -386,8 +464,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   miniDangerText: { fontSize: 12, fontWeight: '700', color: '#c0392b' },
-  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  gridCol: { width: '48%' },
+  gridRow: { justifyContent: 'space-between', gap: 10 },
+  gridCol: { flex: 1, maxWidth: '48.5%' },
   gridBadge: { fontSize: 11, fontWeight: '800', color: ACCENT },
   gridActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   modalWrap: { flex: 1, backgroundColor: '#F4F5F3', padding: 16, paddingTop: 48, gap: 12 },

@@ -1068,6 +1068,102 @@ export async function listSolutionVideos(
   return callAction('listSolutionVideos', {}, { retryOnNetworkError: true, signal });
 }
 
+export type VideoCatalogItemMobile = {
+  cardKey: string;
+  cardKind: 'solution_video' | 'course_lesson' | 'casio_twin';
+  id: number;
+  title: string;
+  kind: 'solution' | 'lesson' | 'casio' | 'exam_prep' | 'vact';
+  grade: '10' | '11' | '12' | 'unassigned';
+  gradeLabel: string;
+  chapterTitle: string;
+  lessonId: number | null;
+  lessonTitle: string | null;
+  courseId: number | null;
+  courseTitle: string | null;
+  examTrack: string;
+  track: string;
+  durationSec: number | null;
+  visibility: 'public' | 'private';
+  accessBadge: string;
+  locked: boolean;
+  streamUrl: string | null;
+  summary: string;
+  questionTex: string;
+  bankQuestionId: number | null;
+  questionCode: string | null;
+  likeCount: number;
+  watched: boolean;
+  completed: boolean;
+  saved: boolean;
+  liked: boolean;
+  ownerId: number;
+  canEdit: boolean;
+  createdAt: string;
+};
+
+export type VideoCatalogQueryResponseMobile = {
+  items: VideoCatalogItemMobile[];
+  totalFiltered: number;
+  totalCardsInScope: number;
+  totalClipsInScope: number;
+  publicCardCount: number;
+  publicClipCount: number;
+  privateCardCount: number;
+  isStaffFullCatalog: boolean;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+};
+
+export function toSolutionVideoFromCatalogItem(item: VideoCatalogItemMobile): SolutionVideo {
+  return {
+    id: item.id,
+    title: item.title,
+    kind: item.kind === 'casio' ? 'solution' : item.kind,
+    track: item.track || item.gradeLabel || '',
+    summary: item.summary ?? '',
+    questionTex: item.questionTex ?? '',
+    lessonId: item.lessonId,
+    grade: item.grade === 'unassigned' ? null : item.grade,
+    lessonTitle: item.lessonTitle,
+    visibility: item.visibility,
+    bankQuestionId: item.bankQuestionId,
+    url: item.streamUrl,
+    likeCount: item.likeCount ?? 0,
+    createdAt: item.createdAt,
+  };
+}
+
+export async function queryVideoCatalogMobile(
+  input: {
+    page?: number;
+    limit?: number;
+    videoId?: number;
+    kind?: 'all' | 'solution' | 'lesson' | 'casio' | 'exam_prep' | 'vact';
+    grade?: 'all' | '10' | '11' | '12' | 'unassigned';
+    visibilityScope?: 'all' | 'public' | 'private';
+    q?: string;
+    sortBy?: 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'duration_asc' | 'duration_desc' | 'syllabus_order';
+    teacherToken?: string;
+    sessionToken?: string;
+    accessCode?: string;
+  } = {},
+  signal?: AbortSignal,
+): Promise<VideoCatalogQueryResponseMobile> {
+  const { sessionToken, accessCode, ...rest } = input;
+  const payload =
+    sessionToken || accessCode
+      ? { ...rest, ...buildStudentCreds({ sessionToken, accessCode }) }
+      : rest;
+  return callAction<VideoCatalogQueryResponseMobile>('queryVideoCatalog', payload, {
+    retryOnNetworkError: true,
+    signal,
+  });
+}
+
+
 export type VideoMark = { videoId: number; liked: boolean; saved: boolean };
 
 export async function getMyVideoMarks(
@@ -3068,6 +3164,7 @@ export async function listQuestionBank(
     id?: number;
     limit?: number;
     offset?: number;
+    pageOnly?: boolean;
   },
   signal?: AbortSignal,
 ): Promise<QuestionBankResponse> {

@@ -66,6 +66,7 @@ export default function TeacherBankScreen() {
           hasSolutionVideo: videoFilter !== 'all' ? videoFilter : undefined,
           limit: PAGE_SIZE,
           offset: pageParam,
+          pageOnly: pageParam > 0,
         },
         signal,
       ),

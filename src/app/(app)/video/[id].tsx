@@ -19,9 +19,10 @@ import {
 } from '../../../components/ui';
 import {
   getMyVideoMarks,
-  listSolutionVideos,
+  queryVideoCatalogMobile,
   recordVideoProgress,
   setVideoMark,
+  toSolutionVideoFromCatalogItem,
   type SolutionVideo,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -49,9 +50,22 @@ export default function VideoDetailScreen() {
   const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorTimestampSec, setTutorTimestampSec] = useState(0);
 
+  const detailQueryKey = ['solutionVideoDetailK7', videoId, Boolean(token)] as const;
   const videos = useQuery({
-    queryKey: queryKeys.solutionVideos(),
-    queryFn: ({ signal }) => listSolutionVideos(signal),
+    queryKey: detailQueryKey,
+    queryFn: async ({ signal }) => {
+      const res = await queryVideoCatalogMobile(
+        {
+          videoId,
+          limit: 12,
+          sessionToken: token || undefined,
+        },
+        signal,
+      );
+      const hit = res.items.find((it) => it.cardKind === 'solution_video' && it.id === videoId);
+      return { video: hit ? toSolutionVideoFromCatalogItem(hit) : null };
+    },
+    enabled: Number.isFinite(videoId) && videoId > 0,
     ...QUERY_PRESETS.signedMedia,
   });
   const marks = useQuery({
@@ -61,7 +75,7 @@ export default function VideoDetailScreen() {
     ...QUERY_PRESETS.progress,
   });
 
-  const video = videos.data?.videos.find((item) => item.id === videoId) ?? null;
+  const video = videos.data?.video ?? null;
   const mark = marks.data?.marks.find((item) => item.videoId === videoId);
   const liked = mark?.liked ?? false;
   const saved = mark?.saved ?? false;
@@ -74,13 +88,9 @@ export default function VideoDetailScreen() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.videoMarks(student?.id) });
       // Cập nhật likeCount tại chỗ, KHÔNG refetch danh sách: URL ký mới sẽ
       // làm VideoPlayer nạp lại video từ đầu.
-      queryClient.setQueryData<{ videos: SolutionVideo[] }>(queryKeys.solutionVideos(), (prev) =>
-        prev
-          ? {
-              videos: prev.videos.map((item) =>
-                item.id === videoId ? { ...item, likeCount: data.likeCount } : item,
-              ),
-            }
+      queryClient.setQueryData<{ video: SolutionVideo | null }>(detailQueryKey, (prev) =>
+        prev && prev.video
+          ? { video: { ...prev.video, likeCount: data.likeCount } }
           : prev,
       );
     },
@@ -137,7 +147,7 @@ export default function VideoDetailScreen() {
         url={video.url}
         onRefreshUrl={async () => {
           const fresh = await videos.refetch();
-          return fresh.data?.videos.find((item) => item.id === videoId)?.url ?? null;
+          return fresh.data?.video?.url ?? null;
         }}
         onFirstPlay={() => {
           if (!token || startedRef.current) return;

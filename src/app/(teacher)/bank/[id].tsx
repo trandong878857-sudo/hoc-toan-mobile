@@ -29,7 +29,8 @@ import {
 } from '../../../components/ui';
 import {
   deleteBankQuestion,
-  listSolutionVideosTeacher,
+  queryVideoCatalogMobile,
+  toSolutionVideoFromCatalogItem,
   resolveMediaUrl,
   saveBankQuestion,
   saveSolutionVideo,
@@ -91,8 +92,13 @@ export async function applyQuestionVideoDraft(
   const defaultTitle = `Chữa câu ${values.lesson.trim() || `#${questionId}`}`.slice(0, 150);
 
   if (draft.mode === 'detach') {
-    const lib = await listSolutionVideosTeacher(teacherToken);
-    const target = lib.videos.find((v) => v.id === draft.existingVideoId);
+    const cat = await queryVideoCatalogMobile({
+      videoId: draft.existingVideoId,
+      limit: 12,
+      teacherToken,
+    });
+    const hit = cat.items.find((it) => it.cardKind === 'solution_video' && it.id === draft.existingVideoId);
+    const target = hit ? toSolutionVideoFromCatalogItem(hit) : null;
     if (!target) return;
     await saveSolutionVideo(creds, {
       id: target.id,
@@ -360,21 +366,27 @@ export function BankQuestionForm({
   const [pickerSearch, setPickerSearch] = useState('');
   const [previewExistingOpen, setPreviewExistingOpen] = useState(false);
 
+  const trimmedPickerSearch = pickerSearch.trim();
   const videoCatalog = useQuery({
-    queryKey: ['teacherVideos', scope],
-    queryFn: ({ signal }) => listSolutionVideosTeacher(teacherToken, signal),
+    queryKey: ['teacherVideosK7Picker', scope, trimmedPickerSearch],
+    queryFn: async ({ signal }) => {
+      const res = await queryVideoCatalogMobile(
+        {
+          q: trimmedPickerSearch || undefined,
+          limit: 36,
+          teacherToken,
+        },
+        signal,
+      );
+      return res.items
+        .filter((it) => it.cardKind === 'solution_video')
+        .map(toSolutionVideoFromCatalogItem);
+    },
     enabled: Boolean(teacherAuth) && pickerModalOpen,
-    staleTime: 60_000,
+    staleTime: 30_000,
   });
 
-  const filteredCatalogVideos = useMemo(() => {
-    const list = videoCatalog.data?.videos ?? [];
-    const q = pickerSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((v) =>
-      `${v.title} ${v.lessonTitle ?? ''} ${v.track ?? ''}`.toLowerCase().includes(q),
-    );
-  }, [videoCatalog.data?.videos, pickerSearch]);
+  const filteredCatalogVideos = videoCatalog.data ?? [];
 
   const handlePickMp4 = async () => {
     if (uploadingVideo) return;
