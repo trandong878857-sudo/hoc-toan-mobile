@@ -30,7 +30,7 @@ import {
   type StudentTaskAssignment,
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { formatHundredths } from '../../../lib/formatters';
+import { formatGradeLabel, formatHundredths } from '../../../lib/formatters';
 import { fmtShortVnDate } from '../../../lib/precisionCatalog';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
@@ -237,7 +237,12 @@ export default function ClassroomTabScreen() {
         <View style={styles.lookupBox}>
           <Text style={styles.lookupTitle}>{lookupResult.course.title}</Text>
           <Text style={styles.meta}>
-            Lớp {lookupResult.course.grade} · GV: {lookupResult.course.teacherName}
+            {[
+              formatGradeLabel(lookupResult.course.grade),
+              lookupResult.course.teacherName ? `GV: ${lookupResult.course.teacherName}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
           <PrimaryButton
             title={joinMut.isPending ? 'Đang gửi…' : 'Xác nhận vào lớp này'}

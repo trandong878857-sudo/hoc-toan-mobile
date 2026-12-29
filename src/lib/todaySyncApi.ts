@@ -116,13 +116,43 @@ export async function subscribeExamAlertMobile(input: {
   });
 }
 
-// ===== Gói đề 10+10 & Khóa 2 tầng SGK / SBT cho Học sinh trên Mobile =====
+// ===== Gói đề 10+10, Vé 7 ngày (Phương án A) & Khóa 2 tầng SGK / SBT cho Học sinh trên Mobile =====
+export type MobileTripwireTargetKey = 'tn' | 'vact' | 'hsca' | 'sat' | 'sgk';
+
+export const MOBILE_TRIPWIRE_SWITCH_OPTIONS: {
+  key: MobileTripwireTargetKey;
+  label: string;
+}[] = [
+  { key: 'tn', label: 'THPT 2027' },
+  { key: 'vact', label: 'V-ACT' },
+  { key: 'hsca', label: 'H-SCA' },
+  { key: 'sat', label: 'Digital SAT' },
+  { key: 'sgk', label: 'SGK 10–11–12' },
+];
+
+export type MobileTripwirePassInfo = {
+  active: boolean;
+  remainingHours: number;
+  remainingDays?: number;
+  expiresAt: number;
+  target: MobileTripwireTargetKey;
+  targetLabel: string;
+  targetShortLabel: string;
+  linkedCourseId: number | null;
+  linkedCourseTitle?: string;
+  linkedProductKind?: 'tripwire_pack' | 'exam_pack' | 'course_2tier' | null;
+  linkedTargetSegment?: string;
+  studentGrade: '10' | '11' | '12';
+};
+
 export type MobileCourseCommercialDetail = {
   courseId: number;
   title: string;
   productKind: 'tripwire_pack' | 'exam_pack' | 'course_2tier';
+  targetSegment?: string;
   enrolled: boolean;
   enrolledTier: 'basic' | 'advanced' | null;
+  tripwirePass?: MobileTripwirePassInfo | null;
   examSlots: Array<{
     slotNumber: number;
     original: { title: string; shareToken: string | null; durationMinutes: number } | null;
@@ -158,10 +188,25 @@ export async function getCourseCommercialDetailMobile(
 ): Promise<MobileCourseCommercialDetail> {
   return callAction<MobileCourseCommercialDetail>(
     'getCourseCommercialDetail',
-    { courseId, sessionToken: sessionToken || undefined },
+    { courseId, ...buildStudentCreds(sessionToken) },
     { retryOnNetworkError: true, signal },
   );
 }
+
+export async function setStudentTripwireTarget(input: {
+  target: MobileTripwireTargetKey;
+  sessionToken?: string | null;
+}): Promise<{ ok: boolean; target: MobileTripwireTargetKey }> {
+  return callAction<{ ok: boolean; target: MobileTripwireTargetKey }>(
+    'setStudentTripwireTarget',
+    {
+      ...buildStudentCreds(input.sessionToken),
+      target: input.target,
+    },
+  );
+}
+
+export const setStudentTripwireTargetMobile = setStudentTripwireTarget;
 
 // ===== Trạm Quản trị Giáo viên trên Mobile: Bộ đề 10+10 & Gắn Video từng câu hỏi =====
 export type MobileStudioExamCandidate = {

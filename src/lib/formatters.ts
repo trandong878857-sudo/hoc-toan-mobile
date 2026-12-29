@@ -80,3 +80,84 @@ export function normalizeVietnamese(input: string): string {
     .toLowerCase()
     .trim();
 }
+
+/**
+ * Chuẩn hóa nhãn khối/lớp trên Mobile tránh ghép đúp kiểu "Lớp Lớp 10–11–12":
+ * nếu chuỗi đã bắt đầu bằng "Lớp" / "Khối" / "Toán" thì giữ nguyên.
+ */
+export function formatGradeLabel(grade?: string | null): string {
+  const trimmed = (grade ?? '').trim();
+  if (!trimmed) return '';
+  if (/^(lớp|khối|toán)\b/i.test(trimmed.toLowerCase())) return trimmed;
+  return `Lớp ${trimmed}`;
+}
+
+const NATIVE_COMMERCE_SENTENCE_RE =
+  /vietqr|sepay|chuyển\s*khoản|ví\s*nâng\s*cấp|hoàn\s*lại|khấu\s*trừ|39[.,]000|\d{1,3}(?:[.,]\d{3})+\s*(?:đ|vnđ|vnd)(?=$|[\s.,;!?)\]/–—-])|(?:^|[\s([/–—-])(?:vnđ|vnd)(?=$|[\s.,;!?)\]/–—-])|đ\)/i;
+
+const SENTENCE_ABBR_SET = new Set([
+  'tp',
+  'p',
+  'q',
+  'h',
+  'ths',
+  'ts',
+  'gs',
+  'đh',
+  'thpt',
+  'thcs',
+  'mr',
+  'mrs',
+  'ms',
+  'dr',
+  'st',
+  'no',
+]);
+
+function splitVietnameseSentences(paragraph: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 0; i < paragraph.length; i += 1) {
+    const ch = paragraph[i];
+    if (ch !== '.' && ch !== '!' && ch !== '?') continue;
+    const next = paragraph[i + 1];
+    // Giữ nguyên các cụm viết tắt / số thập phân không có khoảng trắng sau dấu chấm (TP.HCM, 39.000đ, 6.0–7.5).
+    if (next !== undefined && !/\s/.test(next)) continue;
+    if (ch === '.') {
+      const before = paragraph.slice(start, i);
+      const lastToken = before.match(/([A-Za-zÀ-ỹ]+)$/)?.[1]?.toLowerCase() ?? '';
+      if (lastToken && SENTENCE_ABBR_SET.has(lastToken)) continue;
+    }
+    const sentence = paragraph.slice(start, i + 1).trim();
+    if (sentence) out.push(sentence);
+    let j = i + 1;
+    while (j < paragraph.length && /\s/.test(paragraph[j]!)) j += 1;
+    start = j;
+    i = j - 1;
+  }
+  const tail = paragraph.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+/**
+ * Cắt bỏ các câu chứa nội dung mua bán / tiền tệ (VietQR, 39.000, VNĐ, đ),
+ * Ví nâng cấp, hoàn lại, SePay, chuyển khoản) khỏi mô tả khóa học trên App Native
+ * mà không thay đổi mô tả DB dùng cho mặt tiền Web.
+ */
+export function sanitizeNativeCourseDescription(description?: string | null): string {
+  const raw = (description ?? '').trim();
+  if (!raw) return '';
+  const keptParagraphs: string[] = [];
+  for (const para of raw.split(/\r?\n+/)) {
+    const cleanPara = para.trim();
+    if (!cleanPara) continue;
+    const sentences = splitVietnameseSentences(cleanPara);
+    const kept = sentences.filter((s) => !NATIVE_COMMERCE_SENTENCE_RE.test(s.toLowerCase()));
+    if (kept.length > 0) {
+      keptParagraphs.push(kept.join(' '));
+    }
+  }
+  return keptParagraphs.join('\n').trim();
+}
+

@@ -28,16 +28,23 @@ import {
 } from '../../../components/ui';
 import { getCourse, redeemActivationCode } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { formatRatio } from '../../../lib/formatters';
+import {
+  formatGradeLabel,
+  formatRatio,
+  sanitizeNativeCourseDescription,
+} from '../../../lib/formatters';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
+import { getCourseCommercialDetailMobile } from '../../../lib/todaySyncApi';
 
 // Ngưỡng coi là "đã luyện đạt tốt" cho nút trên cây học tập.
 const DONE_RATIO = 0.8;
 
-// Chi tiết khóa học: cây học tập dọc ngay dưới tiêu đề khóa; khóa đang khóa
-// thì ô nhập mã kích hoạt ở trên + cây hiện mờ kèm khóa (không giá/mua —
-// Apple 3.1.1). API getCourse chỉ trả lessons + quizAttempts, không có
-// nhóm chương, nên cây là một trục dọc duy nhất theo thứ tự bài.
+// Chi tiết khóa học:
+// - Với course_2tier: Phòng học 4 bước + cây học tập dọc ngay dưới tiêu đề.
+// - Với tripwire_pack / exam_pack: ẩn cây 2 bài mồi cũ và nút Phòng học 4 bước giả,
+//   đưa MobileCourseCommercialPanel (Phương án A: thanh Vé 7 ngày thuần học tập + examSlots
+//   hoặc nút Phòng học 4 bước trỏ đúng linkedCourseId khi chọn SGK) lên ngay dưới tiêu đề.
+// - Luôn ẩn giá tiền / VietQR / Ví nâng cấp trên bản Mobile Native (Apple 3.1.1).
 export default function CourseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const courseId = Number(id);
@@ -56,6 +63,14 @@ export default function CourseDetailScreen() {
     ...QUERY_PRESETS.signedMedia,
   });
 
+  const commercialDetail = useQuery({
+    queryKey: ['mobile-course-commercial-detail', courseId, token ?? ''],
+    queryFn: ({ signal }) =>
+      getCourseCommercialDetailMobile(courseId, token ?? undefined, signal),
+    enabled: Boolean(token) && Number.isFinite(courseId),
+    ...QUERY_PRESETS.signedMedia,
+  });
+
   const redeem = useMutation({
     mutationFn: () => redeemActivationCode(token as string, courseId, code.trim()),
     retry: false,
@@ -65,6 +80,7 @@ export default function CourseDetailScreen() {
       setCode('');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.course(student?.id, courseId) }),
+        queryClient.invalidateQueries({ queryKey: ['mobile-course-commercial-detail', courseId] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.enrollments(student?.id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) }),
       ]);
@@ -90,7 +106,7 @@ export default function CourseDetailScreen() {
       </Screen>
     );
   }
-  if (course.isPending) {
+  if (course.isPending || (Boolean(token) && commercialDetail.isPending)) {
     return (
       <Screen header keyboard>
         <LoadingState />
@@ -106,6 +122,17 @@ export default function CourseDetailScreen() {
   }
 
   const { course: info, locked, lessons } = course.data;
+  const productKind = commercialDetail.data?.productKind;
+  const isExamOrTripwire = productKind === 'tripwire_pack' || productKind === 'exam_pack';
+  const gradeLabel = formatGradeLabel(info.grade);
+  const displayDescription =
+    !locked && isExamOrTripwire ? '' : sanitizeNativeCourseDescription(info.description);
+  const showCourse2TierStudyBtn =
+    !locked &&
+    (productKind === 'course_2tier' ||
+      (productKind === undefined &&
+        !/10\+10|2\+2|gói khởi động|tổ hợp.*đề|vé học|vé thử|thi thử 7 ngày/i.test(info.title)));
+
   const sortedLessons = [...lessons].sort((a, b) => a.position - b.position);
 
   // Trạng thái từng nút: đã đạt tốt (>= 80% điểm luyện tốt nhất) = xanh đặc
@@ -131,12 +158,15 @@ export default function CourseDetailScreen() {
       keyboard
       scrollRef={scrollRef}
       onScroll={onScroll}
-      refreshing={course.isRefetching}
-      onRefresh={() => void course.refetch()}
+      refreshing={course.isRefetching || commercialDetail.isRefetching}
+      onRefresh={() => {
+        void course.refetch();
+        void commercialDetail.refetch();
+      }}
     >
       <Text style={styles.title}>{typeof info.title === 'string' ? formatInlineTexForNativeText(info.title) : info.title}</Text>
-      {info.grade ? <Text style={styles.meta}>Lớp {info.grade}</Text> : null}
-      {info.description ? <Text style={styles.description}>{info.description}</Text> : null}
+      {gradeLabel ? <Text style={styles.meta}>{gradeLabel}</Text> : null}
+      {displayDescription ? <Text style={styles.description}>{displayDescription}</Text> : null}
 
       {locked ? (
         <Card>
@@ -167,124 +197,141 @@ export default function CourseDetailScreen() {
         <Text style={styles.doneText}>Đã mở khóa học. Chúc em học tốt!</Text>
       ) : null}
 
-      {!locked && !/10\+10|2\+2|gói khởi động|tổ hợp.*đề/i.test(info.title) ? (
-        <PrimaryButton
-          title="📖 Vào Phòng học 4 bước (Video · PDF · Bài tập SGK)"
-          onPress={() => router.push(`/(app)/course/study/${courseId}` as never)}
+      {isExamOrTripwire ? (
+        <MobileCourseCommercialPanel
+          courseId={courseId}
+          sessionToken={token}
+          hideLockedCard
+          onOpenStudyRoom={(linkedCourseId) =>
+            router.push(`/(app)/course/study/${linkedCourseId}` as never)
+          }
         />
-      ) : null}
-
-      <SectionTitle>Cây học tập</SectionTitle>
-      {sortedLessons.length === 0 ? (
-        <EmptyState message="Khóa học chưa có bài nào." />
       ) : (
         <>
-          <Text style={styles.progressText}>
-            {locked
-              ? `${sortedLessons.length} bài học`
-              : `Đã đạt ${doneCount}/${sortedLessons.length} bài`}
-          </Text>
-          <View>
-            {sortedLessons.map((lesson, index) => {
-              const best = bestByLesson.get(lesson.id);
-              const done = !locked && isDone(lesson.id);
-              const current = index === currentIndex;
-              const meta = [
-                lesson.durationMinutes > 0 ? `${lesson.durationMinutes} phút` : '',
-                lesson.hasVideo ? 'Có video' : '',
-                lesson.questions.length > 0 ? `${lesson.questions.length} câu luyện` : '',
-                best ? `Tốt nhất ${formatRatio(best.score, best.total)}` : '',
-              ]
-                .filter(Boolean)
-                .join(' · ');
-              const statusLabel = locked
-                ? 'Đang khóa'
-                : done
-                  ? 'Đã đạt'
-                  : current
-                    ? best
-                      ? 'Đang luyện'
-                      : 'Bài hiện tại'
-                    : best
-                      ? 'Đã luyện'
-                      : 'Chưa tới';
-              const isFirst = index === 0;
-              const isLast = index === sortedLessons.length - 1;
-              return (
-                <View key={lesson.id} style={styles.treeRow}>
-                  {/* Trục dọc nối các nút: đoạn đầu/cuối chỉ vẽ tới tâm nút. */}
-                  <View
-                    style={[
-                      styles.treeLine,
-                      done && styles.treeLineDone,
-                      { top: isFirst ? 29 : 0 },
-                      isLast ? { height: isFirst ? 0 : 29 } : { bottom: 0 },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.node,
-                      done && styles.nodeDone,
-                      current && styles.nodeCurrent,
-                      locked && styles.nodeLocked,
-                    ]}
-                  >
-                    {locked ? (
-                      <Ionicons name="lock-closed" size={15} color="#8a968d" />
-                    ) : done ? (
-                      <Ionicons name="checkmark" size={18} color="#fff" />
-                    ) : (
-                      <Text
-                        style={[styles.nodeNumber, current && styles.nodeNumberCurrent]}
-                      >
-                        {index + 1}
-                      </Text>
-                    )}
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Bài ${index + 1}: ${lesson.title}`}
-                    accessibilityState={{ disabled: locked }}
-                    disabled={locked}
-                    onPress={() =>
-                      router.push(`/(app)/lesson/${lesson.id}?courseId=${courseId}`)
-                    }
-                    style={({ pressed }) => [
-                      styles.lessonCard,
-                      current && styles.lessonCardCurrent,
-                      done && styles.lessonCardDone,
-                      locked && styles.lessonCardLocked,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View style={styles.lessonTitleRow}>
-                      <Text style={styles.lessonTitle} numberOfLines={2}>
-                        {index + 1}. {typeof lesson.title === 'string' ? formatInlineTexForNativeText(lesson.title) : lesson.title}
-                      </Text>
-                      <Text
+          {showCourse2TierStudyBtn ? (
+            <PrimaryButton
+              title="📖 Vào Phòng học 4 bước (Video · PDF · Bài tập SGK)"
+              onPress={() => router.push(`/(app)/course/study/${courseId}` as never)}
+            />
+          ) : null}
+
+          <SectionTitle>Cây học tập</SectionTitle>
+          {sortedLessons.length === 0 ? (
+            <EmptyState message="Khóa học chưa có bài nào." />
+          ) : (
+            <>
+              <Text style={styles.progressText}>
+                {locked
+                  ? `${sortedLessons.length} bài học`
+                  : `Đã đạt ${doneCount}/${sortedLessons.length} bài`}
+              </Text>
+              <View>
+                {sortedLessons.map((lesson, index) => {
+                  const best = bestByLesson.get(lesson.id);
+                  const done = !locked && isDone(lesson.id);
+                  const current = index === currentIndex;
+                  const meta = [
+                    lesson.durationMinutes > 0 ? `${lesson.durationMinutes} phút` : '',
+                    lesson.hasVideo ? 'Có video' : '',
+                    lesson.questions.length > 0 ? `${lesson.questions.length} câu luyện` : '',
+                    best ? `Tốt nhất ${formatRatio(best.score, best.total)}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  const statusLabel = locked
+                    ? 'Đang khóa'
+                    : done
+                      ? 'Đã đạt'
+                      : current
+                        ? best
+                          ? 'Đang luyện'
+                          : 'Bài hiện tại'
+                        : best
+                          ? 'Đã luyện'
+                          : 'Chưa tới';
+                  const isFirst = index === 0;
+                  const isLast = index === sortedLessons.length - 1;
+                  return (
+                    <View key={lesson.id} style={styles.treeRow}>
+                      {/* Trục dọc nối các nút: đoạn đầu/cuối chỉ vẽ tới tâm nút. */}
+                      <View
                         style={[
-                          styles.statusLabel,
-                          (done || current) && styles.statusLabelActive,
+                          styles.treeLine,
+                          done && styles.treeLineDone,
+                          { top: isFirst ? 29 : 0 },
+                          isLast ? { height: isFirst ? 0 : 29 } : { bottom: 0 },
+                        ]}
+                      />
+                      <View
+                        style={[
+                          styles.node,
+                          done && styles.nodeDone,
+                          current && styles.nodeCurrent,
+                          locked && styles.nodeLocked,
                         ]}
                       >
-                        {statusLabel}
-                      </Text>
+                        {locked ? (
+                          <Ionicons name="lock-closed" size={15} color="#8a968d" />
+                        ) : done ? (
+                          <Ionicons name="checkmark" size={18} color="#fff" />
+                        ) : (
+                          <Text
+                            style={[styles.nodeNumber, current && styles.nodeNumberCurrent]}
+                          >
+                            {index + 1}
+                          </Text>
+                        )}
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Bài ${index + 1}: ${lesson.title}`}
+                        accessibilityState={{ disabled: locked }}
+                        disabled={locked}
+                        onPress={() =>
+                          router.push(`/(app)/lesson/${lesson.id}?courseId=${courseId}`)
+                        }
+                        style={({ pressed }) => [
+                          styles.lessonCard,
+                          current && styles.lessonCardCurrent,
+                          done && styles.lessonCardDone,
+                          locked && styles.lessonCardLocked,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <View style={styles.lessonTitleRow}>
+                          <Text style={styles.lessonTitle} numberOfLines={2}>
+                            {index + 1}. {typeof lesson.title === 'string' ? formatInlineTexForNativeText(lesson.title) : lesson.title}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.statusLabel,
+                              (done || current) && styles.statusLabelActive,
+                            ]}
+                          >
+                            {statusLabel}
+                          </Text>
+                        </View>
+                        {lesson.summary ? (
+                          <Text style={styles.meta} numberOfLines={1}>
+                            {lesson.summary}
+                          </Text>
+                        ) : null}
+                        {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+                      </Pressable>
                     </View>
-                    {lesson.summary ? (
-                      <Text style={styles.meta} numberOfLines={1}>
-                        {lesson.summary}
-                      </Text>
-                    ) : null}
-                    {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
+                  );
+                })}
+              </View>
+            </>
+          )}
+          <MobileCourseCommercialPanel
+            courseId={courseId}
+            sessionToken={token}
+            hideLockedCard
+          />
         </>
       )}
       <View style={styles.bottomPad} />
-      <MobileCourseCommercialPanel courseId={Number(id)} sessionToken={token} />
     </Screen>
     <View pointerEvents="box-none" style={styles.scrollTopOverlay}>
       <View pointerEvents="box-none" style={styles.scrollTopInner}>

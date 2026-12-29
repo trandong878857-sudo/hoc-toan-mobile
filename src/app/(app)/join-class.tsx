@@ -20,6 +20,7 @@ import {
   type ClassLookupResult,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { formatGradeLabel } from '../../lib/formatters';
 import { QUERY_PRESETS, queryKeys } from '../../lib/queryKeys';
 
 // Vào lớp bằng mã 6 ký tự giáo viên cấp: kiểm tra mã trước, rồi mới xin vào.
@@ -104,7 +105,7 @@ export default function JoinClassScreen() {
         <Card>
           <Text style={styles.courseTitle}>{lookup.course.title}</Text>
           <Text style={styles.meta}>
-            {[lookup.course.grade ? `Lớp ${lookup.course.grade}` : '', lookup.course.teacherName]
+            {[formatGradeLabel(lookup.course.grade), lookup.course.teacherName]
               .filter(Boolean)
               .join(' · ')}
           </Text>
@@ -136,7 +137,7 @@ export default function JoinClassScreen() {
             <Text style={styles.courseTitle}>{typeof item.title === 'string' ? formatInlineTexForNativeText(item.title) : item.title}</Text>
             <Text style={styles.meta}>
               {[
-                item.grade ? `Lớp ${item.grade}` : '',
+                formatGradeLabel(item.grade),
                 item.teacherName,
                 item.status === 'approved' ? 'Đã vào lớp' : 'Chờ duyệt',
               ]

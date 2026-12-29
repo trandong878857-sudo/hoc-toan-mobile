@@ -39,6 +39,7 @@ import {
 import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar';
 import { fmtShortVnDate } from '../../../lib/precisionCatalog';
+import { formatGradeLabel } from '../../../lib/formatters';
 import { useAuth } from '../../../lib/auth';
 import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
@@ -320,7 +321,7 @@ export default function ProfileScreen() {
             <Text style={styles.itemTitle}>{typeof item.title === 'string' ? formatInlineTexForNativeText(item.title) : item.title}</Text>
             <Text style={styles.meta}>
               {[
-                item.grade ? `Lớp ${item.grade}` : '',
+                formatGradeLabel(item.grade),
                 item.teacherName,
                 item.status === 'approved' ? 'Đã vào lớp' : 'Chờ duyệt',
               ]
