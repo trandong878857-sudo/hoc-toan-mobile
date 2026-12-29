@@ -1,4 +1,6 @@
-import { Stack } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, router } from 'expo-router';
+import { Pressable } from 'react-native';
 import { ACCENT } from '../../components/PrimaryButton';
 
 // Nhóm màn hình sau khi đăng nhập học sinh: (tabs) chính, chi tiết tại đây.
@@ -14,6 +16,29 @@ export default function AppGroupLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="profile"
+        options={{
+          title: 'Hồ sơ & Cài đặt',
+          headerLeft: () => (
+            <Pressable
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(app)/(tabs)');
+                }
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Quay lại"
+              style={{ marginRight: 12, padding: 4 }}
+            >
+              <Ionicons name="arrow-back" size={22} color={ACCENT} />
+            </Pressable>
+          ),
+        }}
+      />
       <Stack.Screen name="exam/[id]" options={{ title: 'Chi tiết đề' }} />
       <Stack.Screen name="exam/take/[token]" options={{ title: 'Làm bài', headerBackVisible: false }} />
       <Stack.Screen name="digital-sat/[examId]" options={{ title: 'Phòng thi Digital SAT', headerShown: false }} />

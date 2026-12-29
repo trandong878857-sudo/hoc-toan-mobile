@@ -422,6 +422,14 @@ export function LessonStudyPlayerMobile({
   const s2 = room.step2QuickCheck;
   const s3 = room.step3Exercises;
   const s4 = room.step4Summary;
+  const hasLessons = (room.syllabus?.length ?? 0) > 0;
+  const hasStudyContent =
+    hasLessons &&
+    (Boolean(s1?.hasVideo) ||
+      Number(s2?.total ?? 0) > 0 ||
+      Number(s3?.totalCount ?? 0) > 0);
+  const effectiveMasteryPct = hasStudyContent ? Number(s4?.masteryPct ?? 0) : 0;
+  const effectiveLessonCompleted = hasStudyContent && Boolean(s4?.lessonCompleted);
   const exercises: any[] = s3?.items ?? [];
   const activeEx =
     exercises.find((e) => Number(e.questionId) === Number(activeQuestionId)) ??
@@ -738,9 +746,13 @@ export function LessonStudyPlayerMobile({
             </Pressable>
           </View>
 
-          <View style={s4?.lessonCompleted ? styles.masteryBadgeDone : styles.masteryBadge}>
+          <View style={effectiveLessonCompleted ? styles.masteryBadgeDone : styles.masteryBadge}>
             <Text style={styles.masteryBadgeText}>
-              {s4?.lessonCompleted ? `✓ Đạt ${s4.masteryPct}%` : `Vững ${s4?.masteryPct ?? 0}%`}
+              {!hasLessons
+                ? "Chưa có bài học"
+                : effectiveLessonCompleted
+                  ? `✓ Đạt ${effectiveMasteryPct}%`
+                  : `Vững ${effectiveMasteryPct}%`}
             </Text>
           </View>
         </View>
@@ -760,7 +772,7 @@ export function LessonStudyPlayerMobile({
                   Number(s3?.totalCount ?? 0) > 0 &&
                   Number(s3?.solvedCount ?? 0) >= Math.ceil(Number(s3.totalCount) * 0.7),
               },
-              { step: 4, title: "4. Tổng kết", done: Boolean(s4?.lessonCompleted) },
+              { step: 4, title: "4. Tổng kết", done: effectiveLessonCompleted },
             ] as const
           ).map((st) => (
             <Pressable
@@ -1038,11 +1050,15 @@ export function LessonStudyPlayerMobile({
       {/* STEP 4: TỔNG KẾT & QUA BÀI */}
       {activeStep === 4 && (
         <View style={styles.card}>
-          <View style={s4?.lessonCompleted ? styles.okBox : styles.warnBox}>
+          <View style={effectiveLessonCompleted ? styles.okBox : styles.warnBox}>
             <Text style={styles.titleText}>
-              {s4?.lessonCompleted
-                ? `🎉 Đã đạt chuẩn qua bài (${s4.masteryPct}%)`
-                : `Độ vững hiện tại: ${s4?.masteryPct ?? 0}% (Chuẩn qua bài >= 70%)`}
+              {!hasLessons
+                ? "Phòng học chưa có bài học nào"
+                : !hasStudyContent
+                  ? "Bài học đang cập nhật nội dung (0%)"
+                  : effectiveLessonCompleted
+                    ? `🎉 Đã đạt chuẩn qua bài (${effectiveMasteryPct}%)`
+                    : `Độ vững hiện tại: ${effectiveMasteryPct}% (Chuẩn qua bài >= 70%)`}
             </Text>
             <Text style={styles.bodyText}>
               Video: {s1?.videoCompleted ? "Hoàn thành" : `${s1?.maxWatchedPct ?? 0}%`} · Chốt lý

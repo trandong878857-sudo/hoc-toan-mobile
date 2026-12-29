@@ -12,7 +12,7 @@ import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 function ProfileAvatarButton() {
   return (
     <Pressable
-      onPress={() => router.push('/(app)/(tabs)/profile')}
+      onPress={() => router.push('/(app)/profile')}
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel="Hồ sơ và Cài đặt"
@@ -154,7 +154,13 @@ export default function TabsLayout() {
           headerRight: () => null,
           headerLeft: () => (
             <Pressable
-              onPress={() => router.replace('/(app)/(tabs)')}
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/(app)/(tabs)');
+                }
+              }}
               hitSlop={10}
               style={styles.backBtn}
             >

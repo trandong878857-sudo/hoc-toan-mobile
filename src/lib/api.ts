@@ -569,6 +569,8 @@ export type WorkspaceCourse = {
   classCode: string | null;
   autoApprove: boolean;
   teacherName: string;
+  productKind?: 'tripwire_pack' | 'exam_pack' | 'course_2tier';
+  targetSegment?: string;
 };
 
 export type WorkspaceResponse = {

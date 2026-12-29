@@ -121,7 +121,7 @@ function splitVietnameseSentences(paragraph: string): string[] {
     const ch = paragraph[i];
     if (ch !== '.' && ch !== '!' && ch !== '?') continue;
     const next = paragraph[i + 1];
-    // Giữ nguyên các cụm viết tắt / số thập phân không có khoảng trắng sau dấu chấm (TP.HCM, 39.000đ, 6.0–7.5).
+    // Giữ nguyên các cụm viết tắt / số thập phân không có khoảng trắng sau dấu chấm (TP.HCM, 39.000, 6.0–7.5).
     if (next !== undefined && !/\s/.test(next)) continue;
     if (ch === '.') {
       const before = paragraph.slice(start, i);

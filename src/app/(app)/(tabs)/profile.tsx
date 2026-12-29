@@ -45,7 +45,7 @@ import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys';
 
 // Tab Hồ sơ: thông tin, lớp của tôi, mã kích hoạt, mật khẩu, nhắc học,
 // đăng xuất và xóa tài khoản. Không giá/mua trên bản native (Apple 3.1.1).
-export default function ProfileScreen() {
+export default function ProfileScreen({ isStack = false }: { isStack?: boolean } = {}) {
   const { token, student, logout, syncStudent } = useAuth();
   const queryClient = useQueryClient();
   const [plusOpen, setPlusOpen] = useState(false);
@@ -225,7 +225,7 @@ export default function ProfileScreen() {
   const push = pushSettings.data;
 
   return (
-    <Screen tab keyboard>
+    <Screen header={isStack} tab={!isStack} keyboard>
       {dashboard.isError ? (
         <Card>
           <Text style={styles.deleteError}>{errorMessage(dashboard.error)}</Text>

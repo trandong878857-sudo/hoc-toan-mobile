@@ -413,34 +413,51 @@ export default function ClassroomTabScreen() {
         ))
       )}
 
-      {/* 3. Bài giảng / chuyên đề riêng của lớp (thu gọn tổng quan, bấm xổ chi tiết) */}
+      {/* 3. Phòng học & chuyên đề đã mở (thu gọn tổng quan, bấm xổ chi tiết) */}
       {myCourses.length > 0 ? (
         <>
           <Card>
             <Pressable style={styles.rowBetween} onPress={() => setCoursesOpen((v) => !v)}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.itemTitle}>📚 Bài giảng riêng của lớp ({myCourses.length})</Text>
+                <Text style={styles.itemTitle}>📚 Phòng học &amp; chuyên đề đã mở ({myCourses.length})</Text>
                 <Text style={styles.metaSmall} numberOfLines={1}>
-                  Bấm để {coursesOpen ? 'thu gọn' : 'xem danh sách bài giảng của lớp'}
+                  Bấm để {coursesOpen ? 'thu gọn' : 'xem danh sách phòng học & chuyên đề đã mở'}
                 </Text>
               </View>
               <Ionicons name={coursesOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#5B6661" />
             </Pressable>
           </Card>
           {coursesOpen
-            ? myCourses.map((course) => (
-                <Card key={course.id} onPress={() => router.push(`/(app)/course/${course.id}`)}>
-                  <View style={styles.courseRow}>
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={styles.itemTitle}>{typeof course.title === 'string' ? formatInlineTexForNativeText(course.title) : course.title}</Text>
-                      <Text style={styles.metaSmall}>
-                        {[course.grade, `${course.lessonCount} bài giảng`].filter(Boolean).join(' · ')}
-                      </Text>
+            ? myCourses.map((course) => {
+                const isTripwireCard =
+                  course.productKind === 'tripwire_pack' ||
+                  /vé học|vé thử|thi thử 7 ngày/i.test(course.title);
+                const cardMeta = [
+                  formatGradeLabel(course.grade),
+                  isTripwireCard
+                    ? 'Vé 7 ngày theo mục tiêu'
+                    : course.lessonCount > 0
+                      ? `${course.lessonCount} bài giảng`
+                      : 'Phòng luyện đề',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <Card key={course.id} onPress={() => router.push(`/(app)/course/${course.id}`)}>
+                    <View style={styles.courseRow}>
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={styles.itemTitle}>
+                          {typeof course.title === 'string'
+                            ? formatInlineTexForNativeText(course.title)
+                            : course.title}
+                        </Text>
+                        {cardMeta ? <Text style={styles.metaSmall}>{cardMeta}</Text> : null}
+                      </View>
+                      <Ionicons name="chevron-forward" size={20} color="#7A8680" />
                     </View>
-                    <Ionicons name="chevron-forward" size={20} color="#7A8680" />
-                  </View>
-                </Card>
-              ))
+                  </Card>
+                );
+              })
             : null}
         </>
       ) : null}
