@@ -43,6 +43,10 @@ import {
 } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { highlightCasioKeys, openCasioSheet, type CasioModel } from '../../../lib/casioControl';
+import {
+  enterVideoFullscreenOrientation,
+  exitVideoFullscreenOrientation,
+} from '../../../lib/videoFullscreenOrientation';
 
 const PREFERRED_MODEL_KEY = 'ht_preferred_casio_model_v1';
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 65 };
@@ -69,6 +73,8 @@ function ActiveDirectVideo({
   paused,
   videoViewRef,
   onTogglePause,
+  onFullscreenEnter,
+  onFullscreenExit,
 }: {
   uri: string;
   active: boolean;
@@ -76,6 +82,8 @@ function ActiveDirectVideo({
   paused: boolean;
   videoViewRef: RefObject<VideoView | null>;
   onTogglePause: () => void;
+  onFullscreenEnter: () => void;
+  onFullscreenExit: () => void;
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -109,7 +117,9 @@ function ActiveDirectVideo({
         style={styles.mediaFill}
         contentFit="contain"
         nativeControls={false}
-        fullscreenOptions={{ enable: true }}
+        fullscreenOptions={{ enable: true, orientation: 'landscape', autoExitOnRotate: false }}
+        onFullscreenEnter={onFullscreenEnter}
+        onFullscreenExit={onFullscreenExit}
       />
       {paused ? (
         <View style={styles.pauseOverlay} pointerEvents="none">
@@ -126,6 +136,7 @@ function VideoFeedSlide({
   item,
   stageHeight,
   isCurrent,
+  isFullscreenPinned,
   model,
   muted,
   paused,
@@ -140,10 +151,15 @@ function VideoFeedSlide({
   onToggleSave,
   onOpenComments,
   onShare,
+  onRequestFullscreen,
+  onRequestFullscreenFailed,
+  onFullscreenEnter,
+  onFullscreenExit,
 }: {
   item: FeedVideoItem;
   stageHeight: number;
   isCurrent: boolean;
+  isFullscreenPinned: boolean;
   model: CasioModel;
   muted: boolean;
   paused: boolean;
@@ -158,6 +174,10 @@ function VideoFeedSlide({
   onToggleSave: (item: FeedVideoItem) => void;
   onOpenComments: (item: FeedVideoItem) => void;
   onShare: (item: FeedVideoItem) => void;
+  onRequestFullscreen: (slideKey: string) => void;
+  onRequestFullscreenFailed: (slideKey: string) => void;
+  onFullscreenEnter: (slideKey: string) => void;
+  onFullscreenExit: (slideKey: string) => void;
 }) {
   const videoViewRef = useRef<VideoView | null>(null);
   const rawUrl =
@@ -209,7 +229,7 @@ function VideoFeedSlide({
               <Text style={styles.plusBtnText}>⚡ Mở khóa với Học Tốt Plus</Text>
             </Pressable>
           </View>
-        ) : !isCurrent || !resolvedUrl ? (
+        ) : (!isCurrent && !isFullscreenPinned) || !resolvedUrl ? (
           <View style={styles.placeholderWrap}>
             <Ionicons name="play-circle-outline" size={44} color="#94A3B8" />
             <MobileInlineMathTitle
@@ -230,11 +250,13 @@ function VideoFeedSlide({
           <ActiveDirectVideo
             key={`${item.key}-${resolvedUrl}`}
             uri={resolvedUrl}
-            active={isCurrent}
+            active={isCurrent || isFullscreenPinned}
             muted={muted}
             paused={paused}
             videoViewRef={videoViewRef}
             onTogglePause={onTogglePause}
+            onFullscreenEnter={() => onFullscreenEnter(item.key)}
+            onFullscreenExit={() => onFullscreenExit(item.key)}
           />
         )}
       </View>
@@ -272,7 +294,10 @@ function VideoFeedSlide({
               <Pressable
                 style={styles.modelChip}
                 onPress={() => {
-                  void videoViewRef.current?.enterFullscreen().catch(() => undefined);
+                  onRequestFullscreen(item.key);
+                  void videoViewRef.current
+                    ?.enterFullscreen()
+                    .catch(() => onRequestFullscreenFailed(item.key));
                 }}
               >
                 <Text style={styles.modelChipText}>⛶ Toàn màn hình</Text>
@@ -462,6 +487,39 @@ function CommentsSheetModal({
 export default function VideosScreen() {
   const { token } = useAuth();
   const [isFocused, setIsFocused] = useState(true);
+  const queryClient = useQueryClient();
+
+  const [category, setCategory] = useState<'calculator' | 'lesson'>('calculator');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [model, setModelState] = useState<CasioModel>('580');
+  const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [appActive, setAppActive] = useState(true);
+  const [stageHeight, setStageHeight] = useState(560);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [fullscreenKey, setFullscreenKey] = useState<string | null>(null);
+  const [commentItem, setCommentItem] = useState<FeedVideoItem | null>(null);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [plusReason, setPlusReason] = useState<string | undefined>(undefined);
+  const [localPatch, setLocalPatch] = useState<
+    Record<string, Partial<Pick<FeedVideoItem, 'liked' | 'saved' | 'likeCount' | 'commentCount'>>>
+  >({});
+
+  const listRef = useRef<FlatList<FeedVideoItem> | null>(null);
+  const watchedKeysRef = useRef<Set<string>>(new Set());
+  const fullscreenKeyRef = useRef<string | null>(null);
+  const activeIndexRef = useRef<number>(0);
+  const stageHeightRef = useRef<number>(560);
+  const freezeViewabilityUntilRef = useRef<number>(0);
+
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
+  useEffect(() => {
+    stageHeightRef.current = stageHeight;
+  }, [stageHeight]);
+
   useFocusEffect(
     useCallback(() => {
       setIsFocused(true);
@@ -480,6 +538,11 @@ export default function VideosScreen() {
       }
       return () => {
         setIsFocused(false);
+        if (fullscreenKeyRef.current) {
+          fullscreenKeyRef.current = null;
+          setFullscreenKey(null);
+          void exitVideoFullscreenOrientation();
+        }
         RNStatusBar.setBarStyle('dark-content', true);
         if (Platform.OS === 'android') {
           try {
@@ -491,25 +554,6 @@ export default function VideosScreen() {
       };
     }, []),
   );
-  const queryClient = useQueryClient();
-
-  const [category, setCategory] = useState<'calculator' | 'lesson'>('calculator');
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [model, setModelState] = useState<CasioModel>('580');
-  const [muted, setMuted] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [appActive, setAppActive] = useState(true);
-  const [stageHeight, setStageHeight] = useState(560);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [commentItem, setCommentItem] = useState<FeedVideoItem | null>(null);
-  const [plusOpen, setPlusOpen] = useState(false);
-  const [plusReason, setPlusReason] = useState<string | undefined>(undefined);
-  const [localPatch, setLocalPatch] = useState<
-    Record<string, Partial<Pick<FeedVideoItem, 'liked' | 'saved' | 'likeCount' | 'commentCount'>>>
-  >({});
-
-  const listRef = useRef<FlatList<FeedVideoItem> | null>(null);
-  const watchedKeysRef = useRef<Set<string>>(new Set());
 
   // Tự tạm dừng ngay khi học sinh ẩn app / khóa màn hình (chống rò tiếng ngầm)
   useEffect(() => {
@@ -634,8 +678,51 @@ export default function VideosScreen() {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
 
+  const handleRequestFullscreen = (slideKey: string) => {
+    fullscreenKeyRef.current = slideKey;
+    setFullscreenKey(slideKey);
+    void enterVideoFullscreenOrientation();
+  };
+
+  const handleRequestFullscreenFailed = (slideKey: string) => {
+    if (fullscreenKeyRef.current === slideKey) {
+      fullscreenKeyRef.current = null;
+      setFullscreenKey(null);
+      void exitVideoFullscreenOrientation();
+    }
+  };
+
+  const handleFullscreenEnter = (slideKey: string) => {
+    fullscreenKeyRef.current = slideKey;
+    setFullscreenKey(slideKey);
+    void enterVideoFullscreenOrientation();
+  };
+
+  const handleFullscreenExit = (slideKey: string) => {
+    if (fullscreenKeyRef.current === slideKey || fullscreenKeyRef.current !== null) {
+      fullscreenKeyRef.current = null;
+      setFullscreenKey(null);
+    }
+    freezeViewabilityUntilRef.current = Date.now() + 450;
+    void exitVideoFullscreenOrientation();
+    setTimeout(() => {
+      if (fullscreenKeyRef.current) return;
+      const idx = activeIndexRef.current;
+      const h = stageHeightRef.current;
+      if (idx >= 0 && h > 200) {
+        try {
+          listRef.current?.scrollToOffset({ offset: h * idx, animated: false });
+        } catch {
+          // ignore
+        }
+      }
+    }, 120);
+  };
+
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: { isViewable?: boolean | null; index?: number | null }[] }) => {
+      if (fullscreenKeyRef.current) return;
+      if (Date.now() < freezeViewabilityUntilRef.current) return;
       const first = viewableItems.find((v) => v.isViewable && typeof v.index === 'number');
       if (first && typeof first.index === 'number') {
         const nextIdx = first.index;
@@ -649,8 +736,23 @@ export default function VideosScreen() {
   );
 
   const onStageLayout = (e: LayoutChangeEvent) => {
+    if (fullscreenKeyRef.current) return;
     const h = Math.floor(e.nativeEvent.layout.height);
-    if (h > 200 && Math.abs(h - stageHeight) > 4) setStageHeight(h);
+    if (h > 200 && Math.abs(h - stageHeight) > 4) {
+      freezeViewabilityUntilRef.current = Date.now() + 350;
+      setStageHeight(h);
+      stageHeightRef.current = h;
+      const idx = activeIndexRef.current;
+      if (idx > 0) {
+        requestAnimationFrame(() => {
+          try {
+            listRef.current?.scrollToOffset({ offset: h * idx, animated: false });
+          } catch {
+            // ignore
+          }
+        });
+      }
+    }
   };
 
   const handleToggleLike = (item: FeedVideoItem) => {
@@ -789,7 +891,7 @@ export default function VideosScreen() {
               }
             }}
             onEndReachedThreshold={0.4}
-            removeClippedSubviews
+            removeClippedSubviews={fullscreenKey === null}
             initialNumToRender={1}
             windowSize={3}
             maxToRenderPerBatch={2}
@@ -798,7 +900,10 @@ export default function VideosScreen() {
               <VideoFeedSlide
                 item={item}
                 stageHeight={stageHeight}
-                isCurrent={isFocused && appActive && index === activeIndex && !commentItem}
+                isCurrent={
+                  isFocused && appActive && index === activeIndex && !commentItem && !fullscreenKey
+                }
+                isFullscreenPinned={fullscreenKey === item.key}
                 model={model}
                 muted={muted}
                 paused={paused}
@@ -818,6 +923,10 @@ export default function VideosScreen() {
                 onToggleSave={handleToggleSave}
                 onOpenComments={setCommentItem}
                 onShare={(it) => void handleShareItem(it)}
+                onRequestFullscreen={handleRequestFullscreen}
+                onRequestFullscreenFailed={handleRequestFullscreenFailed}
+                onFullscreenEnter={handleFullscreenEnter}
+                onFullscreenExit={handleFullscreenExit}
               />
             )}
           />

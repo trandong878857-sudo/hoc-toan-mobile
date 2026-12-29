@@ -7,6 +7,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { resolveMediaUrl } from '../lib/api';
+import {
+  enterVideoFullscreenOrientation,
+  exitVideoFullscreenOrientation,
+} from '../lib/videoFullscreenOrientation';
 
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 
@@ -47,6 +51,16 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   const refreshedRef = useRef(false);
   const playedRef = useRef(false);
   const resumeAtRef = useRef(0);
+  const inFullscreenRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (inFullscreenRef.current) {
+        inFullscreenRef.current = false;
+        void exitVideoFullscreenOrientation();
+      }
+    };
+  }, []);
 
   const [prevResolved, setPrevResolved] = useState(resolved);
   if (prevResolved !== resolved) {
@@ -164,7 +178,22 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   };
 
   const handleFullscreen = () => {
-    void videoViewRef.current?.enterFullscreen().catch(() => undefined);
+    inFullscreenRef.current = true;
+    void enterVideoFullscreenOrientation();
+    void videoViewRef.current?.enterFullscreen().catch(() => {
+      inFullscreenRef.current = false;
+      void exitVideoFullscreenOrientation();
+    });
+  };
+
+  const handleFullscreenEnter = () => {
+    inFullscreenRef.current = true;
+    void enterVideoFullscreenOrientation();
+  };
+
+  const handleFullscreenExit = () => {
+    inFullscreenRef.current = false;
+    void exitVideoFullscreenOrientation();
   };
 
   const handleRetry = () => {
@@ -231,7 +260,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
             style={styles.fill}
             nativeControls
             contentFit="contain"
-            fullscreenOptions={{ enable: true }}
+            fullscreenOptions={{ enable: true, orientation: 'landscape', autoExitOnRotate: false }}
+            onFullscreenEnter={handleFullscreenEnter}
+            onFullscreenExit={handleFullscreenExit}
           />
         )}
       </View>
