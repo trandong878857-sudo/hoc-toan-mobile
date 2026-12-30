@@ -326,15 +326,10 @@ export default function ClassroomTabScreen() {
     <MobileDiscoverCoursesZone2V4
       sessionToken={token}
       studentGrade={profileGrade || undefined}
-      enrolledCourseIds={myCourses.map((c) => c.id)}
+      enrolledCourseIds={Array.from(enrolledIds)}
+      fallbackEnrolledCourses={myCourses.map((c) => ({ id: c.id, title: c.title, grade: c.grade }))}
       onOpenCourseStudy={(cid) => {
-        const matched = myCourses.find((mc) => mc.id === cid);
-        const isPureExam = matched?.productKind === 'exam_pack';
-        if (isPureExam) {
-          router.push(`/(app)/course/${cid}`);
-        } else {
-          router.push(`/(app)/course/study/${cid}` as any);
-        }
+        router.push(`/(app)/course/study/${cid}` as any);
       }}
       onOpenTrialLesson1={(cid) => router.push(`/(app)/course/study/${cid}?freeTrialFirstLesson=1` as any)}
       onBackupOrderClaimed={() => {

@@ -1,3 +1,4 @@
+import { useSmartKeyboardLiftScroll } from "../components/ui";
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation } from '@tanstack/react-query';
 import { Link, router, useLocalSearchParams } from 'expo-router';
@@ -32,6 +33,8 @@ export default function LoginScreen() {
   const safeReturnTo =
     typeof returnTo === 'string' && returnTo.startsWith('/s/') ? returnTo : null;
   const { loginWithPassword, loginWithCode, registerStudentAccount } = useAuth();
+  const { activeScrollRef, keyboardBottomPad, registerScroll, notifyPossibleFocusChange } =
+    useSmartKeyboardLiftScroll();
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -125,7 +128,12 @@ export default function LoginScreen() {
         keyboardVerticalOffset={0}
       >
         <ScrollView
-          contentContainerStyle={styles.container}
+          ref={activeScrollRef}
+          onScroll={(e) => registerScroll(e)}
+          scrollEventThrottle={16}
+          onTouchEndCapture={notifyPossibleFocusChange}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          contentContainerStyle={[styles.container, { paddingBottom: keyboardBottomPad }]}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.logoWrap}>

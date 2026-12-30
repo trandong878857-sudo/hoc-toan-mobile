@@ -1,3 +1,4 @@
+import { useSmartKeyboardLiftScroll } from "./ui";
 /**
  * LessonStudyPlayerMobile.tsx
  * Phòng học 4 bước Native cho hoc-toan-mobile (React Native / Expo)
@@ -128,6 +129,8 @@ export function LessonStudyPlayerMobile({
   onBack,
   freeTrialFirstLesson = false,
 }: LessonStudyPlayerMobileProps) {
+  const { activeScrollRef, keyboardBottomPad, registerScroll, notifyPossibleFocusChange } =
+    useSmartKeyboardLiftScroll();
   const client = useMemo(
     () => api ?? createFallbackMobileApi(apiBaseUrl),
     [api, apiBaseUrl]
@@ -767,8 +770,12 @@ export function LessonStudyPlayerMobile({
 
   return (
     <ScrollView
+      ref={activeScrollRef}
+      onScroll={(e) => registerScroll(e)}
+      scrollEventThrottle={16}
+      onTouchEndCapture={notifyPossibleFocusChange}
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(40, keyboardBottomPad) }]}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
     >

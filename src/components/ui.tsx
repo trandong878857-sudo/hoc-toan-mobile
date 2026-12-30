@@ -63,6 +63,92 @@ export function useCrossPlatformKeyboardHeight(): number {
   return kbHeight;
 }
 
+/**
+ * V4.3.2: Hook tự động đẩy xếch khung nhập (Tên đăng nhập, Mật khẩu, Mã lớp, Tự luận 3 bước, Trả lời ngắn)
+ * lên dải nhìn thoáng 38%..44% phía trên màn hình ngay khi bàn phím bật lên HOẶC khi chạm chuyển giữa các ô TextInput.
+ */
+export function useSmartKeyboardLiftScroll(externalRef?: RefObject<ScrollViewInstance | null>) {
+  const kbHeight = useCrossPlatformKeyboardHeight();
+  const internalScrollRef = useRef<ScrollViewInstance | null>(null);
+  const activeScrollRef = externalRef ?? internalScrollRef;
+  const scrollOffsetYRef = useRef(0);
+  const lastFocusedRef = useRef<any>(null);
+
+  const liftFocusedInputUp = useCallback(
+    (overrideKbHeight?: number) => {
+      const effKb = overrideKbHeight !== undefined ? overrideKbHeight : kbHeight;
+      const focusedInput = TextInput.State?.currentlyFocusedInput?.();
+      if (!focusedInput || typeof (focusedInput as any).measureInWindow !== 'function') return;
+
+      (focusedInput as any).measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return;
+        const winH = Dimensions.get('window').height;
+        const assumedKb = effKb > 0 ? effKb : Math.round(winH * 0.38);
+        const kbTopY = winH - assumedKb - 52;
+        // Đẩy đáy ô đang gõ lên vùng 42% trên màn hình (chừa ~92px bên dưới ô để thấy rõ cả ô Mật khẩu / nút Đăng nhập!)
+        const comfortableBottomY = Math.max(130, Math.min(kbTopY - 88, Math.round(winH * 0.44)));
+        const inputBottomY = y + h;
+        if (inputBottomY > comfortableBottomY || y < 56) {
+          const delta = inputBottomY - comfortableBottomY;
+          if (Math.abs(delta) > 8) {
+            activeScrollRef.current?.scrollTo({
+              y: Math.max(0, scrollOffsetYRef.current + delta),
+              animated: true,
+            });
+          }
+        }
+      });
+    },
+    [kbHeight, activeScrollRef],
+  );
+
+  useEffect(() => {
+    if (kbHeight > 0) {
+      const t1 = setTimeout(() => liftFocusedInputUp(kbHeight), 80);
+      const t2 = setTimeout(() => liftFocusedInputUp(kbHeight), 240);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+    return undefined;
+  }, [kbHeight, liftFocusedInputUp]);
+
+  const notifyPossibleFocusChange = useCallback(() => {
+    setTimeout(() => {
+      const cur = TextInput.State?.currentlyFocusedInput?.() ?? null;
+      if (cur && (cur !== lastFocusedRef.current || kbHeight > 0)) {
+        lastFocusedRef.current = cur;
+        liftFocusedInputUp();
+      }
+    }, 110);
+    setTimeout(() => {
+      const cur = TextInput.State?.currentlyFocusedInput?.() ?? null;
+      if (cur) liftFocusedInputUp();
+    }, 290);
+  }, [kbHeight, liftFocusedInputUp]);
+
+  const registerScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>, forward?: (ev: NativeSyntheticEvent<NativeScrollEvent>) => void) => {
+      scrollOffsetYRef.current = e.nativeEvent.contentOffset.y;
+      forward?.(e);
+    },
+    [],
+  );
+
+  // Đệm đáy đủ lớn (kbHeight + 140px) để ngay cả ô nằm cuối màn hình cũng cuộn xếch lên nhẹ nhàng
+  const keyboardBottomPad = kbHeight > 0 ? kbHeight + 140 : 28;
+
+  return {
+    kbHeight,
+    activeScrollRef,
+    keyboardBottomPad,
+    registerScroll,
+    notifyPossibleFocusChange,
+    liftFocusedInputUp,
+  };
+}
+
 export type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
@@ -89,52 +175,17 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const casioInset = useCasioSheetInset();
-  const kbHeight = useCrossPlatformKeyboardHeight();
-  const internalScrollRef = useRef<ScrollViewInstance | null>(null);
-  const activeScrollRef = scrollRef ?? internalScrollRef;
-  const scrollOffsetYRef = useRef(0);
-
-  const ensureFocusedInputVisible = useCallback(
-    (currentKbHeight: number) => {
-      if (!scroll || currentKbHeight <= 0) return;
-      const focusedInput = TextInput.State?.currentlyFocusedInput?.();
-      if (!focusedInput || typeof (focusedInput as any).measureInWindow !== 'function') return;
-
-      (focusedInput as any).measureInWindow((_x: number, y: number, _w: number, h: number) => {
-        if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return;
-        const winH = Dimensions.get('window').height;
-        // Chừa thêm 44px cho thanh gợi ý từ (iOS QuickType / Samsung Suggestion Strip)
-        const kbTopY = winH - currentKbHeight - 44;
-        const inputBottomY = y + h + 16;
-        if (inputBottomY > kbTopY) {
-          const delta = inputBottomY - kbTopY;
-          activeScrollRef.current?.scrollTo({
-            y: Math.max(0, scrollOffsetYRef.current + delta),
-            animated: true,
-          });
-        }
-      });
-    },
-    [scroll, activeScrollRef],
-  );
-
-  useEffect(() => {
-    if (kbHeight > 0) {
-      const timer = setTimeout(() => ensureFocusedInputVisible(kbHeight), 90);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [kbHeight, ensureFocusedInputVisible]);
+  const { activeScrollRef, keyboardBottomPad, registerScroll, notifyPossibleFocusChange } =
+    useSmartKeyboardLiftScroll(scrollRef);
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollOffsetYRef.current = e.nativeEvent.contentOffset.y;
-    onScroll?.(e);
+    registerScroll(e, onScroll);
   };
 
   // Đệm đáy thông minh: vừa tránh CasioSheet vừa nâng toàn bộ form vượt khỏi bàn phím trên cả Android lẫn iOS
   const extraBottomPad = Math.max(
-    casioInset > 0 ? 32 + casioInset : 20,
-    kbHeight > 0 ? (Platform.OS === 'android' ? Math.min(kbHeight * 0.55, 180) + 48 : 56) : 20,
+    casioInset > 0 ? 32 + casioInset : 24,
+    keyboardBottomPad,
   );
 
   const iosVerticalOffset = header ? 52 + insets.top : tab ? 52 + insets.top : 0;
@@ -162,7 +213,7 @@ export function Screen({
         ) : undefined
       }
     >
-      <View style={styles.content}>{children}</View>
+      <View style={styles.content} onTouchEndCapture={notifyPossibleFocusChange}>{children}</View>
     </ScrollView>
   ) : (
     <View style={[styles.content, styles.nonScrollContent]}>{children}</View>

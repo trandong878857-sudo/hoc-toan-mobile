@@ -20,6 +20,7 @@ import {
 } from "react-native";
 import { CasioHeaderButton } from "./CasioBottomSheet";
 import { formatInlineTexForNativeText } from "./MobileInlineMathTitle";
+import { buildStudentCreds } from "../lib/api";
 import { ACCENT, KeyboardSafeModalSheet } from "./ui";
 
 const DEFAULT_BASE_URL =
@@ -32,13 +33,28 @@ export async function callMobileV4Rpc(
   baseUrl = DEFAULT_BASE_URL,
 ): Promise<any> {
   const cleanBase = String(baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const actionCallId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const normalizedCreds = buildStudentCreds({
+    sessionToken: args?.sessionToken,
+    accessCode: args?.accessCode,
+  });
+  const finalArgs: Record<string, any> = {
+    ...args,
+    ...(normalizedCreds.sessionToken ? { sessionToken: normalizedCreds.sessionToken } : {}),
+    ...(normalizedCreds.accessCode ? { accessCode: normalizedCreds.accessCode } : {}),
+  };
+  if (!normalizedCreds.sessionToken) delete finalArgs.sessionToken;
+  if (!normalizedCreds.accessCode) delete finalArgs.accessCode;
+
   const res = await fetch(`${cleanBase}/actions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-hghd-client": `mobile-${Platform.OS}-v4`,
+      "x-request-id": actionCallId,
+      "x-requested-with": "XMLHttpRequest",
+      "x-hghd-client": "mobile",
     },
-    body: JSON.stringify({ action, args }),
+    body: JSON.stringify({ action, args: finalArgs, actionCallId }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json?.error) {
@@ -561,6 +577,7 @@ export function MobileDiscoverCoursesZone2V4({
   sessionToken,
   studentGrade,
   enrolledCourseIds,
+  fallbackEnrolledCourses = [],
   onOpenCourseStudy,
   onOpenTrialLesson1,
   onBackupOrderClaimed,
@@ -568,6 +585,7 @@ export function MobileDiscoverCoursesZone2V4({
   sessionToken?: string | null;
   studentGrade?: string | null;
   enrolledCourseIds: number[];
+  fallbackEnrolledCourses?: { id: number; title: string; grade?: string }[];
   onOpenCourseStudy?: (courseId: number) => void;
   onOpenTrialLesson1: (courseId: number) => void;
   onBackupOrderClaimed?: () => void;
@@ -625,7 +643,20 @@ export function MobileDiscoverCoursesZone2V4({
     );
   }
 
-  const zone1 = lobby?.zone1ActiveCourses ?? [];
+  const rawZone1: any[] = Array.isArray(lobby?.zone1ActiveCourses) ? lobby.zone1ActiveCourses : [];
+  const seenZ1 = new Set<number>(rawZone1.map((c: any) => Number(c.courseId)));
+  const mergedZone1 = [
+    ...rawZone1,
+    ...fallbackEnrolledCourses
+      .filter((fc) => Number(fc.id) > 0 && !seenZ1.has(Number(fc.id)))
+      .map((fc) => ({
+        courseId: Number(fc.id),
+        title: fc.title,
+        grade: fc.grade || (studentGrade ? `Lớp ${studentGrade}` : "Đã kích hoạt"),
+        weeklyScheduleLabel: "Phòng học Focus Mode",
+      })),
+  ];
+  const zone1 = mergedZone1;
   const zone2 = lobby?.zone2DiscoverCourses ?? [];
   if (zone1.length === 0 && zone2.length === 0) return null;
 
