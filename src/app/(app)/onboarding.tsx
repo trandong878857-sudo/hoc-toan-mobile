@@ -456,9 +456,19 @@ function CommitmentForm({
                 onPress={() => toggleInterest('tn')}
               />
               <Chip
-                label="ĐGNL / V-ACT"
+                label="ĐGNL V-ACT (ĐHQG)"
                 active={examInterests.includes('vact')}
                 onPress={() => toggleInterest('vact')}
+              />
+              <Chip
+                label="ĐGNL H-SCA (ĐHSP)"
+                active={examInterests.includes('hsca')}
+                onPress={() => toggleInterest('hsca')}
+              />
+              <Chip
+                label="Digital SAT"
+                active={examInterests.includes('sat')}
+                onPress={() => toggleInterest('sat')}
               />
             </View>
           </View>

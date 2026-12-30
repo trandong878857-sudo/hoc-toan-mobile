@@ -710,8 +710,23 @@ export default function TeacherExamsScreen() {
             />
           </View>
           <View style={styles.chipRow}>
-            <Chip label="Tất cả" active={!examType} onPress={() => setExamType('')} />
-            {EXAM_TYPE_GROUP_OPTIONS.map((item) => (
+            {[
+              { value: '', label: 'Tất cả kỳ thi' },
+              { value: 'TERM:THPT', label: '🎓 TN THPT' },
+              { value: 'TERM:VACT', label: '🧭 V-ACT' },
+              { value: 'TERM:HSCA', label: '🏛️ H-SCA (ĐHSP)' },
+              { value: 'TERM:SAT', label: '🌐 Digital SAT' },
+            ].map((q) => (
+              <Chip
+                key={`quick-lib-${q.value || 'all'}`}
+                label={q.label}
+                active={examType === q.value}
+                onPress={() => setExamType(q.value && examType === q.value ? '' : q.value)}
+              />
+            ))}
+            {EXAM_TYPE_GROUP_OPTIONS.filter(
+              (item) => !['TERM:THPT', 'TERM:VACT', 'TERM:HSCA', 'TERM:SAT'].includes(item.value),
+            ).map((item) => (
               <Chip
                 key={item.value}
                 label={item.label}

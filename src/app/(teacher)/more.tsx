@@ -25,8 +25,7 @@ export default function TeacherMoreScreen() {
       ? [
           ...(!MOBILE_HIDE_COMMERCE
             ? [
-                { label: 'Đơn hàng', hint: 'Đối soát đơn đăng ký', path: '/(teacher)/orders' },
-                { label: 'Cấu hình thanh toán', hint: 'Thông tin chuyển khoản', path: '/(teacher)/payment' },
+                { label: 'Đơn hàng & Thanh toán', hint: 'Đối soát đơn & Cấu hình VietQR', path: '/(teacher)/orders' },
               ]
             : []),
           { label: 'Gợi ý luyện', hint: 'Đề luyện theo chỗ yếu của học sinh', path: '/(teacher)/suggestions' },

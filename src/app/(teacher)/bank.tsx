@@ -51,11 +51,12 @@ export default function TeacherBankScreen() {
   const [questionType, setQuestionType] = useState<ExamQuestionType | ''>('');
   const [level, setLevel] = useState(0);
   const [videoFilter, setVideoFilter] = useState<VideoFilter>('all');
+  const [examTrack, setExamTrack] = useState<'all' | 'sgk' | 'tn_thpt' | 'vact' | 'hsca' | 'sat'>('all');
   const [showCreate, setShowCreate] = useState(false);
   const [previewVideo, setPreviewVideo] = useState<{ title: string; url: string } | null>(null);
 
   const bank = useInfiniteQuery({
-    queryKey: ['teacherBankList', scope, search, questionType, level, videoFilter],
+    queryKey: ['teacherBankList', scope, search, questionType, level, videoFilter, examTrack],
     queryFn: ({ pageParam, signal }) =>
       listQuestionBank(
         creds,
@@ -64,6 +65,7 @@ export default function TeacherBankScreen() {
           questionType: questionType || undefined,
           level: level || undefined,
           hasSolutionVideo: videoFilter !== 'all' ? videoFilter : undefined,
+          examTrack: examTrack !== 'all' ? examTrack : undefined,
           limit: PAGE_SIZE,
           offset: pageParam,
           pageOnly: pageParam > 0,

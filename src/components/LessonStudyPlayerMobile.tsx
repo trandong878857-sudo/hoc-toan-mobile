@@ -101,9 +101,17 @@ function formatClock(sec: number): string {
 }
 
 function resolveFullMediaUrl(rawUrl: string, baseUrl: string): string {
-  if (!rawUrl) return "";
-  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
-  return `${baseUrl.replace(/\/+$/, "")}/${rawUrl.replace(/^\/+/, "")}`;
+  const trimmed = String(rawUrl ?? "").trim();
+  if (!trimmed) return "";
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const driveMatch =
+    trimmed.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{20,64})/i) ||
+    trimmed.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([A-Za-z0-9_-]{20,64})/i);
+  if (driveMatch?.[1]) {
+    return `${cleanBase}/api/media/drive-mp4/${driveMatch[1]}`;
+  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `${cleanBase}/${trimmed.replace(/^\/+/, "")}`;
 }
 
 export function LessonStudyPlayerMobile({
@@ -184,6 +192,7 @@ export function LessonStudyPlayerMobile({
         tier,
         accessCode,
         sessionToken,
+        freeTrialFirstLesson,
       });
       setRoom(data);
       if (data?.lessonMeta?.lessonId) {
@@ -205,7 +214,7 @@ export function LessonStudyPlayerMobile({
     } finally {
       setLoading(false);
     }
-  }, [client, courseId, activeLessonId, bankLessonId, tier, accessCode, sessionToken]);
+  }, [client, courseId, activeLessonId, bankLessonId, tier, accessCode, sessionToken, freeTrialFirstLesson]);
 
   useEffect(() => {
     void loadRoom();
@@ -992,11 +1001,25 @@ export function LessonStudyPlayerMobile({
             </View>
 
             {formulasExpanded &&
-              (s1?.onePageSheet?.keyFormulasTex ?? []).map((fTex: string, idx: number) => (
-                <View key={idx} style={[styles.solutionBox, { marginTop: 8 }]}>
-                  {MathBlock(fTex)}
-                </View>
-              ))}
+              (s1?.onePageSheet?.keyFormulasTex ?? [])
+                .flatMap((fTex: string) => {
+                  const clean = String(fTex ?? "").trim();
+                  if (!clean) return [];
+                  const stripped = clean
+                    .replace(/^\$\$([\s\S]+)\$\$$/, "$1")
+                    .replace(/^\$([^$]+)\$$/, "$1")
+                    .trim();
+                  const parts = stripped
+                    .split(/;\s*\\q?quad\s*/g)
+                    .map((p) => p.trim())
+                    .filter(Boolean);
+                  return parts.length > 1 ? parts : [clean];
+                })
+                .map((subTex: string, idx: number) => (
+                  <View key={idx} style={[styles.solutionBox, { marginTop: 8, maxWidth: "100%", overflow: "hidden" }]}>
+                    {MathBlock(subTex.includes("$") ? subTex : `$$${subTex}$$`)}
+                  </View>
+                ))}
           </View>
 
           <Pressable style={styles.primaryBtn} onPress={() => setActiveStep(2)}>
@@ -1304,7 +1327,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingRight: 16,
+    paddingLeft: 2,
+    paddingRight: 20,
   },
   stepChip: {
     flexShrink: 0,

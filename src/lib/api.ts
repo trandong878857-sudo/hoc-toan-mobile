@@ -429,7 +429,7 @@ export async function listMyClasses(
 
 export type StudentGrade = '10' | '11' | '12';
 export type StudentPurpose = 'midterm' | 'final' | 'exam' | 'reference';
-export type ExamInterest = 'tn' | 'vact' | 'dgnl';
+export type ExamInterest = 'tn' | 'vact' | 'dgnl' | 'hsca' | 'sat';
 
 export type StudentProfile = {
   grade: string;
@@ -923,7 +923,7 @@ export type SolutionVideoListResponseV37 = {
 export type SolutionVideo = {
   id: number;
   title: string;
-  kind: 'solution' | 'lesson' | 'exam_prep' | 'vact';
+  kind: 'solution' | 'lesson' | 'exam_prep' | 'vact' | 'hsca' | 'sat';
   track: string;
   summary: string;
   questionTex: string;
@@ -1073,7 +1073,7 @@ export type VideoCatalogItemMobile = {
   cardKind: 'solution_video' | 'course_lesson' | 'casio_twin';
   id: number;
   title: string;
-  kind: 'solution' | 'lesson' | 'casio' | 'exam_prep' | 'vact';
+  kind: 'solution' | 'lesson' | 'casio' | 'exam_prep' | 'vact' | 'hsca' | 'sat';
   grade: '10' | '11' | '12' | 'unassigned';
   gradeLabel: string;
   chapterTitle: string;
@@ -1141,7 +1141,7 @@ export async function queryVideoCatalogMobile(
     page?: number;
     limit?: number;
     videoId?: number;
-    kind?: 'all' | 'solution' | 'lesson' | 'casio' | 'exam_prep' | 'vact';
+    kind?: 'all' | 'solution' | 'lesson' | 'casio' | 'exam_prep' | 'vact' | 'hsca' | 'sat';
     grade?: 'all' | '10' | '11' | '12' | 'unassigned';
     visibilityScope?: 'all' | 'public' | 'private';
     q?: string;
@@ -1722,7 +1722,7 @@ export type StudentReviewHubResponse = {
     videos: {
       id: number;
       title: string;
-      kind: 'solution' | 'lesson' | 'exam_prep' | 'vact';
+      kind: 'solution' | 'lesson' | 'exam_prep' | 'vact' | 'hsca' | 'sat';
       summary: string;
       lessonTitle: string | null;
       url: string | null;
@@ -3161,6 +3161,7 @@ export async function listQuestionBank(
     lesson?: string;
     status?: 'approved' | 'draft';
     hasSolutionVideo?: 'all' | 'with' | 'without';
+    examTrack?: 'all' | 'sgk' | 'tn_thpt' | 'vact' | 'hsca' | 'sat';
     id?: number;
     limit?: number;
     offset?: number;
@@ -3516,7 +3517,7 @@ export async function saveSolutionVideo(
   input: {
     id?: number;
     title: string;
-    kind?: 'solution' | 'lesson' | 'exam_prep' | 'vact';
+    kind?: 'solution' | 'lesson' | 'exam_prep' | 'vact' | 'hsca' | 'sat';
     track?: string;
     summary?: string;
     questionTex?: string;

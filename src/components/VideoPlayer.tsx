@@ -42,7 +42,14 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate, seekToSec, resumeSec },
   ref,
 ) {
-  const resolved = resolveMediaUrl(url);
+  const normalizedRawUrl = (() => {
+    const s = String(url ?? '').trim();
+    const dm =
+      s.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{20,64})/i) ||
+      s.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([A-Za-z0-9_-]{20,64})/i);
+    return dm?.[1] ? `/api/media/drive-mp4/${dm[1]}` : url;
+  })();
+  const resolved = resolveMediaUrl(normalizedRawUrl);
   const embed = resolved ? embedUrl(resolved) : null;
   const [source, setSource] = useState<string | null>(embed ? null : resolved);
   const [speed, setSpeed] = useState<number>(1);

@@ -138,8 +138,32 @@ export default function PublicLibraryScreen() {
       </ScrollView>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          <Chip label="Mọi kỳ thi" active={!examType} onPress={() => setExamType('')} />
-          {EXAM_TYPE_GROUP_OPTIONS.map((item) => (
+        {[
+          { value: '', label: 'Tất cả kỳ thi' },
+          { value: 'TERM:THPT', label: '🎓 TN THPT' },
+          { value: 'TERM:VACT', label: '🧭 V-ACT (ĐHQG)' },
+          { value: 'TERM:HSCA', label: '🏛️ H-SCA (ĐHSP)' },
+          { value: 'TERM:SAT', label: '🌐 Digital SAT' },
+        ].map((q) => (
+          <Chip
+            key={`quick-${q.value || 'all'}`}
+            label={q.label}
+            active={examType === q.value}
+            onPress={() => {
+              const next = q.value && examType === q.value ? '' : q.value;
+              setExamType(next);
+              if (next === 'TERM:HSCA' || next === 'TERM:VACT' || next === 'TERM:THPT' || next === 'TERM:SAT') {
+                if (grade === '10' || grade === '11') setGrade('');
+              }
+            }}
+          />
+        ))}
+      </ScrollView>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {EXAM_TYPE_GROUP_OPTIONS.filter(
+            (item) => !['TERM:THPT', 'TERM:VACT', 'TERM:HSCA', 'TERM:SAT'].includes(item.value),
+          ).map((item) => (
             <Chip
               key={item.value}
               label={item.label}

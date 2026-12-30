@@ -33,6 +33,8 @@ const VIDEO_KIND_LABELS: Record<SolutionVideo['kind'], string> = {
   lesson: 'Bài giảng',
   exam_prep: 'Ôn thi',
   vact: 'V-ACT',
+  hsca: 'H-SCA (ĐHSP)',
+  sat: 'Digital SAT',
 };
 
 // Chi tiết video: nạp lại danh sách để URL ký còn tươi; ghi tiến độ đúng

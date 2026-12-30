@@ -43,8 +43,10 @@ const PAGE_SIZE = 30;
 const KIND_LABELS: Record<SolutionVideo['kind'], string> = {
   lesson: 'Bài giảng SGK',
   solution: 'Chữa câu hỏi',
-  exam_prep: 'Luyện đề',
-  vact: 'ĐGNL / V-ACT',
+  exam_prep: 'Luyện đề TN THPT',
+  vact: 'ĐGNL V-ACT',
+  hsca: 'ĐGNL H-SCA',
+  sat: 'Digital SAT',
 };
 
 export default function TeacherVideosMobileScreen() {
@@ -213,7 +215,7 @@ export default function TeacherVideosMobileScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={styles.chipRow}>
             <Chip label="Tất cả loại" active={kindFilter === 'all'} onPress={() => setKindFilter('all')} />
-            {(['lesson', 'solution', 'exam_prep', 'vact'] as const).map((k) => (
+            {(['lesson', 'solution', 'exam_prep', 'vact', 'hsca', 'sat'] as const).map((k) => (
               <Chip
                 key={k}
                 label={KIND_LABELS[k]}
@@ -367,7 +369,7 @@ export default function TeacherVideosMobileScreen() {
               multiline
             />
             <View style={styles.chipRow}>
-              {(['solution', 'lesson', 'exam_prep', 'vact'] as const).map((k) => (
+              {(['solution', 'lesson', 'exam_prep', 'vact', 'hsca', 'sat'] as const).map((k) => (
                 <Chip
                   key={k}
                   label={KIND_LABELS[k]}

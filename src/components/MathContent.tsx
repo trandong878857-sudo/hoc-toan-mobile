@@ -619,7 +619,7 @@ window.__render=render;
 const PAGE_CSS = `
 *{box-sizing:border-box}
 body{margin:0;padding:4px 2px;font-family:-apple-system,Roboto,'Segoe UI',sans-serif;font-size:16px;line-height:1.55;color:#1c2420;background:transparent}
-#root{overflow:hidden}
+#root{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;max-width:100%}
 .section{margin-bottom:18px}
 .badge{display:inline-block;background:#e3efe9;color:#0B6B4F;font-weight:700;font-size:13px;border-radius:8px;padding:2px 8px;margin-bottom:6px}
 .prompt{white-space:normal;word-wrap:break-word;line-height:2.05;overflow-x:auto;-webkit-overflow-scrolling:touch}

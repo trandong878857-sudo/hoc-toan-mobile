@@ -45,6 +45,8 @@ export const EXAM_INTEREST_LABELS: Record<ExamInterest, string> = {
   tn: 'Tốt nghiệp THPT',
   vact: 'ĐGNL TP.HCM (V-ACT)',
   dgnl: 'ĐGNL Hà Nội (HSA)',
+  hsca: 'ĐGNL chuyên biệt (H-SCA)',
+  sat: 'Digital SAT',
 };
 
 // Hằng ngày thi (đồng bộ với client/src/examDates.ts trên web — không gọi API).
