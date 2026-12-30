@@ -1812,6 +1812,7 @@ function ShortAnswerInput({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const inputRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+  const lastCellCommitRef = useRef<{ idx: number; ch: string; at: number }>({ idx: -1, ch: '', at: 0 });
 
   // Đăng ký ô Trả lời ngắn với ngăn kéo Casio để bấm "Chép KQ" điền nhanh kết quả
   useEffect(() => {
@@ -1844,6 +1845,16 @@ function ShortAnswerInput({
 
   const handleChangeText = (index: number, text: string) => {
     const chars = text.replace(SHORT_ANSWER_ALLOWED, '');
+    const nowTs = Date.now();
+    // Chặn bàn phím Android cũ (Galaxy Tab 4) bắn đúp cùng 1 số sang ô kế tiếp trong < 40ms
+    if (
+      chars.length === 1 &&
+      index === lastCellCommitRef.current.idx + 1 &&
+      chars === lastCellCommitRef.current.ch &&
+      nowTs - lastCellCommitRef.current.at < 40
+    ) {
+      return;
+    }
     if (chars.length === 0) {
       // Xóa ký tự trong ô (hoặc gõ ký tự không được phép): ô về trống,
       // con trỏ ở nguyên ô này; xóa tiếp sẽ lùi ô trước (onKeyPress).
@@ -1859,6 +1870,7 @@ function ShortAnswerInput({
       if (chars === cells[index]) return;
       const next = [...cells];
       next[index] = chars;
+      lastCellCommitRef.current = { idx: index, ch: chars, at: nowTs };
       commit(next);
       if (index < SHORT_ANSWER_CELLS - 1) inputRefs.current[index + 1]?.focus();
       return;

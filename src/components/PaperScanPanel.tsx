@@ -36,6 +36,10 @@ export function PaperScanPanel() {
   if (!token) return null;
 
   const prepareAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+    const shortest = Math.min(asset.width ?? 0, asset.height ?? 0);
+    if (shortest > 0 && shortest < 320) {
+      throw new Error('Ảnh chụp hơi nhỏ/mờ (dưới 320px) — hệ thống chặn sớm để không tốn lượt chấm AI của em. Em giữ chắc tay chụp gần và đủ sáng nhé!');
+    }
     const longest = Math.max(asset.width ?? 0, asset.height ?? 0);
     const actions =
       longest > 1600

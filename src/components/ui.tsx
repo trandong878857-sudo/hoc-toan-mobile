@@ -1,10 +1,14 @@
 // Thành phần giao diện dùng chung: tông xanh lá #0B6B4F trên nền #F4F5F3,
 // chữ tối giản, nội dung giới hạn 640px căn giữa trên màn hình rộng.
+// V4.0: Chống bàn phím che form đồng nhất 100% trên cả Android (Galaxy Tab 4 / điện thoại) và iOS (iPhone / iPad),
+// tự động đẩy cả màn hình thường lẫn Modal lên trên bàn phím và tự cuộn tới ô TextInput đang gõ.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   ActivityIndicator,
+  Dimensions,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,12 +18,15 @@ import {
   Text,
   TextInput,
   View,
+  type KeyboardEvent,
   type NativeScrollEvent,
-  type ScrollViewInstance,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type StyleProp,
   type TextInputProps,
+  type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSessionExpiredMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCasioSheetInset } from '../lib/casioControl';
@@ -29,28 +36,42 @@ export { ACCENT, PrimaryButton };
 export const BG = '#F4F5F3';
 export const CARD_BORDER = '#dfe5df';
 
+/**
+ * Hook theo dõi chiều cao bàn phím thực tế trên cả Android & iOS.
+ */
+export function useCrossPlatformKeyboardHeight(): number {
+  const [kbHeight, setKbHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const onShow = (e: KeyboardEvent) => {
+      const h = Math.max(0, Math.round(e?.endCoordinates?.height ?? 0));
+      setKbHeight(h);
+    };
+    const onHide = () => setKbHeight(0);
+
+    const subShow = Keyboard.addListener(showEvent, onShow);
+    const subHide = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
+
+  return kbHeight;
+}
+
 export type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
-  // true khi màn hình nằm dưới header của Stack (màn chi tiết): header đã
-  // chừa vùng an toàn phía trên nên chỉ cần cạnh dưới (không có tab bar).
-  // Mặc định false cho màn tab / màn gốc không header: chỉ cần cạnh trên,
-  // cạnh dưới đã có tab bar chừa sẵn.
   header?: boolean;
-  // true cho màn tab: Tabs đã có header phía trên và tab bar phía dưới chừa
-  // vùng an toàn, Screen không chừa thêm cạnh nào (tránh khoảng trắng thừa).
   tab?: boolean;
-  // true cho màn nhiều ô nhập: bọc KeyboardAvoidingView để bàn phím không
-  // che ô đang nhập (iOS dùng padding, Android tự co cửa sổ).
+  // V4.0: Mặc định bật tránh bàn phím trên mọi màn cuộn cho cả Android & iOS
   keyboard?: boolean;
-  // Kéo để làm mới (chỉ khi scroll): nối với refetch + isRefetching của
-  // react-query ở màn danh sách. Màn danh sách không cuộn (FlatList) tự gắn
-  // RefreshControl vào FlatList của nó.
   refreshing?: boolean;
   onRefresh?: () => void;
-  // Theo dõi vị trí cuộn / điều khiển cuộn từ ngoài (chỉ áp cho nhánh
-  // scroll=true): ví dụ hiện nút quay lại khi đã cuộn xuống, hoặc cuộn
-  // tới một vị trí nhất định qua scrollRef.
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollRef?: RefObject<ScrollViewInstance | null>;
 };
@@ -60,24 +81,76 @@ export function Screen({
   scroll = true,
   header = false,
   tab = false,
-  keyboard = false,
+  keyboard = true,
   refreshing = false,
   onRefresh,
   onScroll,
   scrollRef,
 }: ScreenProps) {
+  const insets = useSafeAreaInsets();
   const casioInset = useCasioSheetInset();
+  const kbHeight = useCrossPlatformKeyboardHeight();
+  const internalScrollRef = useRef<ScrollViewInstance | null>(null);
+  const activeScrollRef = scrollRef ?? internalScrollRef;
+  const scrollOffsetYRef = useRef(0);
+
+  const ensureFocusedInputVisible = useCallback(
+    (currentKbHeight: number) => {
+      if (!scroll || currentKbHeight <= 0) return;
+      const focusedInput = TextInput.State?.currentlyFocusedInput?.();
+      if (!focusedInput || typeof (focusedInput as any).measureInWindow !== 'function') return;
+
+      (focusedInput as any).measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return;
+        const winH = Dimensions.get('window').height;
+        // Chừa thêm 44px cho thanh gợi ý từ (iOS QuickType / Samsung Suggestion Strip)
+        const kbTopY = winH - currentKbHeight - 44;
+        const inputBottomY = y + h + 16;
+        if (inputBottomY > kbTopY) {
+          const delta = inputBottomY - kbTopY;
+          activeScrollRef.current?.scrollTo({
+            y: Math.max(0, scrollOffsetYRef.current + delta),
+            animated: true,
+          });
+        }
+      });
+    },
+    [scroll, activeScrollRef],
+  );
+
+  useEffect(() => {
+    if (kbHeight > 0) {
+      const timer = setTimeout(() => ensureFocusedInputVisible(kbHeight), 90);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [kbHeight, ensureFocusedInputVisible]);
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollOffsetYRef.current = e.nativeEvent.contentOffset.y;
+    onScroll?.(e);
+  };
+
+  // Đệm đáy thông minh: vừa tránh CasioSheet vừa nâng toàn bộ form vượt khỏi bàn phím trên cả Android lẫn iOS
+  const extraBottomPad = Math.max(
+    casioInset > 0 ? 32 + casioInset : 20,
+    kbHeight > 0 ? (Platform.OS === 'android' ? Math.min(kbHeight * 0.55, 180) + 48 : 56) : 20,
+  );
+
+  const iosVerticalOffset = header ? 52 + insets.top : tab ? 52 + insets.top : 0;
+
   const content = scroll ? (
     <ScrollView
-      ref={scrollRef}
-      onScroll={onScroll}
-      // Chỉ phát sự kiện cuộn liên tục khi màn hình thật sự cần theo dõi.
-      scrollEventThrottle={onScroll ? 16 : undefined}
+      ref={activeScrollRef}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
+      automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       contentContainerStyle={[
         styles.scrollContent,
-        casioInset > 0 && { paddingBottom: 32 + casioInset },
+        { paddingBottom: extraBottomPad },
       ]}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
       refreshControl={
         onRefresh ? (
           <RefreshControl
@@ -94,17 +167,15 @@ export function Screen({
   ) : (
     <View style={[styles.content, styles.nonScrollContent]}>{children}</View>
   );
+
   return (
     <SafeAreaView style={styles.screen} edges={tab ? [] : header ? ['bottom'] : ['top']}>
       {keyboard ? (
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          // iOS: khi màn nằm dưới header/tab, vùng tránh bàn phím phải
-          // trừ thêm chiều cao header (~88 gồm vùng an toàn) thì ô nhập
-          // cuối form mới không bị bàn phím che. Màn gốc không header
-          // (đăng nhập...) để 0, thêm offset sẽ đẩy form lên thừa.
-          keyboardVerticalOffset={Platform.OS === 'ios' ? (header || tab ? 88 : 0) : 0}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          enabled={Platform.OS === 'ios' || !scroll}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? iosVerticalOffset : 0}
         >
           {content}
         </KeyboardAvoidingView>
@@ -112,6 +183,46 @@ export function Screen({
         content
       )}
     </SafeAreaView>
+  );
+}
+
+/**
+ * Khung bọc Modal Bottom-Sheet tự đẩy form lên trên bàn phím đồng nhất trên cả iOS và Android.
+ */
+export function KeyboardSafeModalSheet({
+  children,
+  onClose,
+  sheetStyle,
+}: {
+  children: ReactNode;
+  onClose?: () => void;
+  sheetStyle?: StyleProp<ViewStyle>;
+}) {
+  const kbHeight = useCrossPlatformKeyboardHeight();
+  const insets = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView
+      style={styles.modalBackdrop}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Pressable style={styles.flex} onPress={onClose} />
+      <View
+        style={[
+          styles.modalSheet,
+          {
+            paddingBottom:
+              Platform.OS === 'android' && kbHeight > 0
+                ? kbHeight + 16
+                : Math.max(18, insets.bottom + 14),
+          },
+          sheetStyle,
+        ]}
+      >
+        <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
+          <View style={{ gap: 12 }}>{children}</View>
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -169,9 +280,6 @@ export function Field({
   );
 }
 
-// Ô mật khẩu có nút con mắt hiện/ẩn nằm trong cùng khung nhập. Props giống
-// Field nhưng không nhận secureTextEntry — trạng thái hiện/ẩn tự quản lý
-// bên trong để các màn hình khỏi lặp lại useState + nút bấm.
 export function PasswordField({
   label,
   error,
@@ -271,6 +379,19 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 16, alignItems: 'center' },
   content: { width: '100%', maxWidth: 640, gap: 12 },
   nonScrollContent: { flex: 1, alignSelf: 'center', padding: 16 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    maxHeight: '88%',
+  },
   card: {
     backgroundColor: '#fff',
     borderWidth: 1,
@@ -305,8 +426,6 @@ const styles = StyleSheet.create({
   },
   inputMultiline: { minHeight: 88, textAlignVertical: 'top' },
   requiredStar: { color: '#c0392b' },
-  // Khung ô mật khẩu: viền/nền như ô nhập thường, nút con mắt nằm trong
-  // khung ở mép phải để không tốn thêm một nút rời cạnh ô.
   passwordWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -322,7 +441,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1c2420',
   },
-  // Vùng bấm tối thiểu 44×44 cho dễ chạm trên điện thoại.
   eyeButton: {
     minWidth: 44,
     minHeight: 44,

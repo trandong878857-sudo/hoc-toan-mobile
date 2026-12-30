@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View, Platform } from 'react-native';
 import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { StudentFeedbackButton } from './StudentFeedbackButton';
 import {
@@ -452,7 +452,7 @@ export function StudentAccountScreen() {
             <Field
               label="Giờ nhắc học (HH:MM)"
               placeholder="19:30"
-              keyboardType="numbers-and-punctuation"
+              keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad"}
               autoCapitalize="none"
               autoCorrect={false}
               maxLength={5}

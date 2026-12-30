@@ -8,8 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
-} from 'react-native';
+  View, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 /**
@@ -260,7 +259,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
                   value={currentAnswer}
                   onChangeText={setAnswer}
                   maxLength={currentAnswer.trim().startsWith('-') ? 6 : 5}
-                  keyboardType="numbers-and-punctuation"
+                  keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad"}
                   autoCapitalize="none"
                   placeholder="Ví dụ: 23/4 hoặc 5.75"
                 />

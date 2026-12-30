@@ -50,6 +50,7 @@ export default function CourseLessonStudyScreen() {
         bankLessonId={bankLessonId}
         sessionToken={resolvedSessionToken}
         accessCode={params.accessCode ? String(params.accessCode) : undefined}
+        freeTrialFirstLesson={String((params as any).freeTrialFirstLesson ?? '') === '1'}
         api={studyApi}
         renderMath={(tex) => <MathContent tex={tex} autoHeight />}
         renderVideoPlayer={({ videoUrl, seekToSec, resumeSec, onProgressSec }) => (

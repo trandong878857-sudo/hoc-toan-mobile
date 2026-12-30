@@ -33,12 +33,12 @@ const STORAGE_VIEW_MODE_KEY = 'ht:casio-mobile-view-v3';
 
 const CASIO_URLS: Record<CasioModel, { primary: string; fallback: string; label: string }> = {
   '580': {
-    primary: 'https://hocgihocdi.online/casio-proxy/580/?v=k4r2',
+    primary: 'https://hocgihocdi.online/casio-proxy/580/?v=k4v4',
     fallback: 'https://bitex-calculator-beta.netlify.app/',
     label: 'fx-580VN X',
   },
   '880': {
-    primary: 'https://hocgihocdi.online/casio-proxy/880/?v=k4r2',
+    primary: 'https://hocgihocdi.online/casio-proxy/880/?v=k4v4',
     fallback: 'https://fx880btgplus.netlify.app/',
     label: 'fx-880BTG',
   },
@@ -111,47 +111,256 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
     document.head.appendChild(rnStyle);
   } catch (e) {}
 
-  // Sự kiện chạm gốc đi tự nhiên vào máy 580 và 880 (KHÔNG stopImmediatePropagation ở capture phase):
-  // chỉ rung Haptics thụ động tại pointerdown và chặn click đúp cùng 1 phím cách nhau < 45ms.
-  var KEY_SEL = '.key:not(.key-locked), #keypad .key:not(.key-locked), button[data-key], button[data-action], button[data-digit]';
-  var DUP_CLICK_MS = 45;
-  var lastHapticAt = -1e9;
-  var lastClickAt = -1e9;
-  var lastClickKey = null;
+  // --- Máy trạng thái cảm ứng thống nhất V4 (Chặn tuyệt đối nhảy 2 số 9 -> 99 trên Galaxy Tab 4 / Android WebView & iOS, giữ đủ 99 khi bấm 2 lần thật) ---
+  (function installHtCasioTouchFixV2() {
+    if (window.__htCasioTouchFixV2) return;
+    window.__htCasioTouchFixV2 = true;
 
-  function fireKeyHaptic(keyEl) {
-    var now = performance.now();
-    if (now - lastHapticAt < DUP_CLICK_MS) return;
-    lastHapticAt = now;
-    try {
-      var keyLabel = (keyEl && (keyEl.getAttribute('data-key') || keyEl.getAttribute('data-digit') || keyEl.getAttribute('data-action') || keyEl.id || keyEl.textContent || '')).trim().slice(0, 24);
-      postRN({ type: 'CASIO_KEY', key: keyLabel });
-    } catch (e) {}
-  }
+    var DEBOUNCE_MS = 35;
+    var DUP_CLICK_MS = 45;
+    var GAP_RADIUS_PX = 5;
+    var GHOST_CLICK_WINDOW_MS = 950;
+    var KEY_SELECTOR = '.key:not(.key-locked), button[data-key]:not(.key-locked), button[data-digit]:not(.key-locked), button[data-action]:not(.key-locked)';
 
-  document.addEventListener('pointerdown', function(ev) {
-    try {
-      if (ev.pointerType && ev.pointerType !== 'touch' && ev.pointerType !== 'pen') return;
-      var keyEl = ev.target && ev.target.closest ? ev.target.closest(KEY_SEL) : null;
-      if (!keyEl) return;
-      fireKeyHaptic(keyEl);
-    } catch (e) {}
-  }, { passive: true });
+    var activePointers = new Set();
+    var press = null; // { id, key, startX, startY, scrolled, firedOnDown }
+    var lastTouchAt = -1e9;
+    var lastSyntheticDispatchAt = -1e9;
+    var lastSyntheticKey = null;
+    var lastDesktopClickAt = -1e9;
+    var lastDesktopClickKey = null;
+    var lastHapticAt = -1e9;
+    var dispatchingProxyClick = false;
 
-  document.addEventListener('click', function(ev) {
-    try {
-      var keyEl = ev.target && ev.target.closest ? ev.target.closest(KEY_SEL) : null;
-      if (!keyEl) return;
+    function notifyRnHaptic(keyEl) {
       var now = performance.now();
-      if (keyEl === lastClickKey && (now - lastClickAt) < DUP_CLICK_MS) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
+      if (now - lastHapticAt < DEBOUNCE_MS) return;
+      lastHapticAt = now;
+      try {
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+          var label = (keyEl && (keyEl.getAttribute('data-key') || keyEl.getAttribute('data-digit') || keyEl.getAttribute('data-action') || keyEl.id || keyEl.textContent || '')).trim().slice(0, 24);
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CASIO_KEY', key: label }));
+        }
+      } catch (err) {}
+    }
+
+    function getKeypadEl() {
+      return document.getElementById('keypad') || document.querySelector('.keypad');
+    }
+
+    function isDialogOpen() {
+      return Boolean(document.querySelector('dialog[open]'));
+    }
+
+    function isScrollMode() {
+      return document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('ht-mode-scroll');
+    }
+
+    function findNearestGapKey(clientX, clientY) {
+      var keypad = getKeypadEl();
+      if (!keypad || isDialogOpen()) return null;
+      var keys = keypad.querySelectorAll('.key:not(.key-locked)');
+      var bestKey = null;
+      var bestDist = GAP_RADIUS_PX + 0.001;
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var r = k.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          return k;
+        }
+        // Đón thêm nhãn phụ phía trên phím hàm mỏng (sin^-1 / ln / tan^-1) tối đa 38% chiều cao hoặc 5px khe mà không lấn phím hàng trên
+        var padTop = Math.min(8, Math.max(GAP_RADIUS_PX, r.height * 0.36));
+        var dx = Math.max(r.left - clientX, 0, clientX - r.right);
+        var dy = clientY < r.top ? (r.top - clientY <= padTop ? (r.top - clientY) * 0.55 : r.top - clientY) : Math.max(0, clientY - r.bottom);
+        var dist = Math.hypot(dx, dy);
+        if (dist <= GAP_RADIUS_PX && dist < bestDist) {
+          bestDist = dist;
+          bestKey = k;
+        }
+      }
+      return bestKey;
+    }
+
+    function resolveKeypadKey(clientX, clientY, target) {
+      if (isDialogOpen()) return null;
+      var direct = target && target.closest ? target.closest(KEY_SELECTOR) : null;
+      if (direct) return direct;
+      var keypad = getKeypadEl();
+      if (keypad && target && keypad.contains && keypad.contains(target)) {
+        return findNearestGapKey(clientX, clientY);
+      }
+      return findNearestGapKey(clientX, clientY);
+    }
+
+    function staysWithinSlop(p, clientX, clientY) {
+      var r = p.key.getBoundingClientRect();
+      var slop = Math.max(14, Math.min(22, r.height * 0.55));
+      return (
+        clientX >= r.left - slop &&
+        clientX <= r.right + slop &&
+        clientY >= r.top - slop - 4 &&
+        clientY <= r.bottom + slop
+      );
+    }
+
+    function clearPress() {
+      if (press && press.key && press.key.classList) {
+        press.key.classList.remove('touch-pressed');
+      }
+      press = null;
+    }
+
+    function resetAll() {
+      clearPress();
+      activePointers.clear();
+    }
+
+    window.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      var now = performance.now();
+      lastTouchAt = now;
+      activePointers.add(e.pointerId);
+      if (activePointers.size > 1) {
+        clearPress();
         return;
       }
-      lastClickAt = now;
-      lastClickKey = keyEl;
-    } catch (e) {}
-  }, true);
+      var key = resolveKeypadKey(e.clientX, e.clientY, e.target);
+      if (!key) return;
+
+      var scrollMode = isScrollMode();
+      if (!scrollMode) {
+        e.preventDefault();
+      }
+      // Chặn sự kiện pointerdown lan xuống gây kích hoạt kép với click tổng hợp bên dưới
+      e.stopImmediatePropagation();
+
+      var firedOnDown = false;
+      if (!scrollMode) {
+        if (now - lastSyntheticDispatchAt < DEBOUNCE_MS) {
+          return;
+        }
+        lastSyntheticDispatchAt = now;
+        lastSyntheticKey = key;
+        firedOnDown = true;
+        notifyRnHaptic(key);
+        dispatchingProxyClick = true;
+        try {
+          key.click();
+        } finally {
+          dispatchingProxyClick = false;
+        }
+      }
+
+      press = {
+        id: e.pointerId,
+        key: key,
+        startX: e.clientX,
+        startY: e.clientY,
+        scrolled: false,
+        firedOnDown: firedOnDown
+      };
+      if (key.classList) key.classList.add('touch-pressed');
+    }, { capture: true, passive: false });
+
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (!press || press.id !== e.pointerId) return;
+      lastTouchAt = performance.now();
+
+      if (isScrollMode() && Math.abs(e.clientY - press.startY) > 11) {
+        press.scrolled = true;
+        clearPress();
+        return;
+      }
+      if (!staysWithinSlop(press, e.clientX, e.clientY)) {
+        clearPress();
+      }
+      e.stopImmediatePropagation();
+    }, { capture: true, passive: false });
+
+    window.addEventListener('pointerup', function (e) {
+      activePointers.delete(e.pointerId);
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      var now = performance.now();
+      lastTouchAt = now;
+
+      if (!press || press.id !== e.pointerId) return;
+      var p = press;
+      var accept = !p.firedOnDown && !p.scrolled && !isDialogOpen() && staysWithinSlop(p, e.clientX, e.clientY);
+      clearPress();
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      if (accept && (now - lastSyntheticDispatchAt) >= DEBOUNCE_MS) {
+        lastSyntheticDispatchAt = now;
+        lastSyntheticKey = p.key;
+        notifyRnHaptic(p.key);
+        dispatchingProxyClick = true;
+        try {
+          p.key.click();
+        } finally {
+          dispatchingProxyClick = false;
+        }
+      }
+    }, { capture: true, passive: false });
+
+    window.addEventListener('pointercancel', function (e) {
+      activePointers.delete(e.pointerId);
+      if (press && press.id === e.pointerId) clearPress();
+    }, { capture: true });
+
+    window.addEventListener('touchstart', function (e) {
+      lastTouchAt = performance.now();
+      if (!isScrollMode() && e.touches && e.touches.length === 1) {
+        var t = e.touches[0];
+        if (resolveKeypadKey(t.clientX, t.clientY, e.target)) {
+          e.preventDefault();
+        }
+      }
+    }, { capture: true, passive: false });
+
+    window.addEventListener('touchend', function (e) {
+      lastTouchAt = performance.now();
+      if (!isScrollMode() && e.changedTouches && e.changedTouches.length === 1) {
+        var t = e.changedTouches[0];
+        if (resolveKeypadKey(t.clientX, t.clientY, e.target)) {
+          e.preventDefault();
+        }
+      }
+    }, { capture: true, passive: false });
+
+    // Chặn tuyệt đối click gốc trễ 80-350ms của Galaxy Tab 4 / Android WebView (e.isTrusted === true sau chạm cảm ứng)
+    window.addEventListener('click', function (e) {
+      if (dispatchingProxyClick) return;
+      var now = performance.now();
+      var key = (e.target && e.target.closest ? e.target.closest(KEY_SELECTOR) : null) || resolveKeypadKey(e.clientX, e.clientY, e.target);
+      if (!key) return;
+
+      if (e.isTrusted) {
+        var fromTouch = e.pointerType === 'touch' || e.pointerType === 'pen' || (now - lastTouchAt < GHOST_CLICK_WINDOW_MS);
+        if (fromTouch) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        if (key === lastDesktopClickKey && (now - lastDesktopClickAt) < DUP_CLICK_MS) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        lastDesktopClickAt = now;
+        lastDesktopClickKey = key;
+      } else if (key === lastSyntheticKey && (now - lastSyntheticDispatchAt) < DEBOUNCE_MS) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+
+    window.addEventListener('blur', resetAll);
+    window.addEventListener('pagehide', resetAll);
+  })();
 
   // Fallback setViewMode + Sticky Mini-LCD khi tải từ Netlify gốc (nếu proxy chưa tiêm #ht-casio-patch-script)
   var hasProxyPatch = Boolean(document.getElementById('ht-casio-patch-script'));

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
+import { MobileDiscoverCoursesZone2V4 } from '../../../components/ClassroomV4MobileWidgets';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -54,7 +55,7 @@ export default function ClassroomTabScreen() {
   const [redeemCode, setRedeemCode] = useState('');
   const [redeemMsg, setRedeemMsg] = useState<string | null>(null);
   const [annOpen, setAnnOpen] = useState(false);
-  const [coursesOpen, setCoursesOpen] = useState(false);
+  const [coursesOpen, setCoursesOpen] = useState(true);
   const [scoresOpen, setScoresOpen] = useState(false);
 
   const myClasses = useQuery({
@@ -311,10 +312,22 @@ export default function ClassroomTabScreen() {
     </Card>
   );
 
-  // Trường hợp chưa vào lớp nào: CHỈ hiện đúng 1 thẻ nhập mã lớp / mã kích hoạt sạch sẽ.
+  const discoverZone2Element = (
+    <MobileDiscoverCoursesZone2V4
+      sessionToken={token}
+      enrolledCourseIds={myCourses.map((c) => c.id)}
+      onOpenTrialLesson1={(cid) => router.push(`/(app)/course/study/${cid}?freeTrialFirstLesson=1` as any)}
+      onBackupOrderClaimed={() => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments(student?.id) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) });
+      }}
+    />
+  );
+
   if (!hasJoinedClass) {
     return (
       <Screen tab keyboard refreshing={refreshing} onRefresh={onRefresh}>
+        {discoverZone2Element}
         {renderCodeJoinCard()}
       </Screen>
     );
@@ -499,6 +512,7 @@ export default function ClassroomTabScreen() {
             : null}
         </>
       ) : null}
+      {discoverZone2Element}
     </Screen>
   );
 }

@@ -15,6 +15,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import {
+  MobileFocusModeTopBarV4,
+  MobileFormulaHandbookModalV4,
+  MobileQuestionReportButtonV4,
+  MobileScaffoldedEssayCardV4,
+} from './ClassroomV4MobileWidgets';
+import {
   ActivityIndicator,
   Linking,
   Modal,
@@ -24,8 +30,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
-} from "react-native";
+  View, Platform } from "react-native";
 
 export type LessonTier = "sgk" | "sbt";
 
@@ -62,6 +67,7 @@ export interface LessonStudyPlayerMobileProps {
     promptText: string;
   }) => void;
   onBack?: () => void;
+  freeTrialFirstLesson?: boolean;
 }
 
 function createFallbackMobileApi(baseUrl = "https://hocgihocdi.online"): MobileLessonStudyApi {
@@ -112,6 +118,7 @@ export function LessonStudyPlayerMobile({
   renderVideoPlayer,
   onOpenQuickAsk,
   onBack,
+  freeTrialFirstLesson = false,
 }: LessonStudyPlayerMobileProps) {
   const client = useMemo(
     () => api ?? createFallbackMobileApi(apiBaseUrl),
@@ -122,6 +129,8 @@ export function LessonStudyPlayerMobile({
   const [tier, setTier] = useState<LessonTier>("sgk");
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [syllabusModalOpen, setSyllabusModalOpen] = useState<boolean>(false);
+  const [formulaModalOpen, setFormulaModalOpen] = useState<boolean>(false);
+  const [v4Override, setV4Override] = useState<any>(null);
 
   const [room, setRoom] = useState<any | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -216,6 +225,7 @@ export function LessonStudyPlayerMobile({
           eventKind: "pdf_open",
           accessCode,
           sessionToken,
+          freeTrialFirstLesson,
         });
       }
     } catch {
@@ -546,7 +556,7 @@ export function LessonStudyPlayerMobile({
               style={styles.shortInput}
               placeholder="Nhập đáp số (VD: -0,375 hoặc 1403)"
               placeholderTextColor="#94a3b8"
-              keyboardType="numbers-and-punctuation"
+              keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "decimal-pad"}
               value={shortDraft[qId] ?? ""}
               onChangeText={(t) => setShortDraft((p) => ({ ...p, [qId]: t }))}
             />
@@ -721,7 +731,54 @@ export function LessonStudyPlayerMobile({
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+    >
+      <MobileFocusModeTopBarV4
+        lessonTitle={String(meta?.displayTitle || meta?.title || "")}
+        activeStep={activeStep}
+        nextActionLabel={
+          activeStep === 1
+            ? "Việc tiếp theo: Chốt nhanh lý thuyết (Bước 2)"
+            : activeStep === 2
+              ? "Việc tiếp theo: Bài tập & Tự luận 3 bước (Bước 3)"
+              : activeStep === 3
+                ? "Việc tiếp theo: Tổng kết qua bài (Bước 4)"
+                : s4?.nextLesson
+                  ? `Qua bài kế: ${s4.nextLesson.title}`
+                  : "Ôn lại Gói bài tập"
+        }
+        onTriggerNextAction={() => {
+          if (activeStep === 1) setActiveStep(2);
+          else if (activeStep === 2) setActiveStep(3);
+          else if (activeStep === 3) setActiveStep(4);
+          else if (s4?.nextLesson) {
+            setActiveLessonId(Number(s4.nextLesson.lessonId));
+            setActiveStep(1);
+          } else {
+            setActiveStep(3);
+          }
+        }}
+        onOpenSyllabus={() => setSyllabusModalOpen(true)}
+        onOpenFormulaModal={() => setFormulaModalOpen(true)}
+        onBack={onBack}
+        v4Data={v4Override ?? room?.v4}
+        courseId={courseId}
+        sessionToken={sessionToken}
+        accessCode={accessCode}
+        apiBaseUrl={apiBaseUrl}
+        onChuyenDeToggled={(nextV4) => setV4Override(nextV4)}
+      />
+      <MobileFormulaHandbookModalV4
+        visible={formulaModalOpen}
+        onClose={() => setFormulaModalOpen(false)}
+        contextualCards={(v4Override ?? room?.v4)?.contextualFormulaCards ?? []}
+        allCards={(v4Override ?? room?.v4)?.allFormulaCards ?? []}
+        renderMath={renderMath}
+      />
       {/* HEADER + TIER + SYLLABUS TRIGGER */}
       <View style={styles.card}>
         <View style={styles.rowBetween}>
@@ -1015,6 +1072,18 @@ export function LessonStudyPlayerMobile({
       {/* STEP 3: KHAY BÀI TẬP SGK & ĐỔI SỐ 1-1 */}
       {activeStep === 3 && (
         <View style={styles.card}>
+            {((v4Override ?? room?.v4)?.activeEssayTwins ?? []).map((tw: any) => (
+              <MobileScaffoldedEssayCardV4
+                key={tw.templateCode}
+                initialTwin={tw}
+                courseId={courseId}
+                lessonId={Number(meta?.lessonId ?? activeLessonId ?? 0)}
+                sessionToken={sessionToken}
+                accessCode={accessCode}
+                apiBaseUrl={apiBaseUrl}
+                renderMath={renderMath}
+              />
+            ))}
           <Text style={styles.titleText}>
             ✍️ Khay Bài Tập {tier === "sbt" ? "Sách Bài Tập" : "SGK KNTT"}
           </Text>
