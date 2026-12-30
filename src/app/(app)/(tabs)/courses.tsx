@@ -190,7 +190,17 @@ export default function ClassroomTabScreen() {
       enrolledIds.has(c.id) ||
       classes.some((cl) => cl.courseId === c.id && cl.status === 'approved'),
   );
-  const redeemableCourses = allCourses.filter((c) => !enrolledIds.has(c.id));
+  const profileGrade = String(dashboard.data?.profile?.grade ?? '').trim();
+  const redeemableCourses = allCourses.filter((c) => {
+    if (enrolledIds.has(c.id) || Number((c as any).priceVnd ?? 1) <= 0) return false;
+    if (!profileGrade) return true;
+    const gText = `${c.grade ?? ''} ${c.title ?? ''}`;
+    if (/vé học|7 ngày/i.test(gText)) return true;
+    if (profileGrade === '10') return /(?:^|\D)10(?:\D|$)/.test(gText) && !/11\s*&\s*lớp\s*12/i.test(gText.toLowerCase());
+    if (profileGrade === '11') return /(?:^|\D)11(?:\D|$)/.test(gText);
+    if (profileGrade === '12') return /(?:^|\D)12(?:\D|$)/.test(gText) || /thpt|v-act|h-sca|sat/i.test(gText);
+    return true;
+  });
 
   const hasJoinedClass = classes.length > 0 || myCourses.length > 0 || Boolean(dashboard.data?.enrolled);
   const announcementList = announcements.data?.announcements ?? [];
@@ -315,7 +325,17 @@ export default function ClassroomTabScreen() {
   const discoverZone2Element = (
     <MobileDiscoverCoursesZone2V4
       sessionToken={token}
+      studentGrade={profileGrade || undefined}
       enrolledCourseIds={myCourses.map((c) => c.id)}
+      onOpenCourseStudy={(cid) => {
+        const matched = myCourses.find((mc) => mc.id === cid);
+        const isPureExam = matched?.productKind === 'exam_pack';
+        if (isPureExam) {
+          router.push(`/(app)/course/${cid}`);
+        } else {
+          router.push(`/(app)/course/study/${cid}` as any);
+        }
+      }}
       onOpenTrialLesson1={(cid) => router.push(`/(app)/course/study/${cid}?freeTrialFirstLesson=1` as any)}
       onBackupOrderClaimed={() => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments(student?.id) });
@@ -359,6 +379,8 @@ export default function ClassroomTabScreen() {
           <Text style={styles.statusMsg}>{classMsg}</Text>
         </Card>
       ) : null}
+
+      {discoverZone2Element}
 
       {/* 1. Thông báo mới của thầy/cô (thu gọn bản đồ tổng quan, bấm mở chi tiết) */}
       {announcementList.length > 0 ? (
@@ -426,55 +448,6 @@ export default function ClassroomTabScreen() {
         ))
       )}
 
-      {/* 3. Phòng học & chuyên đề đã mở (thu gọn tổng quan, bấm xổ chi tiết) */}
-      {myCourses.length > 0 ? (
-        <>
-          <Card>
-            <Pressable style={styles.rowBetween} onPress={() => setCoursesOpen((v) => !v)}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.itemTitle}>📚 Phòng học &amp; chuyên đề đã mở ({myCourses.length})</Text>
-                <Text style={styles.metaSmall} numberOfLines={1}>
-                  Bấm để {coursesOpen ? 'thu gọn' : 'xem danh sách phòng học & chuyên đề đã mở'}
-                </Text>
-              </View>
-              <Ionicons name={coursesOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#5B6661" />
-            </Pressable>
-          </Card>
-          {coursesOpen
-            ? myCourses.map((course) => {
-                const isTripwireCard =
-                  course.productKind === 'tripwire_pack' ||
-                  /vé học|vé thử|thi thử 7 ngày/i.test(course.title);
-                const cardMeta = [
-                  formatGradeLabel(course.grade),
-                  isTripwireCard
-                    ? 'Vé 7 ngày theo mục tiêu'
-                    : course.lessonCount > 0
-                      ? `${course.lessonCount} bài giảng`
-                      : 'Phòng luyện đề',
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <Card key={course.id} onPress={() => router.push(`/(app)/course/${course.id}`)}>
-                    <View style={styles.courseRow}>
-                      <View style={{ flex: 1, gap: 3 }}>
-                        <Text style={styles.itemTitle}>
-                          {typeof course.title === 'string'
-                            ? formatInlineTexForNativeText(course.title)
-                            : course.title}
-                        </Text>
-                        {cardMeta ? <Text style={styles.metaSmall}>{cardMeta}</Text> : null}
-                      </View>
-                      <Ionicons name="chevron-forward" size={20} color="#7A8680" />
-                    </View>
-                  </Card>
-                );
-              })
-            : null}
-        </>
-      ) : null}
-
       {/* 4. 3 bài vừa chấm gần nhất (thu gọn tổng quan, bấm xổ chi tiết) */}
       {recentScores.length > 0 ? (
         <>
@@ -512,7 +485,6 @@ export default function ClassroomTabScreen() {
             : null}
         </>
       ) : null}
-      {discoverZone2Element}
     </Screen>
   );
 }

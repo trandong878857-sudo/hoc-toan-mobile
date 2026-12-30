@@ -156,6 +156,9 @@ export function LessonStudyPlayerMobile({
 
   // Step 3 state
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
+  const [step3SubMode, setStep3SubMode] = useState<"exercises" | "essay3step">("exercises");
+  const [selectedRelatedVideoUrl, setSelectedRelatedVideoUrl] = useState<string | null>(null);
+  const [openSolutionVideoForId, setOpenSolutionVideoForId] = useState<number | null>(null);
   const [mcDraft, setMcDraft] = useState<Record<number, number>>({});
   const [tfDraft, setTfDraft] = useState<Record<number, Array<boolean | null>>>({});
   const [shortDraft, setShortDraft] = useState<Record<number, string>>({});
@@ -209,6 +212,9 @@ export function LessonStudyPlayerMobile({
       setQcResult(null);
       const firstQ = data?.step3Exercises?.items?.[0];
       setActiveQuestionId(firstQ ? Number(firstQ.questionId) : null);
+      setSelectedRelatedVideoUrl(null);
+      setOpenSolutionVideoForId(null);
+      setStep3SubMode("exercises");
     } catch (err: any) {
       setErrorMsg(err?.message || "Chưa tải được bài học.");
     } finally {
@@ -722,15 +728,32 @@ export function LessonStudyPlayerMobile({
                 {ex.solutionVideo?.videoUrl ? (
                   <Pressable
                     style={styles.secondaryBtn}
-                    onPress={() =>
-                      void Linking.openURL(
-                        resolveFullMediaUrl(ex.solutionVideo.videoUrl, apiBaseUrl)
-                      )
-                    }
+                    onPress={() => {
+                      if (renderVideoPlayer) {
+                        setOpenSolutionVideoForId((prev) => (prev === qId ? null : qId));
+                      } else {
+                        void Linking.openURL(
+                          resolveFullMediaUrl(ex.solutionVideo.videoUrl, apiBaseUrl)
+                        );
+                      }
+                    }}
                   >
-                    <Text style={styles.secondaryBtnText}>🎬 Mở video thầy chữa</Text>
+                    <Text style={styles.secondaryBtnText}>
+                      {openSolutionVideoForId === qId ? "▾ Ẩn video thầy chữa" : "🎬 Xem video thầy chữa"}
+                    </Text>
                   </Pressable>
                 ) : null}
+              </View>
+            ) : null}
+
+            {!opts?.isTwin && openSolutionVideoForId === qId && ex.solutionVideo?.videoUrl && renderVideoPlayer ? (
+              <View style={[styles.videoBox, { marginTop: 6 }]}>
+                {renderVideoPlayer({
+                  videoUrl: resolveFullMediaUrl(ex.solutionVideo.videoUrl, apiBaseUrl),
+                  seekToSec: null,
+                  resumeSec: 0,
+                  onProgressSec: () => {},
+                })}
               </View>
             ) : null}
           </View>
@@ -788,63 +811,7 @@ export function LessonStudyPlayerMobile({
         allCards={(v4Override ?? room?.v4)?.allFormulaCards ?? []}
         renderMath={renderMath}
       />
-      {/* HEADER + TIER + SYLLABUS TRIGGER */}
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
-          {onBack ? (
-            <Pressable style={styles.smallBtn} onPress={onBack}>
-              <Text style={styles.smallBtnText}>← Quay lại</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            style={styles.smallBtn}
-            onPress={() => setSyllabusModalOpen(true)}
-          >
-            <Text style={styles.smallBtnText}>☰ Mục lục chương ({room.syllabus?.length ?? 0})</Text>
-          </Pressable>
-        </View>
-
-        <Text style={styles.breadcrumbText}>
-          {meta?.gradeLabel}
-          {meta?.chapterTitle ? ` · ${meta.chapterTitle}` : ""}
-          {meta?.sgkPages ? ` · SGK tr.${meta.sgkPages}` : ""}
-        </Text>
-        <Text style={styles.titleText}>{meta?.displayTitle || meta?.title}</Text>
-
-        <View style={styles.rowBetween}>
-          <View style={styles.rowWrap}>
-            <Pressable
-              style={[styles.smallBtn, tier === "sgk" && styles.brandActiveBtn]}
-              onPress={() => setTier("sgk")}
-            >
-              <Text style={[styles.smallBtnText, tier === "sgk" && styles.whiteText]}>
-                📘 Cơ bản SGK
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.smallBtn, tier === "sbt" && styles.brandActiveBtn]}
-              onPress={() => setTier("sbt")}
-            >
-              <Text style={[styles.smallBtnText, tier === "sbt" && styles.whiteText]}>
-                🚀 Nâng cao SBT
-              </Text>
-            </Pressable>
-          </View>
-
-          <View style={effectiveLessonCompleted ? styles.masteryBadgeDone : styles.masteryBadge}>
-            <Text
-              style={[
-                styles.masteryBadgeText,
-                effectiveLessonCompleted && styles.whiteText,
-              ]}
-            >
-              {effectiveLessonCompleted
-                ? `✓ Đạt ${effectiveMasteryPct}%`
-                : `Vững ${effectiveMasteryPct}%`}
-            </Text>
-          </View>
-        </View>
-      </View>
+      {/* Đã gộp toàn bộ chọn Ngăn SGK/SBT, Độ vững & Mục lục vào nút Menu Hai Gạch (=) góc trên phải để Video hiện ngay lập tức */}
 
       {/* 4-STEP BAR: cuộn ngang không wrap để chip Bước 4 hiển thị trọn vẹn trên 360dp/390dp/SM-T531 */}
       <ScrollView
@@ -892,11 +859,11 @@ export function LessonStudyPlayerMobile({
       {/* STEP 1: VIDEO PHÂN CẢNH + PHIẾU PDF 1 TRANG */}
       {activeStep === 1 && (
         <View style={styles.card}>
-          {s1?.videoUrl ? (
+          {(selectedRelatedVideoUrl || s1?.videoUrl) ? (
             renderVideoPlayer ? (
               <View style={styles.videoBox}>
                 {renderVideoPlayer({
-                  videoUrl: resolveFullMediaUrl(s1.videoUrl, apiBaseUrl),
+                  videoUrl: resolveFullMediaUrl(selectedRelatedVideoUrl || s1.videoUrl, apiBaseUrl),
                   seekToSec,
                   resumeSec: Number(s1.resumeSec ?? 0),
                   onProgressSec: (cur, dur) => {
@@ -933,6 +900,34 @@ export function LessonStudyPlayerMobile({
                 </View>
               </View>
             )
+          ) : null}
+
+          {Array.isArray(s1?.relatedVideos) && s1.relatedVideos.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalRowContent}
+            >
+              {s1.relatedVideos.map((rv: any, idx: number) => {
+                const isCur =
+                  (selectedRelatedVideoUrl && selectedRelatedVideoUrl === rv.videoUrl) ||
+                  (!selectedRelatedVideoUrl && idx === 0);
+                return (
+                  <Pressable
+                    key={rv.id ?? idx}
+                    style={[styles.smallBtn, { flexShrink: 0, maxWidth: 250 }, isCur && styles.brandActiveBtn]}
+                    onPress={() => setSelectedRelatedVideoUrl(String(rv.videoUrl))}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.smallBtnText, isCur && styles.whiteText]}
+                    >
+                      🎬 Video {idx + 1}: {rv.title}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           ) : null}
 
           {(s1?.sceneTimeline?.length ?? 0) > 0 && (
@@ -1092,10 +1087,64 @@ export function LessonStudyPlayerMobile({
         </View>
       )}
 
-      {/* STEP 3: KHAY BÀI TẬP SGK & ĐỔI SỐ 1-1 */}
+      {/* STEP 3: KHAY BÀI TẬP SGK & ĐỔI SỐ 1-1 (TÁCH GỌN TỪNG CÂU + TAB TỰ LUẬN 3 BƯỚC) */}
       {activeStep === 3 && (
         <View style={styles.card}>
-            {((v4Override ?? room?.v4)?.activeEssayTwins ?? []).map((tw: any) => (
+          <Text style={styles.titleText}>
+            ✍️ Khay Bài Tập {tier === "sbt" ? "Sách Bài Tập" : "SGK KNTT"}
+          </Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalRowContent}
+          >
+            {exercises.map((item: any) => {
+              const isCur =
+                step3SubMode === "exercises" &&
+                Number(activeEx?.questionId) === Number(item.questionId);
+              return (
+                <Pressable
+                  key={item.questionId}
+                  style={[styles.smallBtn, { flexShrink: 0 }, isCur && styles.brandActiveBtn]}
+                  onPress={() => {
+                    setStep3SubMode("exercises");
+                    setActiveQuestionId(Number(item.questionId));
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.smallBtnText, isCur && styles.whiteText]}
+                  >
+                    {item.sgkBadge.split("·")[0].trim()}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {(((v4Override ?? room?.v4)?.activeEssayTwins ?? []).length > 0) ? (
+              <Pressable
+                style={[
+                  styles.smallBtn,
+                  { flexShrink: 0 },
+                  step3SubMode === "essay3step" && styles.brandActiveBtn,
+                ]}
+                onPress={() => setStep3SubMode("essay3step")}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.smallBtnText,
+                    step3SubMode === "essay3step" && styles.whiteText,
+                  ]}
+                >
+                  ✍️ Tự luận 3 bước
+                </Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+
+          {step3SubMode === "essay3step" &&
+            ((v4Override ?? room?.v4)?.activeEssayTwins ?? []).map((tw: any) => (
               <MobileScaffoldedEssayCardV4
                 key={tw.templateCode}
                 initialTwin={tw}
@@ -1107,35 +1156,8 @@ export function LessonStudyPlayerMobile({
                 renderMath={renderMath}
               />
             ))}
-          <Text style={styles.titleText}>
-            ✍️ Khay Bài Tập {tier === "sbt" ? "Sách Bài Tập" : "SGK KNTT"}
-          </Text>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalRowContent}
-          >
-            {exercises.map((item: any) => {
-              const isCur = Number(activeEx?.questionId) === Number(item.questionId);
-              return (
-                <Pressable
-                  key={item.questionId}
-                  style={[styles.smallBtn, { flexShrink: 0 }, isCur && styles.brandActiveBtn]}
-                  onPress={() => setActiveQuestionId(Number(item.questionId))}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.smallBtnText, isCur && styles.whiteText]}
-                  >
-                    {item.sgkBadge.split("·")[0].trim()}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {activeEx ? (
+          {step3SubMode === "exercises" && activeEx ? (
             <View style={styles.subCard}>
               <Text style={styles.breadcrumbText}>📘 {activeEx.sgkBadge}</Text>
               {renderQuestionInteractive(activeEx, exFeedbackMap[activeEx.questionId])}
@@ -1210,7 +1232,7 @@ export function LessonStudyPlayerMobile({
         </View>
       )}
 
-      {/* SYLLABUS MODAL */}
+      {/* NGĂN ĐIỀU KHIỂN HAI GẠCH (=) & MỤC LỤC BÀI HỌC */}
       <Modal
         visible={syllabusModalOpen}
         animationType="slide"
@@ -1218,17 +1240,71 @@ export function LessonStudyPlayerMobile({
         onRequestClose={() => setSyllabusModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <View style={[styles.modalSheet, { maxHeight: "88%" }]}>
             <View style={styles.rowBetween}>
-              <Text style={styles.titleText}>Lộ trình bài học</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breadcrumbText}>
+                  {meta?.gradeLabel}
+                  {meta?.chapterTitle ? ` · ${formatInlineTexForNativeText(String(meta.chapterTitle))}` : ""}
+                  {meta?.sgkPages ? ` · SGK tr.${meta.sgkPages}` : ""}
+                </Text>
+                <Text style={styles.titleText} numberOfLines={2}>
+                  {formatInlineTexForNativeText(String(meta?.displayTitle || meta?.title || "Điều khiển phòng học"))}
+                </Text>
+              </View>
               <Pressable
                 style={styles.smallBtn}
                 onPress={() => setSyllabusModalOpen(false)}
               >
-                <Text style={styles.smallBtnText}>Đóng</Text>
+                <Text style={styles.smallBtnText}>✕ Đóng</Text>
               </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 440 }}>
+
+            {/* Độ vững + Sổ tay công thức + Ngăn SGK/SBT */}
+            <View style={styles.rowBetween}>
+              <View style={effectiveLessonCompleted ? styles.masteryBadgeDone : styles.masteryBadge}>
+                <Text style={[styles.masteryBadgeText, effectiveLessonCompleted && styles.whiteText]}>
+                  {effectiveLessonCompleted
+                    ? `✓ Đã qua bài (${effectiveMasteryPct}%)`
+                    : `Độ vững: ${effectiveMasteryPct}% (Mục tiêu >= 70%)`}
+                </Text>
+              </View>
+              <Pressable
+                style={[styles.smallBtn, { backgroundColor: "#ECFDF5", borderColor: "#6EE7B7" }]}
+                onPress={() => {
+                  setSyllabusModalOpen(false);
+                  setFormulaModalOpen(true);
+                }}
+              >
+                <Text style={[styles.smallBtnText, { color: "#065F46" }]}>📐 Sổ tay Công thức</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.rowWrap}>
+              <Pressable
+                style={[styles.smallBtn, { flex: 1, alignItems: "center" }, tier === "sgk" && styles.brandActiveBtn]}
+                onPress={() => {
+                  setTier("sgk");
+                  setSyllabusModalOpen(false);
+                }}
+              >
+                <Text style={[styles.smallBtnText, tier === "sgk" && styles.whiteText]}>📘 Ngăn 1: Cơ bản SGK</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.smallBtn, { flex: 1, alignItems: "center" }, tier === "sbt" && styles.brandActiveBtn]}
+                onPress={() => {
+                  setTier("sbt");
+                  setSyllabusModalOpen(false);
+                }}
+              >
+                <Text style={[styles.smallBtnText, tier === "sbt" && styles.whiteText]}>🚀 Ngăn 2: Thực chiến SBT</Text>
+              </Pressable>
+            </View>
+
+            <Text style={[styles.mutedText, { fontWeight: "800", textTransform: "uppercase" }]}>
+              Danh sách bài học ({(room.syllabus ?? []).filter((x: any) => x.lessonCompleted).length}/{(room.syllabus ?? []).length} bài đạt)
+            </Text>
+            <ScrollView style={{ maxHeight: 380 }}>
               {(room.syllabus ?? []).map((les: any) => (
                 <Pressable
                   key={les.lessonId}

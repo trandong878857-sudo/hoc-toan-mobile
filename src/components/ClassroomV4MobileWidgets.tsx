@@ -103,75 +103,41 @@ export function MobileFocusModeTopBarV4({
     }
   };
 
+  void toggling;
+  void handleToggleCd;
+  void nextActionLabel;
+  void onTriggerNextAction;
+  void onOpenFormulaModal;
   return (
-    <View style={{ gap: 8 }}>
-      <View style={styles.focusBar}>
-        <View style={styles.focusLeft}>
-          {onBack ? (
-            <Pressable style={styles.focusGhostBtn} onPress={onBack}>
-              <Text style={styles.focusGhostText}>← Sảnh</Text>
-            </Pressable>
-          ) : null}
-          <Pressable style={styles.focusGhostBtn} onPress={onOpenSyllabus}>
-            <Text style={styles.focusGhostText}>☰ Mục lục</Text>
+    <View style={styles.focusBar}>
+      <View style={styles.focusLeft}>
+        {onBack ? (
+          <Pressable style={styles.focusGhostBtn} onPress={onBack}>
+            <Text style={styles.focusGhostText}>← Sảnh</Text>
           </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.focusTitle} numberOfLines={1}>
-              {formatInlineTexForNativeText(lessonTitle || "Phòng học Focus Mode")}
-            </Text>
-            <Text style={styles.focusSub} numberOfLines={1}>
-              Bước {activeStep}/4 · {v4Data?.weeklyScheduleLabel || "3 buổi/tuần"}
-            </Text>
+        ) : null}
+        <Pressable style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }} onPress={onOpenSyllabus}>
+          <View style={{ backgroundColor: "rgba(16,185,129,0.22)", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+            <Text style={{ color: "#a7f3d0", fontSize: 11, fontWeight: "800" }}>B{activeStep}/4</Text>
           </View>
-        </View>
-
-        <View style={styles.focusRight}>
-          <Pressable style={styles.formulaBtn} onPress={onOpenFormulaModal}>
-            <Text style={styles.formulaBtnText}>📐 Công thức</Text>
-          </Pressable>
-          <CasioHeaderButton />
-        </View>
+          <Text style={[styles.focusTitle, { flex: 1 }]} numberOfLines={1}>
+            {formatInlineTexForNativeText(lessonTitle || "Phòng học Focus Mode")}
+          </Text>
+        </Pressable>
       </View>
 
-      {/* Nút duy nhất dẫn dắt Việc cần làm tiếp theo */}
-      <Pressable style={styles.nextActionBanner} onPress={onTriggerNextAction}>
-        <Text style={styles.nextActionText} numberOfLines={1}>
-          {nextActionLabel} →
-        </Text>
-      </Pressable>
-
-      {/* Công tắc Chuyên đề học tập (Toán 10, 11, 12) hoặc Nhãn Chủ đề 9B luôn mở (TN THPT 2027) */}
-      {v4Data?.hasElectiveChuyenDe ? (
-        <View style={styles.chuyenDeBar}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.chuyenDeTitle}>
-              Lớp em có học 3 Chuyên đề trên trường
-            </Text>
-            <Text style={styles.chuyenDeSub}>
-              Tắt sẽ không tính Chuyên đề vào % hoàn thành khóa ({v4Data.countableLessonCount}/{v4Data.totalLessonCount} bài)
-            </Text>
-          </View>
-          <Switch
-            value={Boolean(v4Data.includeChuyenDe)}
-            disabled={toggling}
-            onValueChange={(v) => void handleToggleCd(v)}
-            trackColor={{ false: "#cbd5e1", true: "#6ee7b7" }}
-            thumbColor={v4Data.includeChuyenDe ? ACCENT : "#f8fafc"}
-          />
-        </View>
-      ) : v4Data?.canonicalKey === "tn_thpt_2027" ? (
-        <View style={styles.chuyenDeBar}>
-          <Text style={styles.chuyenDeSub}>
-            🎯 9 Chủ đề sắp từ dễ ăn điểm trước tới 9+ cuối · Chủ đề 9B (Tối ưu &amp; Đồ thị Dijkstra) luôn mở sẵn.
-          </Text>
-        </View>
-      ) : null}
-
-      {v4Data?.pacingAlert?.bannerText ? (
-        <View style={styles.lateBanner}>
-          <Text style={styles.lateBannerText}>{v4Data.pacingAlert.bannerText}</Text>
-        </View>
-      ) : null}
+      <View style={styles.focusRight}>
+        <CasioHeaderButton compact />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mở menu điều khiển và mục lục bài học"
+          style={[styles.focusGhostBtn, { width: 38, height: 34, paddingHorizontal: 0, alignItems: "center", justifyContent: "center", gap: 5 }]}
+          onPress={onOpenSyllabus}
+        >
+          <View style={{ width: 16, height: 2, borderRadius: 2, backgroundColor: "#ffffff" }} />
+          <View style={{ width: 16, height: 2, borderRadius: 2, backgroundColor: "#ffffff" }} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -272,12 +238,12 @@ export function MobileFormulaHandbookModalV4({
 
               {card.casioTipTex ? (
                 <View style={styles.casioBox}>
-                  <Text style={styles.casioText}>🧮 Casio: {card.casioTipTex}</Text>
+                  <Text style={styles.casioText}>🧮 Casio: {formatInlineTexForNativeText(String(card.casioTipTex))}</Text>
                 </View>
               ) : null}
               {card.fastTrickNote ? (
                 <View style={styles.trickBox}>
-                  <Text style={styles.trickText}>⚡ Tránh mất 0,25đ: {card.fastTrickNote}</Text>
+                  <Text style={styles.trickText}>⚡ Tránh mất 0,25đ: {formatInlineTexForNativeText(String(card.fastTrickNote))}</Text>
                 </View>
               ) : null}
             </View>
@@ -405,10 +371,16 @@ export function MobileScaffoldedEssayCardV4({
               isLocked && { opacity: 0.6 },
             ]}
           >
-            <Text style={styles.stepTitle}>
-              {isDone ? "✅ " : "⬜ "}
-              {st.promptLabel}
-            </Text>
+            <View style={{ gap: 2 }}>
+              {String(st.promptLabel ?? "").includes("$") && renderMath ? (
+                MathBlock(`${isDone ? "✅ " : "⬜ "}${String(st.promptLabel ?? "")}`)
+              ) : (
+                <Text style={styles.stepTitle}>
+                  {isDone ? "✅ " : "⬜ "}
+                  {formatInlineTexForNativeText(String(st.promptLabel ?? ""))}
+                </Text>
+              )}
+            </View>
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <TextInput
                 editable={!isLocked && !isDone}
@@ -454,7 +426,7 @@ export function MobileScaffoldedEssayCardV4({
           {MathBlock(String(twin.fullModelSolutionTex ?? ""))}
           {(twin.deductionWarnings ?? []).map((w: string, i: number) => (
             <Text key={i} style={styles.warningItem}>
-              ⚠️ {w}
+              ⚠️ {formatInlineTexForNativeText(String(w))}
             </Text>
           ))}
         </View>
@@ -587,12 +559,16 @@ export function MobileQuestionReportButtonV4({
 // ============================================================================
 export function MobileDiscoverCoursesZone2V4({
   sessionToken,
+  studentGrade,
   enrolledCourseIds,
+  onOpenCourseStudy,
   onOpenTrialLesson1,
   onBackupOrderClaimed,
 }: {
   sessionToken?: string | null;
+  studentGrade?: string | null;
   enrolledCourseIds: number[];
+  onOpenCourseStudy?: (courseId: number) => void;
   onOpenTrialLesson1: (courseId: number) => void;
   onBackupOrderClaimed?: () => void;
 }) {
@@ -607,6 +583,7 @@ export function MobileDiscoverCoursesZone2V4({
     setLoading(true);
     callMobileV4Rpc("getClassroomLobbyV4", {
       sessionToken: sessionToken ?? undefined,
+      studentGrade: studentGrade ?? undefined,
       enrolledCourseIds,
     })
       .then((res) => {
@@ -619,7 +596,7 @@ export function MobileDiscoverCoursesZone2V4({
     return () => {
       alive = false;
     };
-  }, [sessionToken, enrolledCourseIds.join(",")]);
+  }, [sessionToken, studentGrade ?? "", enrolledCourseIds.join(",")]);
 
   const handleClaimOrder = async () => {
     if (!backupCode.trim() || !sessionToken || claiming) return;
@@ -648,19 +625,63 @@ export function MobileDiscoverCoursesZone2V4({
     );
   }
 
+  const zone1 = lobby?.zone1ActiveCourses ?? [];
   const zone2 = lobby?.zone2DiscoverCourses ?? [];
-  if (zone2.length === 0) return null;
+  if (zone1.length === 0 && zone2.length === 0) return null;
 
   return (
-    <View style={{ gap: 12, marginTop: 6 }}>
-      <View style={{ gap: 2 }}>
-        <Text style={styles.zone2Heading}>
-          🌟 Khám phá Lộ trình &amp; Học thử miễn phí Bài 1 ({zone2.length} khóa)
-        </Text>
-        <Text style={styles.sheetSub}>
-          Bấm Học thử Bài 1 ngay trên App (cả Android &amp; iOS). Khóa đã đăng ký theo Email tài khoản sẽ tự động mở khóa tại đây.
-        </Text>
-      </View>
+    <View style={{ gap: 12, marginTop: 4 }}>
+      {zone1.length > 0 ? (
+        <View style={{ gap: 10 }}>
+          <View style={{ gap: 2 }}>
+            <Text style={styles.zone2Heading}>
+              🎯 Phòng học đã mở của em ({zone1.length} khóa)
+            </Text>
+            <Text style={styles.sheetSub}>
+              Bấm vào khóa để mở thẳng Video bài giảng trong Phòng Focus Mode.
+            </Text>
+          </View>
+          {zone1.map((c: any) => (
+            <View
+              key={`z1-${c.courseId}`}
+              style={[styles.discoverCard, { borderColor: "#86EFAC", backgroundColor: "#F0FDF4" }]}
+            >
+              <View style={styles.rowBetween}>
+                <Text style={styles.formulaScopeBadge}>{c.grade} · Đã mở</Text>
+                <Text style={{ fontSize: 11.5, fontWeight: "700", color: ACCENT }}>
+                  {c.weeklyScheduleLabel}
+                </Text>
+              </View>
+              <Text style={styles.formulaCardTitle}>
+                {formatInlineTexForNativeText(String(c.title ?? ""))}
+              </Text>
+              <Pressable
+                style={[styles.primaryBtn, { alignItems: "center", marginTop: 2 }]}
+                onPress={() =>
+                  onOpenCourseStudy
+                    ? onOpenCourseStudy(Number(c.courseId))
+                    : onOpenTrialLesson1(Number(c.courseId))
+                }
+              >
+                <Text style={styles.primaryBtnText}>▶ Vào Phòng học Focus Mode →</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {zone2.length > 0 ? (
+        <View style={{ gap: 2 }}>
+          <Text style={styles.zone2Heading}>
+            {lobby?.personalizedAudienceLabel
+              ? `🎯 Lộ trình ${lobby.personalizedAudienceLabel} của em — Học thử Bài 1`
+              : `🌟 Khám phá Lộ trình & Học thử miễn phí Bài 1 (${zone2.length} khóa)`}
+          </Text>
+          <Text style={styles.sheetSub}>
+            Bấm Học thử Bài 1 để xem ngay Video bài giảng trên App. Khóa đã đăng ký theo Email tài khoản sẽ tự động mở khóa tại đây.
+          </Text>
+        </View>
+      ) : null}
 
       {zone2.map((c: any) => (
         <View key={c.courseId} style={styles.discoverCard}>
