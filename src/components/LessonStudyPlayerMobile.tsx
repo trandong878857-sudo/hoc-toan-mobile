@@ -474,7 +474,10 @@ export function LessonStudyPlayerMobile({
       Number(s3?.totalCount ?? 0) > 0);
   const effectiveMasteryPct = hasStudyContent ? Number(s4?.masteryPct ?? 0) : 0;
   const effectiveLessonCompleted = hasStudyContent && Boolean(s4?.lessonCompleted);
-  const exercises: any[] = s3?.items ?? [];
+  const essayModeEnabled = (v4Override ?? room?.v4)?.enableEssayMode !== false;
+  const exercises: any[] = (s3?.items ?? []).filter(
+    (it: any) => essayModeEnabled || String(it?.questionType || "") !== "essay"
+  );
   const activeEx =
     exercises.find((e) => Number(e.questionId) === Number(activeQuestionId)) ??
     exercises[0] ??
@@ -776,7 +779,9 @@ export function LessonStudyPlayerMobile({
           activeStep === 1
             ? "Việc tiếp theo: Chốt nhanh lý thuyết (Bước 2)"
             : activeStep === 2
-              ? "Việc tiếp theo: Bài tập & Tự luận 3 bước (Bước 3)"
+              ? essayModeEnabled
+                ? "Việc tiếp theo: Bài tập & Tự luận 3 bước (Bước 3)"
+                : "Việc tiếp theo: Khay bài tập trắc nghiệm (Bước 3)"
               : activeStep === 3
                 ? "Việc tiếp theo: Tổng kết qua bài (Bước 4)"
                 : s4?.nextLesson
@@ -1121,7 +1126,7 @@ export function LessonStudyPlayerMobile({
                 </Pressable>
               );
             })}
-            {(((v4Override ?? room?.v4)?.activeEssayTwins ?? []).length > 0) ? (
+            {(essayModeEnabled && (((v4Override ?? room?.v4)?.activeEssayTwins ?? []).length > 0)) ? (
               <Pressable
                 style={[
                   styles.smallBtn,
@@ -1143,7 +1148,8 @@ export function LessonStudyPlayerMobile({
             ) : null}
           </ScrollView>
 
-          {step3SubMode === "essay3step" &&
+          {essayModeEnabled &&
+            step3SubMode === "essay3step" &&
             ((v4Override ?? room?.v4)?.activeEssayTwins ?? []).map((tw: any) => (
               <MobileScaffoldedEssayCardV4
                 key={tw.templateCode}
