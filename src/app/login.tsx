@@ -33,8 +33,7 @@ export default function LoginScreen() {
   const safeReturnTo =
     typeof returnTo === 'string' && returnTo.startsWith('/s/') ? returnTo : null;
   const { loginWithPassword, loginWithCode, registerStudentAccount } = useAuth();
-  const { activeScrollRef, keyboardBottomPad, registerScroll, notifyPossibleFocusChange } =
-    useSmartKeyboardLiftScroll();
+  const kbLift = useSmartKeyboardLiftScroll();
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -128,12 +127,12 @@ export default function LoginScreen() {
         keyboardVerticalOffset={0}
       >
         <ScrollView
-          ref={activeScrollRef}
-          onScroll={(e) => registerScroll(e)}
+          ref={kbLift.activeScrollRef}
+          onScroll={(e) => kbLift.registerScroll(e)}
           scrollEventThrottle={16}
-          onTouchEndCapture={notifyPossibleFocusChange}
+          onTouchEndCapture={kbLift.notifyPossibleFocusChange}
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
-          contentContainerStyle={[styles.container, { paddingBottom: keyboardBottomPad }]}
+          contentContainerStyle={[styles.container, { paddingBottom: kbLift.keyboardBottomPad }]}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.logoWrap}>

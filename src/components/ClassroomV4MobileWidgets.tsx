@@ -1,3 +1,4 @@
+import { MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5";
 // Hệ thống Giao diện V4.0 Đa nền tảng (100% Đồng nhất Android & iOS) cho hoc-toan-mobile:
 // 1) Thanh Focus Mode 48px + Công tắc 3 Chuyên đề học tập + 1 nút "Việc tiếp theo"
 // 2) Ngăn kéo Sổ tay Công thức 48 trang (12 Chủ đề chuẩn KNTT, 0 cf)
@@ -20,12 +21,13 @@ import {
 } from "react-native";
 import { CasioHeaderButton } from "./CasioBottomSheet";
 import { formatInlineTexForNativeText } from "./MobileInlineMathTitle";
-import { buildStudentCreds } from "../lib/api";
 import { ACCENT, KeyboardSafeModalSheet } from "./ui";
 
 const DEFAULT_BASE_URL =
   (typeof process !== "undefined" && (process as any).env?.EXPO_PUBLIC_API_URL) ||
   "https://hocgihocdi.online";
+
+import { buildStudentCreds } from "../lib/api";
 
 export async function callMobileV4Rpc(
   action: string,
@@ -585,7 +587,7 @@ export function MobileDiscoverCoursesZone2V4({
   sessionToken?: string | null;
   studentGrade?: string | null;
   enrolledCourseIds: number[];
-  fallbackEnrolledCourses?: { id: number; title: string; grade?: string }[];
+  fallbackEnrolledCourses?: Array<{ id: number; title: string; grade?: string }>;
   onOpenCourseStudy?: (courseId: number) => void;
   onOpenTrialLesson1: (courseId: number) => void;
   onBackupOrderClaimed?: () => void;
@@ -595,6 +597,8 @@ export function MobileDiscoverCoursesZone2V4({
   const [backupCode, setBackupCode] = useState("");
   const [claiming, setClaiming] = useState(false);
   const [claimMsg, setClaimMsg] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [diagTarget, setDiagTarget] = useState<{ courseId: number; title: string; mode: "full" | "mini6"; isZone2Trial?: boolean } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -614,7 +618,7 @@ export function MobileDiscoverCoursesZone2V4({
     return () => {
       alive = false;
     };
-  }, [sessionToken, studentGrade ?? "", enrolledCourseIds.join(",")]);
+  }, [sessionToken, studentGrade ?? "", enrolledCourseIds.join(","), refreshTick]);
 
   const handleClaimOrder = async () => {
     if (!backupCode.trim() || !sessionToken || claiming) return;
@@ -686,16 +690,54 @@ export function MobileDiscoverCoursesZone2V4({
               <Text style={styles.formulaCardTitle}>
                 {formatInlineTexForNativeText(String(c.title ?? ""))}
               </Text>
-              <Pressable
-                style={[styles.primaryBtn, { alignItems: "center", marginTop: 2 }]}
-                onPress={() =>
-                  onOpenCourseStudy
-                    ? onOpenCourseStudy(Number(c.courseId))
-                    : onOpenTrialLesson1(Number(c.courseId))
-                }
-              >
-                <Text style={styles.primaryBtnText}>▶ Vào Phòng học Focus Mode →</Text>
-              </Pressable>
+              {c.tier2IntegratedLabel ? (
+                <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#0F766E" }}>
+                  ✨ {c.tier2IntegratedLabel}
+                </Text>
+              ) : null}
+              {c.v5AdaptiveSummary?.hasDiagnostic ? (
+                <View style={{ backgroundColor: "#DCFCE7", borderRadius: 9, padding: 8, gap: 2 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: "#065F46" }}>
+                    📈 Đầu khóa: {c.v5AdaptiveSummary.baselineScore10}đ ➔ Hiện tại: {c.v5AdaptiveSummary.currentProjectedScore10}đ (
+                    {c.v5AdaptiveSummary.deltaScore10 >= 0 ? `+${c.v5AdaptiveSummary.deltaScore10}` : c.v5AdaptiveSummary.deltaScore10}đ)
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: "#166534", fontWeight: "700" }}>
+                    🔴 {c.v5AdaptiveSummary.redCount} Đỏ · 🟡 {c.v5AdaptiveSummary.amberCount} Vàng · 🟢 {c.v5AdaptiveSummary.greenCount} Xanh
+                  </Text>
+                </View>
+              ) : c.productKind !== "tripwire_pack" ? (
+                <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#92400E" }}>
+                  🎯 Chưa làm Bài Test Chẩn Đoán Đầu Khóa — bấm Test để hệ thống xếp lộ trình tăng điểm
+                </Text>
+              ) : null}
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
+                <Pressable
+                  style={[styles.primaryBtn, { flex: 1, alignItems: "center" }]}
+                  onPress={() =>
+                    onOpenCourseStudy
+                      ? onOpenCourseStudy(Number(c.courseId))
+                      : onOpenTrialLesson1(Number(c.courseId))
+                  }
+                >
+                  <Text style={styles.primaryBtnText}>▶ Vào Phòng học Focus Mode →</Text>
+                </Pressable>
+                {c.productKind !== "tripwire_pack" ? (
+                  <Pressable
+                    style={[styles.closeBtn, { justifyContent: "center" }]}
+                    onPress={() =>
+                      setDiagTarget({
+                        courseId: Number(c.courseId),
+                        title: String(c.title ?? ""),
+                        mode: "full",
+                      })
+                    }
+                  >
+                    <Text style={styles.closeBtnText}>
+                      🎯 {c.v5AdaptiveSummary?.hasDiagnostic ? "Test lại" : "Test Đầu Khóa"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
           ))}
         </View>
@@ -735,13 +777,33 @@ export function MobileDiscoverCoursesZone2V4({
             ))}
           </View>
 
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+          {c.tier2IntegratedLabel ? (
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#0F766E" }}>
+              ✨ {c.tier2IntegratedLabel}
+            </Text>
+          ) : null}
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
             <Pressable
               style={[styles.primaryBtn, { flex: 1, alignItems: "center" }]}
               onPress={() => onOpenTrialLesson1(Number(c.courseId))}
             >
-              <Text style={styles.primaryBtnText}>▶ Học thử miễn phí Bài 1</Text>
+              <Text style={styles.primaryBtnText}>▶ Học thử Bài 1</Text>
             </Pressable>
+            {c.productKind !== "tripwire_pack" ? (
+              <Pressable
+                style={[styles.closeBtn, { alignItems: "center", justifyContent: "center" }]}
+                onPress={() =>
+                  setDiagTarget({
+                    courseId: Number(c.courseId),
+                    title: String(c.title ?? ""),
+                    mode: "mini6",
+                    isZone2Trial: true,
+                  })
+                }
+              >
+                <Text style={styles.closeBtnText}>🎯 Mini-Test 6 câu</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       ))}
@@ -780,6 +842,26 @@ export function MobileDiscoverCoursesZone2V4({
             </Text>
           ) : null}
         </View>
+      ) : null}
+      {diagTarget ? (
+        <MobileCourseDiagnosticModalV5
+          visible={Boolean(diagTarget)}
+          courseId={diagTarget.courseId}
+          courseTitle={diagTarget.title}
+          mode={diagTarget.mode}
+          sessionToken={sessionToken}
+          onClose={() => setDiagTarget(null)}
+          onCompletedAndSelectTopic={() => {
+            setRefreshTick((n) => n + 1);
+            if (diagTarget.isZone2Trial) {
+              onOpenTrialLesson1(diagTarget.courseId);
+            } else if (onOpenCourseStudy) {
+              onOpenCourseStudy(diagTarget.courseId);
+            } else {
+              onOpenTrialLesson1(diagTarget.courseId);
+            }
+          }}
+        />
       ) : null}
     </View>
   );

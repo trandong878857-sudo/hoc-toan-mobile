@@ -1,3 +1,4 @@
+import { MobileTodayTop3RadarV5 } from '../../../components/MobileCourseDiagnosticV5';
 import { MobileExamCountdown2K9Card } from '../../../components/MobileExamCountdown2K9Card';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -478,6 +479,11 @@ export default function TodayScreen() {
       </View>
 
       <MobileExamCountdown2K9Card studentGrade={hubQuery.data?.studentSummary?.grade ?? dashboard.data?.profile?.grade} defaultEmail={student?.email} defaultName={student?.name} sessionToken={token} />
+
+      <MobileTodayTop3RadarV5
+        sessionToken={token}
+        onOpenCourseStudy={(cid) => router.push(`/(app)/course/study/${cid}` as any)}
+      />
 
       {/* BƯỚC 1: Khởi động 5 công thức hôm nay (90 giây) */}
       <Card>

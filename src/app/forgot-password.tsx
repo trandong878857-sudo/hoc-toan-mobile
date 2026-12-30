@@ -1,3 +1,4 @@
+import { useSmartKeyboardLiftScroll } from "../components/ui";
 import { useMutation } from '@tanstack/react-query';
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -10,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
-import { ACCENT, Field, PasswordField, PrimaryButton, useSmartKeyboardLiftScroll } from '../components/ui';
+import { ACCENT, Field, PasswordField, PrimaryButton } from '../components/ui';
 import { requestPasswordReset, resetPasswordWithCode } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -64,8 +65,7 @@ export default function ForgotPasswordScreen() {
       setError(e instanceof Error ? e.message : 'Đặt lại mật khẩu thất bại. Hãy thử lại.'),
   });
 
-  const { activeScrollRef, keyboardBottomPad, registerScroll, notifyPossibleFocusChange } =
-    useSmartKeyboardLiftScroll();
+  const kbLift = useSmartKeyboardLiftScroll();
   const busy = requestMutation.isPending || resetMutation.isPending;
   const passwordValid = newPassword.length >= 6 && newPassword.length <= 100;
 
@@ -77,7 +77,7 @@ export default function ForgotPasswordScreen() {
         // Màn gốc không có header/tab phía trên nên offset để 0.
         keyboardVerticalOffset={0}
       >
-        <ScrollView ref={activeScrollRef} onScroll={(e) => registerScroll(e)} scrollEventThrottle={16} onTouchEndCapture={notifyPossibleFocusChange} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={[styles.container, { paddingBottom: keyboardBottomPad }]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={kbLift.activeScrollRef} onScroll={(e) => kbLift.registerScroll(e)} scrollEventThrottle={16} onTouchEndCapture={kbLift.notifyPossibleFocusChange} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} contentContainerStyle={[styles.container, { paddingBottom: kbLift.keyboardBottomPad }]} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>Quên mật khẩu</Text>
           <Text style={styles.note}>
             Mã đặt lại và mã đăng nhập dùng chung một bảng — xin mã mới sẽ làm mã cũ hết hiệu lực.

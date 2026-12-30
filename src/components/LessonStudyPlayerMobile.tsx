@@ -1,3 +1,4 @@
+import { MobileAdaptiveGrowthBannerV5, MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5";
 import { useSmartKeyboardLiftScroll } from "./ui";
 /**
  * LessonStudyPlayerMobile.tsx
@@ -129,8 +130,7 @@ export function LessonStudyPlayerMobile({
   onBack,
   freeTrialFirstLesson = false,
 }: LessonStudyPlayerMobileProps) {
-  const { activeScrollRef, keyboardBottomPad, registerScroll, notifyPossibleFocusChange } =
-    useSmartKeyboardLiftScroll();
+  const kbLift = useSmartKeyboardLiftScroll();
   const client = useMemo(
     () => api ?? createFallbackMobileApi(apiBaseUrl),
     [api, apiBaseUrl]
@@ -161,6 +161,9 @@ export function LessonStudyPlayerMobile({
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
   const [step3SubMode, setStep3SubMode] = useState<"exercises" | "essay3step">("exercises");
   const [selectedRelatedVideoUrl, setSelectedRelatedVideoUrl] = useState<string | null>(null);
+  const [diagOpenV5, setDiagOpenV5] = useState(false);
+  const [diagModeV5, setDiagModeV5] = useState<"full" | "mini6">("full");
+  const autoPromptedCoursesV5Ref = React.useRef<Set<number>>(new Set());
   const [openSolutionVideoForId, setOpenSolutionVideoForId] = useState<number | null>(null);
   const [mcDraft, setMcDraft] = useState<Record<number, number>>({});
   const [tfDraft, setTfDraft] = useState<Record<number, Array<boolean | null>>>({});
@@ -201,6 +204,17 @@ export function LessonStudyPlayerMobile({
         freeTrialFirstLesson,
       });
       setRoom(data);
+      const effCid = Number(data?.effectiveCourseId ?? courseId ?? 0);
+      if (
+        effCid > 0 &&
+        data?.v5Adaptive?.needsDiagnosticGate &&
+        !freeTrialFirstLesson &&
+        !autoPromptedCoursesV5Ref.current.has(effCid)
+      ) {
+        autoPromptedCoursesV5Ref.current.add(effCid);
+        setDiagModeV5("full");
+        setDiagOpenV5(true);
+      }
       if (data?.lessonMeta?.lessonId) {
         setActiveLessonId(Number(data.lessonMeta.lessonId));
       }
@@ -378,6 +392,16 @@ export function LessonStudyPlayerMobile({
                 masteryPct: res.progress.masteryPct,
                 lessonCompleted: res.progress.lessonCompleted,
               },
+              ...(res?.v5Escalation?.dashboard
+                ? {
+                    v5Adaptive: {
+                      ...prev.v5Adaptive,
+                      ...res.v5Escalation.dashboard,
+                      activeTopicAdaptive:
+                        res.v5Escalation.updatedTopic ?? prev.v5Adaptive?.activeTopicAdaptive,
+                    },
+                  }
+                : {}),
             }
           : prev
       );
@@ -770,12 +794,12 @@ export function LessonStudyPlayerMobile({
 
   return (
     <ScrollView
-      ref={activeScrollRef}
-      onScroll={(e) => registerScroll(e)}
+      ref={kbLift.activeScrollRef}
+      onScroll={(e) => kbLift.registerScroll(e)}
       scrollEventThrottle={16}
-      onTouchEndCapture={notifyPossibleFocusChange}
+      onTouchEndCapture={kbLift.notifyPossibleFocusChange}
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: Math.max(40, keyboardBottomPad) }]}
+      contentContainerStyle={[styles.content, { paddingBottom: Math.max(40, kbLift.keyboardBottomPad) }]}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
     >
@@ -822,6 +846,44 @@ export function LessonStudyPlayerMobile({
         contextualCards={(v4Override ?? room?.v4)?.contextualFormulaCards ?? []}
         allCards={(v4Override ?? room?.v4)?.allFormulaCards ?? []}
         renderMath={renderMath}
+      />
+      {Number(room?.effectiveCourseId ?? courseId ?? 0) > 0 ? (
+        <MobileAdaptiveGrowthBannerV5
+          courseId={Number(room?.effectiveCourseId ?? courseId)}
+          v5Data={room?.v5Adaptive}
+          sessionToken={sessionToken}
+          accessCode={accessCode}
+          apiBaseUrl={apiBaseUrl}
+          isFreeTrial={Boolean(freeTrialFirstLesson || room?.isFreeTrialFirstLesson)}
+          onOpenDiagnostic={(m) => {
+            setDiagModeV5(m);
+            setDiagOpenV5(true);
+          }}
+          onSeekVideoSec={(sec) => {
+            setActiveStep(1);
+            setSeekToSec(sec);
+            setCurrentSec(sec);
+          }}
+          onRefreshRoom={() => void loadRoom()}
+        />
+      ) : null}
+      <MobileCourseDiagnosticModalV5
+        visible={diagOpenV5}
+        courseId={Number(room?.effectiveCourseId ?? courseId ?? 0)}
+        courseTitle={String(meta?.chapterTitle || meta?.displayTitle || "")}
+        mode={diagModeV5}
+        sessionToken={sessionToken}
+        accessCode={accessCode}
+        apiBaseUrl={apiBaseUrl}
+        onClose={() => setDiagOpenV5(false)}
+        onCompletedAndSelectTopic={({ lessonId: targetLid }) => {
+          if (targetLid && Number(targetLid) > 0 && Number(targetLid) !== Number(activeLessonId)) {
+            setActiveLessonId(Number(targetLid));
+            setActiveStep(1);
+          } else {
+            void loadRoom();
+          }
+        }}
       />
       {/* Đã gộp toàn bộ chọn Ngăn SGK/SBT, Độ vững & Mục lục vào nút Menu Hai Gạch (=) góc trên phải để Video hiện ngay lập tức */}
 
@@ -942,15 +1004,28 @@ export function LessonStudyPlayerMobile({
             </ScrollView>
           ) : null}
 
-          {(s1?.sceneTimeline?.length ?? 0) > 0 && (
-            <View style={{ gap: 6 }}>
-              <Text style={styles.boldText}>🎬 Mốc phân cảnh bài giảng:</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalRowContent}
-              >
-                {s1.sceneTimeline.map((sc: any) => (
+          {(() => {
+            const activeVidUrl = selectedRelatedVideoUrl || s1?.videoUrl || "";
+            const matchedPart = Array.isArray(s1?.partVideos)
+              ? s1.partVideos.find((pv: any) => pv.videoUrl === activeVidUrl)
+              : null;
+            const matchedRel = Array.isArray(s1?.relatedVideos)
+              ? s1.relatedVideos.find((rv: any) => rv.videoUrl === activeVidUrl)
+              : null;
+            const activeScenes: any[] =
+              (matchedPart?.sceneTimeline?.length ? matchedPart.sceneTimeline : null) ??
+              (matchedRel?.sceneTimeline?.length ? matchedRel.sceneTimeline : null) ??
+              (s1?.sceneTimeline ?? []);
+            if (!activeScenes.length) return null;
+            return (
+              <View style={{ gap: 6 }}>
+                <Text style={styles.boldText}>🎬 Mốc phân cảnh bài giảng ({activeScenes.length} phần):</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalRowContent}
+                >
+                  {activeScenes.map((sc: any) => (
                   <Pressable
                     key={sc.scene}
                     style={[
@@ -976,11 +1051,12 @@ export function LessonStudyPlayerMobile({
                     >
                       {formatClock(sc.startSec)} · {sc.label}
                     </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          )}
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            );
+          })()}
 
           <View style={styles.hintBox}>
             <Text style={styles.boldText}>📄 Phiếu Tóm Tắt Công Thức 1 Trang A4</Text>

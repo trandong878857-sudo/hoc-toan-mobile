@@ -311,7 +311,7 @@ function CommitmentForm({
         grade,
         province: province.trim(),
         schoolName: schoolName.trim(),
-        recentMathScore: parsedRecentScore as number,
+        recentMathScore: (parsedRecentScore ?? 6.5) as number,
         targetMathScore: ladder.activeTarget,
         currentAlgebraCode: startOfYear ? undefined : algCode,
         currentGeometryCode: startOfYear ? undefined : geoCode,
@@ -368,10 +368,7 @@ function CommitmentForm({
       setFormError('Em hãy chọn hoặc nhập tên Trường đang học để hệ thống lọc đúng đề trường.');
       return;
     }
-    if (parsedRecentScore === null) {
-      setFormError('Em hãy nhập Điểm kiểm tra Toán gần nhất (từ 0 đến 10).');
-      return;
-    }
+    // [V5.0] Không ép học sinh tự chấm điểm chủ quan — Bài Test Chẩn Đoán Đầu Khóa sẽ đo khách quan!
     saveMut.mutate();
   };
 
@@ -473,6 +470,17 @@ function CommitmentForm({
             </View>
           </View>
         ) : null}
+
+        <View style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: '#ECFDF5', gap: 6 }}>
+          <Text style={{ fontSize: 12.5, color: '#065F46', fontWeight: '700' }}>
+            ⚡ Đã chọn xong Lớp &amp; Trường? Vào học ngay trong 10 giây — hệ thống sẽ đo năng lực khách quan bằng Bài Test Chẩn Đoán Đầu Khóa!
+          </Text>
+          <PrimaryButton
+            title={saveMut.isPending ? 'Đang mở lộ trình…' : '🚀 Vào thẳng Phòng học ngay (10 giây)'}
+            loading={saveMut.isPending}
+            onPress={handleSave}
+          />
+        </View>
       </Card>
 
       {/* 2. Điểm gần nhất (duy nhất 1 ô) & Mục tiêu cam kết */}

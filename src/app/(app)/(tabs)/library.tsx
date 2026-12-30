@@ -1,3 +1,4 @@
+import { MobileUnifiedMistakeNotebookV5 } from '../../../components/MobileCourseDiagnosticV5';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -264,6 +265,9 @@ export default function ReviewHubScreen() {
         </View>
         <CasioHeaderButton compact />
       </View>
+
+      {/* KHỐI 0 (V5.0): 📕 Sổ Phục Thù Lỗi Sai Cá Nhân Hợp Nhất */}
+      <MobileUnifiedMistakeNotebookV5 sessionToken={token} />
 
       {/* KHỐI 1: 🏛️ Đề thi trường & tỉnh em (mặc định thu gọn) */}
       <Card>
