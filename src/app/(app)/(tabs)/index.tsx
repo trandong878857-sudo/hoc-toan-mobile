@@ -1,5 +1,6 @@
 import { MobileTodayTop3RadarV5 } from '../../../components/MobileCourseDiagnosticV5';
 import { MobileExamCountdown2K9Card } from '../../../components/MobileExamCountdown2K9Card';
+import { MobileStreakOfflineA4V52 } from '../../../components/MobileStreakOfflineA4V52';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -483,6 +484,13 @@ export default function TodayScreen() {
       <MobileTodayTop3RadarV5
         sessionToken={token}
         onOpenCourseStudy={(cid) => router.push(`/(app)/course/study/${cid}` as any)}
+      />
+
+      <MobileStreakOfflineA4V52
+        studentName={student?.name}
+        studentGrade={hubQuery.data?.studentSummary?.grade ?? dashboard.data?.profile?.grade}
+        weakTopicHint={hub.aiBanner?.headline}
+        onlineFormulaCards={(handbookQuery.data as any)?.cards}
       />
 
       {/* BƯỚC 1: Khởi động 5 công thức hôm nay (90 giây) */}
