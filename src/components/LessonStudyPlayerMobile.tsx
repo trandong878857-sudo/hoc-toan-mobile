@@ -60,6 +60,7 @@ export interface LessonStudyPlayerMobileProps {
     seekToSec: number | null;
     resumeSec: number;
     onProgressSec: (currentSec: number, durationSec: number) => void;
+    onRefreshVideoUrl?: () => Promise<string | null>;
   }) => React.ReactNode;
   /** Điều hướng sang màn Hỏi liền (QuickAsk check_one_question) kèm ngữ cảnh bài tập */
   onOpenQuickAsk?: (prefill: {
@@ -141,6 +142,7 @@ export function LessonStudyPlayerMobile({
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [syllabusModalOpen, setSyllabusModalOpen] = useState<boolean>(false);
   const [formulaModalOpen, setFormulaModalOpen] = useState<boolean>(false);
+  const [onePageSheetModalOpenV51, setOnePageSheetModalOpenV51] = useState<boolean>(false);
   const [v4Override, setV4Override] = useState<any>(null);
 
   const [room, setRoom] = useState<any | null>(null);
@@ -896,8 +898,8 @@ export function LessonStudyPlayerMobile({
       >
         {(
           [
-            { step: 1, title: "1. Video & PDF", done: Boolean(s1?.videoCompleted) },
-            { step: 2, title: "2. Chốt lý thuyết", done: Boolean(s2?.passed) },
+            { step: 1, title: "1. Video Lý thuyết", done: Boolean(s1?.videoCompleted) },
+            { step: 2, title: "2. Khảo Lý thuyết", done: Boolean(s2?.passed) },
             {
               step: 3,
               title: `3. Bài tập (${s3?.solvedCount ?? 0}/${s3?.totalCount ?? 0})`,
@@ -905,28 +907,32 @@ export function LessonStudyPlayerMobile({
                 Number(s3?.totalCount ?? 0) > 0 &&
                 Number(s3?.solvedCount ?? 0) >= Math.ceil(Number(s3.totalCount) * 0.7),
             },
-            { step: 4, title: "4. Tổng kết", done: effectiveLessonCompleted },
+            { step: 4, title: "4. Qua bài", done: effectiveLessonCompleted },
           ] as const
-        ).map((st) => (
-          <Pressable
-            key={st.step}
-            style={[
-              styles.stepChip,
-              activeStep === st.step && styles.stepChipActive,
-            ]}
-            onPress={() => setActiveStep(st.step)}
-          >
-            <Text
-              numberOfLines={1}
+        ).map((st, idx) => (
+          <React.Fragment key={st.step}>
+            {idx > 0 ? (
+              <Text style={{ color: "#64748B", fontWeight: "900", fontSize: 13 }}>→</Text>
+            ) : null}
+            <Pressable
               style={[
-                styles.stepChipText,
-                activeStep === st.step && styles.whiteText,
+                styles.stepChip,
+                activeStep === st.step && styles.stepChipActive,
               ]}
+              onPress={() => setActiveStep(st.step)}
             >
-              {st.done ? "✓ " : ""}
-              {st.title}
-            </Text>
-          </Pressable>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.stepChipText,
+                  activeStep === st.step && styles.whiteText,
+                ]}
+              >
+                {st.done ? "✓ " : ""}
+                {st.title}
+              </Text>
+            </Pressable>
+          </React.Fragment>
         ))}
       </ScrollView>
 
@@ -940,6 +946,31 @@ export function LessonStudyPlayerMobile({
                   videoUrl: resolveFullMediaUrl(selectedRelatedVideoUrl || s1.videoUrl, apiBaseUrl),
                   seekToSec,
                   resumeSec: Number(s1.resumeSec ?? 0),
+                  onRefreshVideoUrl: async () => {
+                    try {
+                      const fresh = await client.getLessonStudyRoom({
+                        courseId,
+                        lessonId: activeLessonId,
+                        bankLessonId,
+                        tier,
+                        accessCode,
+                        sessionToken,
+                        freeTrialFirstLesson,
+                      });
+                      const curIdx = Array.isArray(s1?.relatedVideos)
+                        ? s1.relatedVideos.findIndex((rv: any) => rv.videoUrl === selectedRelatedVideoUrl)
+                        : -1;
+                      const nextRaw =
+                        curIdx >= 0 && fresh?.step1Lecture?.relatedVideos?.[curIdx]?.videoUrl
+                          ? fresh.step1Lecture.relatedVideos[curIdx].videoUrl
+                          : fresh?.step1Lecture?.videoUrl;
+                      if (nextRaw) {
+                        if (curIdx >= 0) setSelectedRelatedVideoUrl(String(nextRaw));
+                        return resolveFullMediaUrl(String(nextRaw), apiBaseUrl);
+                      }
+                    } catch {}
+                    return null;
+                  },
                   onProgressSec: (cur, dur) => {
                     setCurrentSec(cur);
                     if (dur > 0 && cur / dur >= 0.8 && !s1.videoCompleted) {
@@ -1058,17 +1089,29 @@ export function LessonStudyPlayerMobile({
             );
           })()}
 
-          <View style={styles.hintBox}>
-            <Text style={styles.boldText}>📄 Phiếu Tóm Tắt Công Thức 1 Trang A4</Text>
+          <Pressable
+            style={styles.hintBox}
+            onPress={() => setOnePageSheetModalOpenV51(true)}
+          >
+            <Text style={styles.boldText}>📄 Phiếu Tóm Tắt Công Thức & Sơ Đồ Giải Nhanh (1 Trang A4)</Text>
+            <Text style={[styles.mutedText, { marginTop: 2 }]}>
+              Chạm để mở toàn trang công thức trọng tâm, điều kiện áp dụng và chia sẻ / in nhanh A4.
+            </Text>
             <View style={[styles.rowWrap, { marginTop: 8 }]}>
-              {s1?.onePageSheet?.available ? (
+              <Pressable
+                style={styles.primaryBtn}
+                onPress={() => setOnePageSheetModalOpenV51(true)}
+              >
+                <Text style={styles.primaryBtnText}>📄 Mở Phiếu Tóm Tắt 1 Trang A4</Text>
+              </Pressable>
+              {s1?.onePageSheet?.available && s1?.onePageSheet?.pdfUrl ? (
                 <Pressable
-                  style={styles.primaryBtn}
+                  style={styles.secondaryBtn}
                   onPress={() =>
                     void handleOpenPdf(s1.onePageSheet.pdfUrl, meta?.title ?? "Bài học")
                   }
                 >
-                  <Text style={styles.primaryBtnText}>📄 Mở / Tải Phiếu PDF 1 Trang</Text>
+                  <Text style={styles.secondaryBtnText}>⬇ Tải bản PDF</Text>
                 </Pressable>
               ) : null}
               {(s1?.onePageSheet?.keyFormulasTex?.length ?? 0) > 0 ? (
@@ -1077,7 +1120,7 @@ export function LessonStudyPlayerMobile({
                   onPress={() => setFormulasExpanded((v) => !v)}
                 >
                   <Text style={styles.secondaryBtnText}>
-                    {formulasExpanded ? "Thu gọn công thức" : "Xem công thức cốt lõi"}
+                    {formulasExpanded ? "Thu gọn nhanh" : "Xem nhanh tại chỗ"}
                   </Text>
                 </Pressable>
               ) : null}
@@ -1103,18 +1146,21 @@ export function LessonStudyPlayerMobile({
                     {MathBlock(subTex.includes("$") ? subTex : `$$${subTex}$$`)}
                   </View>
                 ))}
-          </View>
+          </Pressable>
 
           <Pressable style={styles.primaryBtn} onPress={() => setActiveStep(2)}>
-            <Text style={styles.primaryBtnText}>Sang Bước 2: Chốt nhanh lý thuyết →</Text>
+            <Text style={styles.primaryBtnText}>Sang Bước 2: Khảo Lý thuyết →</Text>
           </Pressable>
         </View>
       )}
 
-      {/* STEP 2: CHỐT NHANH LÝ THUYẾT */}
+      {/* STEP 2: KHẢO LÝ THUYẾT (ĐỊNH LÝ & ĐIỀU KIỆN CÔNG THỨC) */}
       {activeStep === 2 && (
         <View style={styles.card}>
-          <Text style={styles.titleText}>⚡ Chốt Nhanh Lý Thuyết (2 phút)</Text>
+          <Text style={styles.titleText}>⚡ Bước 2: Khảo Lý Thuyết & Điều Kiện Công Thức</Text>
+          <Text style={styles.mutedText}>
+            Kiểm tra nắm chắc định lý, điều kiện xác định và bẫy công thức trước khi giải bài tập ở Bước 3.
+          </Text>
           {(s2?.cards ?? []).map((card: any, cIdx: number) => {
             const resItem = qcResult?.results?.find((r: any) => r.id === card.id);
             return (
@@ -1169,18 +1215,37 @@ export function LessonStudyPlayerMobile({
               </Pressable>
             )}
             <Pressable style={styles.secondaryBtn} onPress={() => setActiveStep(3)}>
-              <Text style={styles.secondaryBtnText}>Sang Bước 3: Bài tập SGK →</Text>
+              <Text style={styles.secondaryBtnText}>Sang Bước 3: Luyện Bài tập →</Text>
             </Pressable>
           </View>
         </View>
       )}
 
-      {/* STEP 3: KHAY BÀI TẬP SGK & ĐỔI SỐ 1-1 (TÁCH GỌN TỪNG CÂU + TAB TỰ LUẬN 3 BƯỚC) */}
+      {/* STEP 3: KHAY BÀI TẬP 2 MỨC (MỨC 1: CƠ BẢN & MỨC 2: THỰC CHIẾN) */}
       {activeStep === 3 && (
         <View style={styles.card}>
-          <Text style={styles.titleText}>
-            ✍️ Khay Bài Tập {tier === "sbt" ? "Sách Bài Tập" : "SGK KNTT"}
-          </Text>
+          <View style={{ gap: 8 }}>
+            <Text style={styles.titleText}>
+              ✍️ Bài Tập {tier === "sbt" ? "Mức 2: Thực chiến" : "Mức 1: Cơ bản"}
+            </Text>
+            <View style={styles.rowWrap}>
+              <Pressable
+                style={[styles.smallBtn, { flex: 1, alignItems: "center" }, tier === "sgk" && styles.brandActiveBtn]}
+                onPress={() => setTier("sgk")}
+              >
+                <Text style={[styles.smallBtnText, tier === "sgk" && styles.whiteText]}>📘 Mức 1: Cơ bản</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.smallBtn, { flex: 1, alignItems: "center" }, tier === "sbt" && styles.brandActiveBtn]}
+                onPress={() => setTier("sbt")}
+              >
+                <Text style={[styles.smallBtnText, tier === "sbt" && styles.whiteText]}>🔥 Mức 2: Thực chiến</Text>
+              </Pressable>
+            </View>
+            {s3?.tierProvenanceLabel ? (
+              <Text style={styles.mutedText}>🎯 {s3.tierProvenanceLabel}</Text>
+            ) : null}
+          </View>
 
           <ScrollView
             horizontal
@@ -1269,12 +1334,10 @@ export function LessonStudyPlayerMobile({
             </View>
           ) : null}
 
-          {/* Store-compliant neutral notice when basic-tier user browses SBT tier */}
           {tier === "sbt" && Number(s3?.lockedAdvancedCount ?? 0) > 0 && (
             <View style={styles.warnBox}>
               <Text style={styles.bodyText}>
-                Còn {s3.lockedAdvancedCount} bài tập thuộc quyền truy cập Ngăn Nâng cao SBT của tài
-                khoản học viên.
+                Còn {s3.lockedAdvancedCount} câu hỏi thuộc quyền mở rộng Mức 2: Thực chiến của gói học hiện tại.
               </Text>
             </View>
           )}
@@ -1377,7 +1440,7 @@ export function LessonStudyPlayerMobile({
                   setSyllabusModalOpen(false);
                 }}
               >
-                <Text style={[styles.smallBtnText, tier === "sgk" && styles.whiteText]}>📘 Ngăn 1: Cơ bản SGK</Text>
+                <Text style={[styles.smallBtnText, tier === "sgk" && styles.whiteText]}>📘 Mức 1: Cơ bản</Text>
               </Pressable>
               <Pressable
                 style={[styles.smallBtn, { flex: 1, alignItems: "center" }, tier === "sbt" && styles.brandActiveBtn]}
@@ -1386,7 +1449,7 @@ export function LessonStudyPlayerMobile({
                   setSyllabusModalOpen(false);
                 }}
               >
-                <Text style={[styles.smallBtnText, tier === "sbt" && styles.whiteText]}>🚀 Ngăn 2: Thực chiến SBT</Text>
+                <Text style={[styles.smallBtnText, tier === "sbt" && styles.whiteText]}>🔥 Mức 2: Thực chiến</Text>
               </Pressable>
             </View>
 
@@ -1422,6 +1485,95 @@ export function LessonStudyPlayerMobile({
                 </Pressable>
               ))}
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* PHIẾU TÓM TẮT CÔNG THỨC & SƠ ĐỒ GIẢI NHANH 1 TRANG A4 (TƯƠNG TÁC TOÀN TRANG) */}
+      <Modal
+        visible={onePageSheetModalOpenV51}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setOnePageSheetModalOpenV51(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { maxHeight: "90%" }]}>
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breadcrumbText}>PHIẾU TÓM TẮT CÔNG THỨC 1 TRANG A4</Text>
+                <Text style={styles.titleText} numberOfLines={2}>
+                  {formatInlineTexForNativeText(String(meta?.displayTitle || meta?.title || "Tóm tắt công thức trọng tâm"))}
+                </Text>
+              </View>
+              <Pressable style={styles.smallBtn} onPress={() => setOnePageSheetModalOpenV51(false)}>
+                <Text style={styles.smallBtnText}>✕ Đóng</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 460 }}>
+              <View style={{ gap: 10 }}>
+                {meta?.summary ? (
+                  <View style={styles.hintBox}>
+                    <Text style={styles.boldText}>🎯 Trọng tâm bài học:</Text>
+                    <Text style={styles.bodyText}>{String(meta.summary)}</Text>
+                  </View>
+                ) : null}
+
+                {(s1?.onePageSheet?.keyFormulasTex ?? []).length > 0 ? (
+                  (s1.onePageSheet.keyFormulasTex as string[]).map((fTex: string, idx: number) => (
+                    <View key={idx} style={styles.solutionBox}>
+                      <Text style={styles.breadcrumbText}>Công thức cốt lõi #{idx + 1}</Text>
+                      {MathBlock(fTex.includes("$") ? fTex : `$$${fTex}$$`)}
+                    </View>
+                  ))
+                ) : (
+                  <View style={styles.solutionBox}>
+                    <Text style={styles.boldText}>Hệ thống định lý & quy tắc giải nhanh:</Text>
+                    {(s2?.cards ?? []).map((c: any, idx: number) => (
+                      <View key={c.id ?? idx} style={{ marginTop: 6 }}>
+                        {MathBlock(c.promptTex)}
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {Array.isArray(s1?.sceneTimeline) && s1.sceneTimeline.length > 0 ? (
+                  <View style={styles.subCard}>
+                    <Text style={styles.boldText}>🧭 Sơ đồ phân cảnh bài giảng:</Text>
+                    {s1.sceneTimeline.map((sc: any) => (
+                      <Text key={sc.scene} style={styles.bodyText}>
+                        • {formatClock(sc.startSec)}: {sc.label}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </ScrollView>
+
+            <View style={styles.rowWrap}>
+              <Pressable
+                style={styles.primaryBtn}
+                onPress={() => {
+                  const shareBody = [
+                    `Phiếu Tóm Tắt 1 Trang A4 — ${meta?.displayTitle || meta?.title || "Học Gì Học Đi"}`,
+                    ...(s1?.onePageSheet?.keyFormulasTex ?? []),
+                  ].join("\n• ");
+                  void Share.share({ message: shareBody });
+                }}
+              >
+                <Text style={styles.primaryBtnText}>📤 Chia sẻ / Lưu Phiếu A4</Text>
+              </Pressable>
+              {s1?.onePageSheet?.available && s1?.onePageSheet?.pdfUrl ? (
+                <Pressable
+                  style={styles.secondaryBtn}
+                  onPress={() =>
+                    void handleOpenPdf(s1.onePageSheet.pdfUrl, meta?.title ?? "Bài học")
+                  }
+                >
+                  <Text style={styles.secondaryBtnText}>📄 Mở PDF gốc</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
         </View>
       </Modal>

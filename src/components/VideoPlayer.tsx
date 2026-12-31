@@ -28,6 +28,7 @@ type Props = {
   onTimeUpdate?: (sec: number, durationSec?: number) => void;
   seekToSec?: number | null;
   resumeSec?: number;
+  hideSpeedControl?: boolean;
 };
 
 function embedUrl(url: string): string | null {
@@ -39,7 +40,7 @@ function embedUrl(url: string): string | null {
 }
 
 export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPlayer(
-  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate, seekToSec, resumeSec },
+  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate, seekToSec, resumeSec, hideSpeedControl = false },
   ref,
 ) {
   const normalizedRawUrl = (() => {
@@ -273,26 +274,28 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
           />
         )}
       </View>
-      <View style={styles.controlBar}>
-        <Pressable
-          style={styles.controlChip}
-          onPress={handleCycleSpeed}
-          accessibilityRole="button"
-          accessibilityLabel="Đổi tốc độ phát video"
-        >
-          <Ionicons name="speedometer-outline" size={14} color="#0B6B4F" />
-          <Text style={styles.controlChipText}>Tốc độ {speed}×</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.controlChip, styles.fullscreenChip]}
-          onPress={handleFullscreen}
-          accessibilityRole="button"
-          accessibilityLabel="Xem toàn màn hình"
-        >
-          <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
-          <Text style={styles.fullscreenChipText}>Toàn màn hình</Text>
-        </Pressable>
-      </View>
+      {!hideSpeedControl ? (
+        <View style={styles.controlBar}>
+          <Pressable
+            style={styles.controlChip}
+            onPress={handleCycleSpeed}
+            accessibilityRole="button"
+            accessibilityLabel="Đổi tốc độ phát video"
+          >
+            <Ionicons name="speedometer-outline" size={14} color="#0B6B4F" />
+            <Text style={styles.controlChipText}>Tốc độ {speed}×</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.controlChip, styles.fullscreenChip]}
+            onPress={handleFullscreen}
+            accessibilityRole="button"
+            accessibilityLabel="Xem toàn màn hình"
+          >
+            <Ionicons name="expand-outline" size={14} color="#FFFFFF" />
+            <Text style={styles.fullscreenChipText}>Toàn màn hình</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 });

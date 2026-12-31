@@ -53,9 +53,12 @@ export default function CourseLessonStudyScreen() {
         freeTrialFirstLesson={String((params as any).freeTrialFirstLesson ?? '') === '1'}
         api={studyApi}
         renderMath={(tex) => <MathContent tex={tex} autoHeight />}
-        renderVideoPlayer={({ videoUrl, seekToSec, resumeSec, onProgressSec }) => (
+        renderVideoPlayer={({ videoUrl, seekToSec, resumeSec, onProgressSec, onRefreshVideoUrl }) => (
           <VideoPlayer
+            key={videoUrl}
             url={videoUrl}
+            hideSpeedControl
+            onRefreshUrl={onRefreshVideoUrl}
             seekToSec={seekToSec}
             resumeSec={resumeSec}
             onTimeUpdate={(sec, dur) => onProgressSec(sec, dur ?? 0)}
