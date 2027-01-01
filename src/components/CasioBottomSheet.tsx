@@ -1,63 +1,16 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  PanResponder,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import {
-  getActiveCasioAnswerTarget,
-  highlightCasioKeys,
-  normalizeCasioExportedResult,
-  sanitizeCasioKeys,
-  setCasioSheetInset,
-  subscribeCasioControl,
-  toggleCasioSheet,
-  useCasioEnabled,
-  type CasioModel,
-} from '../lib/casioControl';
-import { ACCENT } from './ui';
-
-const STORAGE_MODEL_KEY = 'ht:casio-model';
-const STORAGE_VIEW_MODE_KEY = 'ht:casio-mobile-view-v3';
-
-const CASIO_URLS: Record<CasioModel, { primary: string; fallback: string; label: string }> = {
-  '580': {
+import Ionicons from '@expo/vector-icons/Ionicons'; import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard'; import * as Haptics from 'expo-haptics'; import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { WebView, type WebViewMessageEvent } from 'react-native-webview'; import {
+  getActiveCasioAnswerTarget, highlightCasioKeys, normalizeCasioExportedResult, sanitizeCasioKeys, setCasioSheetInset, subscribeCasioControl, toggleCasioSheet,
+  useCasioEnabled, type CasioModel, } from '../lib/casioControl'; import { ACCENT } from './ui'; const STORAGE_MODEL_KEY = 'ht:casio-model';
+const STORAGE_VIEW_MODE_KEY = 'ht:casio-mobile-view-v3'; const CASIO_URLS: Record<CasioModel, { primary: string; fallback: string; label: string }> = { '580': {
     primary: 'https://hocgihocdi.online/casio-proxy/580/?v=k4v4',
     fallback: 'https://bitex-calculator-beta.netlify.app/',
-    label: 'fx-580VN X',
-  },
-  '880': {
-    primary: 'https://hocgihocdi.online/casio-proxy/880/?v=k4v4',
+    label: 'fx-580VN X', }, '880': { primary: 'https://hocgihocdi.online/casio-proxy/880/?v=k4v4',
     fallback: 'https://fx880btgplus.netlify.app/',
-    label: 'fx-880BTG',
-  },
-};
-
-type SheetSnap = 'closed' | 'mini' | 'standard' | 'expanded';
-type ViewMode = 'fit' | 'scroll';
-
-/**
- * Script tiêm vào WebView Casio (hoạt động mượt cả qua Reverse-Proxy lẫn khi rơi về link Netlify gốc):
- * 1) Ẩn sạch thanh công cụ ngoài luồng (.app-toolbar, #install-shortcut, #app-menu-button, #utility-dialog).
- * 2) Nhận { hocgihocdi: "setViewMode", mode: "fit" | "scroll", zoom } giữ nguyên width thiết kế gốc (375px / 506px) và scale(s) từ top center.
- * 3) Rung Haptics thụ động tại pointerdown (KHÔNG stopImmediatePropagation chặn sự kiện gốc của 580/880), chỉ lọc click đúp cùng 1 phím < 45ms.
- * 4) Nhận { hocgihocdi: "scrollRatio", ratio } / "scrollTop" / "scrollBottom" từ Dải cuộn nhanh 28px native bên phải & báo vị trí cuộn về native.
- * 5) Hỗ trợ { bitex: "export", id } (nghe phản hồi bridge.js + fallback đọc trực tiếp LCD/engine) và { bitex: "highlight", id, keys }.
- */
-function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): string {
-  const initialZoom = initialViewMode === 'scroll' ? 1.05 : 1;
-  return `
+    label: 'fx-880BTG', }, }; type SheetSnap = 'closed' | 'mini' | 'standard' | 'expanded'; type ViewMode = 'fit' | 'scroll';
+function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): string { const initialZoom = initialViewMode === 'scroll' ? 1.05 : 1; return `
 (function() {
   if (window.__htCasioRnInjectedV3) return;
   window.__htCasioRnInjectedV3 = true;
@@ -717,468 +670,124 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
   }, 160);
 })();
 true;
-`;
-}
-
-/** Nút mở Máy tính Casio gắn trên header Đề thi, Luyện tập, Khảo nhanh, Hỏi liền, Lời giải. */
-export function CasioHeaderButton({
-  compact = false,
-  label = 'Máy tính',
-}: {
-  compact?: boolean;
-  label?: string;
-}) {
-  const enabled = useCasioEnabled();
-  if (!enabled) return null;
-  return (
-    <Pressable
+`; }
+export function CasioHeaderButton({ compact = false, label = 'Máy tính', }: { compact?: boolean; label?: string; }) { const enabled = useCasioEnabled();
+  if (!enabled) return null; return (<Pressable
       accessibilityRole="button"
       accessibilityLabel="Mở máy tính cầm tay"
       hitSlop={6}
-      onPress={() => {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-        toggleCasioSheet();
-      }}
-      style={({ pressed }) => [
-        styles.triggerBtn,
-        compact && styles.triggerBtnCompact,
-        pressed && styles.pressed,
-      ]}
+      onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); toggleCasioSheet(); }}
+      style={({ pressed }) => [styles.triggerBtn, compact && styles.triggerBtnCompact, pressed && styles.pressed,]}
     >
       <Ionicons name="calculator-outline" size={compact ? 15 : 16} color={ACCENT} />
       <Text style={[styles.triggerBtnText, compact && styles.triggerBtnTextCompact]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** Nút "✨ Dẫn phím trên máy" phát sáng từng phím trên Casio 580/880 ngay trong ngăn kéo WebView. */
-export function CasioGuideButton({
-  keys,
-  label = '✨ Dẫn phím trên máy',
-  guideTitle,
-}: {
-  keys: string[];
-  label?: string;
-  guideTitle?: string;
-}) {
-  const enabled = useCasioEnabled();
-  const clean = sanitizeCasioKeys(keys);
-  if (!enabled || clean.length === 0) return null;
-  return (
-    <Pressable
+    </Pressable>); }
+export function CasioGuideButton({ keys, label = '✨ Dẫn phím trên máy', guideTitle, }: { keys: string[]; label?: string; guideTitle?: string; }) {
+  const enabled = useCasioEnabled(); const clean = sanitizeCasioKeys(keys); if (!enabled || clean.length === 0) return null; return (<Pressable
       accessibilityRole="button"
-      onPress={() => {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-        highlightCasioKeys(clean, { label: guideTitle });
-      }}
+      onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); highlightCasioKeys(clean, { label: guideTitle }); }}
       style={({ pressed }) => [styles.guideBtn, pressed && styles.pressed]}
     >
       <Text style={styles.guideBtnText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/**
- * Ngăn kéo Máy tính Casio ảo đôi (fx-580VN X & fx-880BTG) chạy trực tiếp trong App iOS & Android:
- * - Mặc định chế độ "Vừa khít (Fit)" để toàn bộ mặt máy nằm gọn trong khung, bấm ngay không cần cuộn.
- * - Chế độ "Phóng to" gửi { hocgihocdi: "setViewMode", mode: "scroll", zoom: 1.05 } kèm Gương Mini-LCD ghim đỉnh
- *   và Dải thanh trượt cuộn nhanh 28px native bên phải (ngoài vùng phím) để cuộn mượt không bao giờ bấm nhầm phím.
- * - Chống sụp 0px của ResizeObserver (máy 880): KHÔNG dùng display: "none", KHÔNG unmount, KHÔNG thu height WebView về 0;
- *   dùng translateY đẩy xuống ngoài khung nhìn + pointerEvents="none" khi đóng/thu gọn.
- * - Nút "Chép KQ": gọi { bitex: "export", id }, chuẩn hóa dấu trừ "−" -> "-", chép Clipboard & hỗ trợ điền nhanh ô Trả lời ngắn.
- */
-export function CasioBottomSheet() {
-  const enabled = useCasioEnabled();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-
-  const [snap, setSnap] = useState<SheetSnap>('closed');
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
-  const [model, setModel] = useState<CasioModel>('580');
-  // Mặc định chế độ "Vừa khít (Fit)" theo yêu cầu để tránh bấm nhầm phím khi vuốt
-  const [viewMode, setViewMode] = useState<ViewMode>('fit');
-  const [mountedModels, setMountedModels] = useState<{ '580': boolean; '880': boolean }>({
-    '580': false,
-    '880': false,
-  });
-  const [useFallback, setUseFallback] = useState<{ '580': boolean; '880': boolean }>({
-    '580': false,
-    '880': false,
-  });
-  const [loadedModels, setLoadedModels] = useState<{ '580': boolean; '880': boolean }>({
-    '580': false,
-    '880': false,
-  });
-  const [activeGuideLabel, setActiveGuideLabel] = useState<string>('');
-  const [scrollRatio, setScrollRatio] = useState<number>(0);
-  const [toastState, setToastState] = useState<{
-    message: string;
-    fillValue?: string;
-  } | null>(null);
-
-  const webViewRefs = useRef<{
-    '580': { injectJavaScript: (script: string) => void } | null;
-    '880': { injectJavaScript: (script: string) => void } | null;
-  }>({
-    '580': null,
-    '880': null,
-  });
-  const pendingHighlightRef = useRef<{ model: CasioModel; keys: string[]; label?: string } | null>(
-    null,
-  );
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const exportTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trackHeightRef = useRef<number>(180);
-
-  const bottomInset = Platform.OS === 'android' ? Math.max(insets.bottom, 6) : insets.bottom;
-  const standardHeight = Math.round(windowHeight * 0.6);
-  const expandedHeight = Math.round(windowHeight * 0.76);
-  const miniHeight = 44 + bottomInset;
-
-  const snapToHeight = useCallback(
-    (s: SheetSnap): number => {
-      if (s === 'closed') return 0;
-      if (s === 'mini') return miniHeight;
-      if (s === 'expanded') return expandedHeight;
-      return standardHeight;
-    },
-    [expandedHeight, miniHeight, standardHeight],
-  );
-
-  const visibleHeight = dragHeight ?? snapToHeight(snap);
-  const currentHeightRef = useRef(standardHeight);
-  useEffect(() => {
-    currentHeightRef.current = visibleHeight;
-  }, [visibleHeight]);
-
-  // Đồng bộ chiều cao thực đang hiển thị ra ngoài để các ScrollView đề bài tự cộng paddingBottom
-  // (ở trạng thái thu gọn dạng viên thuốc nổi góc dưới trái thì không cần đẩy đáy trang)
-  useEffect(() => {
-    const activeDrawerHeight =
-      enabled && (dragHeight !== null || (snap !== 'closed' && snap !== 'mini'))
-        ? visibleHeight
-        : 0;
-    setCasioSheetInset(activeDrawerHeight);
-  }, [enabled, dragHeight, snap, visibleHeight]);
-
-  useEffect(() => {
-    return () => {
-      setCasioSheetInset(0);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      if (exportTimeoutRef.current) clearTimeout(exportTimeoutRef.current);
-    };
-  }, []);
-
-  // Đọc máy quen dùng và chế độ hiển thị đã lưu
-  useEffect(() => {
-    let active = true;
-    void Promise.all([
-      AsyncStorage.getItem(STORAGE_MODEL_KEY),
-      AsyncStorage.getItem(STORAGE_VIEW_MODE_KEY),
-    ])
-      .then(([savedModel, savedView]) => {
-        if (!active) return;
-        if (savedModel === '580' || savedModel === '880') setModel(savedModel);
-        if (savedView === 'fit' || savedView === 'scroll') setViewMode(savedView);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const showToast = useCallback((message: string, fillValue?: string) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToastState({ message, fillValue });
-    toastTimerRef.current = setTimeout(() => {
-      setToastState(null);
-    }, fillValue ? 4600 : 2400);
-  }, []);
-
-  const ensureMounted = useCallback((target: CasioModel) => {
-    setMountedModels((prev) => (prev[target] ? prev : { ...prev, [target]: true }));
-  }, []);
-
-  const postToWebView = useCallback((targetModel: CasioModel, messageObj: Record<string, unknown>) => {
-    const wv = webViewRefs.current[targetModel];
-    if (!wv) return;
-    wv.injectJavaScript(`window.postMessage(${JSON.stringify(messageObj)}, '*'); true;`);
-  }, []);
-
-  const postViewMode = useCallback((targetModel: CasioModel, nextMode: ViewMode) => {
-    const wv = webViewRefs.current[targetModel];
-    if (!wv) return;
-    const payload = JSON.stringify({
-      hocgihocdi: 'setViewMode',
-      mode: nextMode,
-      zoom: nextMode === 'scroll' ? 1.05 : 1,
-      forceResize: true,
-    });
+    </Pressable>); }
+export function CasioBottomSheet() { const enabled = useCasioEnabled(); const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets(); const [snap, setSnap] = useState<SheetSnap>('closed'); const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const [model, setModel] = useState<CasioModel>('580'); const [viewMode, setViewMode] = useState<ViewMode>('fit');
+  const [mountedModels, setMountedModels] = useState<{ '580': boolean; '880': boolean }>({ '580': false, '880': false, });
+  const [useFallback, setUseFallback] = useState<{ '580': boolean; '880': boolean }>({ '580': false, '880': false, });
+  const [loadedModels, setLoadedModels] = useState<{ '580': boolean; '880': boolean }>({ '580': false, '880': false, });
+  const [activeGuideLabel, setActiveGuideLabel] = useState<string>(''); const [scrollRatio, setScrollRatio] = useState<number>(0);
+  const [toastState, setToastState] = useState<{ message: string; fillValue?: string; } | null>(null); const webViewRefs = useRef<{
+    '580': { injectJavaScript: (script: string) => void } | null; '880': { injectJavaScript: (script: string) => void } | null; }>({ '580': null, '880': null,
+  }); const pendingHighlightRef = useRef<{ model: CasioModel; keys: string[]; label?: string } | null>(null,);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null); const exportTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trackHeightRef = useRef<number>(180); const bottomInset = Platform.OS === 'android' ? Math.max(insets.bottom, 6) : insets.bottom;
+  const standardHeight = Math.round(windowHeight * 0.6); const expandedHeight = Math.round(windowHeight * 0.76); const miniHeight = 44 + bottomInset;
+  const snapToHeight = useCallback((s: SheetSnap): number => { if (s === 'closed') return 0; if (s === 'mini') return miniHeight;
+      if (s === 'expanded') return expandedHeight; return standardHeight; }, [expandedHeight, miniHeight, standardHeight],);
+  const visibleHeight = dragHeight ?? snapToHeight(snap); const currentHeightRef = useRef(standardHeight); useEffect(() => {
+    currentHeightRef.current = visibleHeight; }, [visibleHeight]); useEffect(() => { const activeDrawerHeight =
+      enabled && (dragHeight !== null || (snap !== 'closed' && snap !== 'mini')) ? visibleHeight
+        : 0; setCasioSheetInset(activeDrawerHeight); }, [enabled, dragHeight, snap, visibleHeight]); useEffect(() => { return () => { setCasioSheetInset(0);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current); if (exportTimeoutRef.current) clearTimeout(exportTimeoutRef.current); }; }, []);
+  useEffect(() => { let active = true; void Promise.all([AsyncStorage.getItem(STORAGE_MODEL_KEY), AsyncStorage.getItem(STORAGE_VIEW_MODE_KEY),])
+      .then(([savedModel, savedView]) => { if (!active) return; if (savedModel === '580' || savedModel === '880') setModel(savedModel);
+        if (savedView === 'fit' || savedView === 'scroll') setViewMode(savedView); }) .catch(() => undefined); return () => { active = false; }; }, []);
+  const showToast = useCallback((message: string, fillValue?: string) => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastState({ message, fillValue }); toastTimerRef.current = setTimeout(() => { setToastState(null); }, fillValue ? 4600 : 2400); }, []);
+  const ensureMounted = useCallback((target: CasioModel) => { setMountedModels((prev) => (prev[target] ? prev : { ...prev, [target]: true })); }, []);
+  const postToWebView = useCallback((targetModel: CasioModel, messageObj: Record<string, unknown>) => { const wv = webViewRefs.current[targetModel];
+    if (!wv) return; wv.injectJavaScript(`window.postMessage(${JSON.stringify(messageObj)}, '*'); true;`); }, []);
+  const postViewMode = useCallback((targetModel: CasioModel, nextMode: ViewMode) => { const wv = webViewRefs.current[targetModel]; if (!wv) return;
+    const payload = JSON.stringify({ hocgihocdi: 'setViewMode', mode: nextMode, zoom: nextMode === 'scroll' ? 1.05 : 1, forceResize: true, });
     wv.injectJavaScript(
       `(function(){var run=function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}try{window.postMessage(${payload},'*');}catch(e){}};if(typeof requestAnimationFrame==='function'){requestAnimationFrame(run);}else{run();}})(); true;`,
-    );
-  }, []);
-
-  const switchModel = useCallback(
-    (next: CasioModel) => {
-      setModel(next);
-      setScrollRatio(0);
-      ensureMounted(next);
-      void AsyncStorage.setItem(STORAGE_MODEL_KEY, next).catch(() => undefined);
-      postViewMode(next, viewMode);
-      setTimeout(() => postViewMode(next, viewMode), 160);
-      setTimeout(() => postViewMode(next, viewMode), 420);
-    },
-    [ensureMounted, postViewMode, viewMode],
-  );
-
-  const changeViewMode = useCallback(
-    (next: ViewMode) => {
-      setViewMode(next);
-      if (next === 'fit') setScrollRatio(0);
-      void AsyncStorage.setItem(STORAGE_VIEW_MODE_KEY, next).catch(() => undefined);
-      postViewMode('580', next);
-      postViewMode('880', next);
-    },
-    [postViewMode],
-  );
-
-  /** Gửi lệnh postMessage({ bitex: "highlight", id, keys }) vào WebView đang hoạt động. */
-  const highlightKeys = useCallback(
-    (keys: string[], targetModel: CasioModel = model, label?: string) => {
-      const clean = sanitizeCasioKeys(keys);
-      postToWebView(targetModel, {
-        bitex: 'highlight',
-        id: Date.now(),
-        keys: clean,
-      });
-      setActiveGuideLabel(clean.length > 0 ? label || `Đang dẫn ${clean.length} phím` : '');
-    },
-    [model, postToWebView],
-  );
-
-  /** Gửi { bitex: "export", id } để chép kết quả hiện tại (và điền nhanh vào ô Trả lời ngắn nếu có). */
-  const handleCopyResult = useCallback(() => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-    const id = Date.now();
-    postToWebView(model, { bitex: 'export', id });
-    if (exportTimeoutRef.current) clearTimeout(exportTimeoutRef.current);
-    exportTimeoutRef.current = setTimeout(() => {
-      showToast('Chưa có kết quả trên màn hình Casio');
-    }, 900);
-  }, [model, postToWebView, showToast]);
-
-  // PanResponder CHỈ gắn vào Thanh nắm đỉnh ngăn kéo (>= 44px) — KHÔNG đụng vào vùng WebView
-  const dragStartHeightRef = useRef(standardHeight);
-  const headerPanResponder = useMemo(
-    () =>
+    ); }, []); const switchModel = useCallback((next: CasioModel) => { setModel(next); setScrollRatio(0); ensureMounted(next);
+      void AsyncStorage.setItem(STORAGE_MODEL_KEY, next).catch(() => undefined); postViewMode(next, viewMode);
+      setTimeout(() => postViewMode(next, viewMode), 160); setTimeout(() => postViewMode(next, viewMode), 420); }, [ensureMounted, postViewMode, viewMode],);
+  const changeViewMode = useCallback((next: ViewMode) => { setViewMode(next); if (next === 'fit') setScrollRatio(0);
+      void AsyncStorage.setItem(STORAGE_VIEW_MODE_KEY, next).catch(() => undefined); postViewMode('580', next); postViewMode('880', next); }, [postViewMode],);
+  const highlightKeys = useCallback((keys: string[], targetModel: CasioModel = model, label?: string) => { const clean = sanitizeCasioKeys(keys);
+      postToWebView(targetModel, { bitex: 'highlight', id: Date.now(), keys: clean, });
+      setActiveGuideLabel(clean.length > 0 ? label || `Đang dẫn ${clean.length} phím` : ''); }, [model, postToWebView],);
+  const handleCopyResult = useCallback(() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); const id = Date.now();
+    postToWebView(model, { bitex: 'export', id }); if (exportTimeoutRef.current) clearTimeout(exportTimeoutRef.current);
+    exportTimeoutRef.current = setTimeout(() => { showToast('Chưa có kết quả trên màn hình Casio'); }, 900); }, [model, postToWebView, showToast]);
+  const dragStartHeightRef = useRef(standardHeight); const headerPanResponder = useMemo(() =>
       // eslint-disable-next-line react-hooks/refs -- PanResponder callbacks only run on touch events, never during render
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_evt, gesture) => Math.abs(gesture.dy) > 6,
-        onPanResponderGrant: () => {
-          dragStartHeightRef.current = currentHeightRef.current;
-        },
-        onPanResponderMove: (_evt, gesture) => {
-          const next = Math.max(
-            miniHeight,
-            Math.min(expandedHeight, Math.round(dragStartHeightRef.current - gesture.dy)),
-          );
-          setDragHeight(next);
-        },
-        onPanResponderRelease: (_evt, gesture) => {
-          const finalH = Math.max(
-            miniHeight,
-            Math.min(expandedHeight, Math.round(dragStartHeightRef.current - gesture.dy)),
-          );
-          setDragHeight(null);
-
-          if (gesture.vy < -0.55) {
-            setSnap(finalH > standardHeight * 0.85 ? 'expanded' : 'standard');
-            return;
-          }
-          if (gesture.vy > 0.55) {
-            setSnap(finalH < standardHeight * 0.9 ? 'mini' : 'standard');
-            return;
-          }
-          const dExp = Math.abs(finalH - expandedHeight);
-          const dStd = Math.abs(finalH - standardHeight);
-          const dMin = Math.abs(finalH - miniHeight);
-          if (dExp <= dStd && dExp <= dMin) setSnap('expanded');
-          else if (dMin <= dStd && dMin < dExp) setSnap('mini');
-          else setSnap('standard');
-        },
-        onPanResponderTerminate: () => {
-          setDragHeight(null);
-        },
-      }),
-    [expandedHeight, miniHeight, standardHeight],
-  );
-
-  // Dải thanh trượt cuộn nhanh Native 28px sát mép phải (chế độ Phóng to) — tách biệt hoàn toàn khỏi phím Casio
-  const modelRef = useRef<CasioModel>(model);
-  const scrubStartRatioRef = useRef<number>(0);
-  const scrollRatioRef = useRef<number>(0);
-  useEffect(() => {
-    modelRef.current = model;
-    scrollRatioRef.current = scrollRatio;
-  }, [model, scrollRatio]);
-
-  const quickScrollPanResponder = useMemo(
-    () =>
+      PanResponder.create({ onStartShouldSetPanResponder: () => false, onMoveShouldSetPanResponder: (_evt, gesture) => Math.abs(gesture.dy) > 6,
+        onPanResponderGrant: () => { dragStartHeightRef.current = currentHeightRef.current; }, onPanResponderMove: (_evt, gesture) => { const next = Math.max(
+            miniHeight, Math.min(expandedHeight, Math.round(dragStartHeightRef.current - gesture.dy)),); setDragHeight(next); },
+        onPanResponderRelease: (_evt, gesture) => { const finalH = Math.max(miniHeight,
+            Math.min(expandedHeight, Math.round(dragStartHeightRef.current - gesture.dy)),); setDragHeight(null); if (gesture.vy < -0.55) {
+            setSnap(finalH > standardHeight * 0.85 ? 'expanded' : 'standard'); return; }
+          if (gesture.vy > 0.55) { setSnap(finalH < standardHeight * 0.9 ? 'mini' : 'standard'); return; }
+          const dExp = Math.abs(finalH - expandedHeight); const dStd = Math.abs(finalH - standardHeight); const dMin = Math.abs(finalH - miniHeight);
+          if (dExp <= dStd && dExp <= dMin) setSnap('expanded'); else if (dMin <= dStd && dMin < dExp) setSnap('mini'); else setSnap('standard'); },
+        onPanResponderTerminate: () => { setDragHeight(null); }, }), [expandedHeight, miniHeight, standardHeight],); const modelRef = useRef<CasioModel>(model);
+  const scrubStartRatioRef = useRef<number>(0); const scrollRatioRef = useRef<number>(0); useEffect(() => { modelRef.current = model;
+    scrollRatioRef.current = scrollRatio; }, [model, scrollRatio]); const quickScrollPanResponder = useMemo(() =>
       // eslint-disable-next-line react-hooks/refs -- PanResponder callbacks only run on touch events, never during render
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (evt) => {
-          const trackH = Math.max(40, trackHeightRef.current);
-          const localY = evt.nativeEvent.locationY;
-          const r = Math.max(0, Math.min(1, localY / trackH));
-          scrubStartRatioRef.current = r;
-          setScrollRatio(r);
-          postToWebView(modelRef.current, { hocgihocdi: 'scrollRatio', ratio: r });
-        },
-        onPanResponderMove: (_evt, gesture) => {
-          const trackH = Math.max(40, trackHeightRef.current);
-          const nextR = Math.max(0, Math.min(1, scrubStartRatioRef.current + gesture.dy / trackH));
-          setScrollRatio(nextR);
-          postToWebView(modelRef.current, { hocgihocdi: 'scrollRatio', ratio: nextR });
-        },
-      }),
-    [postToWebView],
-  );
-
-  // Cập nhật kích thước & viewMode mỗi khi ngăn kéo mở hoặc đổi đời máy/chiều cao
-  useEffect(() => {
-    if (snap !== 'closed' && snap !== 'mini') {
-      postViewMode(model, viewMode);
-      const t = setTimeout(() => postViewMode(model, viewMode), 160);
-      return () => clearTimeout(t);
-    }
-  }, [snap, viewMode, model, postViewMode]);
-
-  // Lắng nghe lệnh toàn cục từ các nút "Máy tính" & "Dẫn phím trên máy"
-  useEffect(() => {
-    if (!enabled) return;
-    return subscribeCasioControl((cmd) => {
-      if (cmd.action === 'close') {
-        setSnap('closed');
-        return;
-      }
-      if (cmd.action === 'open') {
-        const target = cmd.model ?? model;
-        if (cmd.model) switchModel(cmd.model);
-        else ensureMounted(target);
-        setSnap('standard');
-        return;
-      }
-      if (cmd.action === 'toggle') {
-        const target = cmd.model ?? model;
-        if (cmd.model) switchModel(cmd.model);
-        else ensureMounted(target);
-        setSnap((cur) => (cur === 'closed' || cur === 'mini' ? 'standard' : 'closed'));
-        return;
-      }
-      if (cmd.action === 'highlight') {
-        const target = cmd.model ?? model;
-        if (cmd.model) switchModel(cmd.model);
-        else ensureMounted(target);
-        setSnap('standard');
-        if (loadedModels[target]) {
-          highlightKeys(cmd.keys, target, cmd.label);
-        } else {
-          pendingHighlightRef.current = { model: target, keys: cmd.keys, label: cmd.label };
-        }
-      }
-    });
-  }, [enabled, model, loadedModels, ensureMounted, switchModel, highlightKeys]);
-
-  const handleWebViewMessage = useCallback(
-    (ev: WebViewMessageEvent) => {
-      try {
-        const data = JSON.parse(ev.nativeEvent.data) as {
-          type?: string;
-          y?: number;
-          max?: number;
-          data?: unknown;
-          text?: string;
-        };
-        if (data?.type === 'CASIO_KEY') {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-          return;
-        }
-        if (data?.type === 'CASIO_SCROLL') {
-          const max = typeof data.max === 'number' ? data.max : 0;
-          const y = typeof data.y === 'number' ? data.y : 0;
-          const nextRatio = max > 2 ? Math.max(0, Math.min(1, y / max)) : 0;
-          setScrollRatio(nextRatio);
-          return;
-        }
-        if (data?.type === 'CASIO_EXPORT_RESULT') {
-          if (exportTimeoutRef.current) {
-            clearTimeout(exportTimeoutRef.current);
-            exportTimeoutRef.current = null;
-          }
-          const result = normalizeCasioExportedResult(data.data, data.text);
-          if (!result) {
-            showToast('Chưa có kết quả trên màn hình Casio');
-            return;
-          }
-          void Clipboard.setStringAsync(result).catch(() => undefined);
-          const activeTarget = getActiveCasioAnswerTarget();
-          if (activeTarget && activeTarget.focused) {
-            activeTarget.target.fill(result);
-            showToast(`Đã điền & chép: ${result}`);
-          } else if (activeTarget) {
-            showToast(`Đã chép: ${result}`, result);
-          } else {
-            showToast(`Đã chép kết quả: ${result}`);
-          }
-        }
-      } catch {
-        // Bỏ qua message không phải JSON
-      }
-    },
-    [showToast],
-  );
-
-  if (!enabled) return null;
-
-  const hasMountedAny = mountedModels['580'] || mountedModels['880'];
-  if (!hasMountedAny) return null;
-
-  const isClosed = snap === 'closed' && dragHeight === null;
-  const isMini = snap === 'mini' && dragHeight === null;
-  const isSheetHidden = isClosed || isMini;
-  // QUAN TRỌNG: Giữ chiều cao thật >= standardHeight để ResizeObserver của fx-880BTG KHÔNG bao giờ bóp mặt máy về 0px!
-  const sheetBodyHeight =
-    dragHeight !== null
-      ? Math.max(miniHeight, dragHeight)
-      : snap === 'expanded'
-        ? expandedHeight
-        : standardHeight;
-  const offscreenTranslateY = Math.max(windowHeight, expandedHeight) + bottomInset + 120;
-
-  return (
+      PanResponder.create({ onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderGrant: (evt) => {
+          const trackH = Math.max(40, trackHeightRef.current); const localY = evt.nativeEvent.locationY; const r = Math.max(0, Math.min(1, localY / trackH));
+          scrubStartRatioRef.current = r; setScrollRatio(r); postToWebView(modelRef.current, { hocgihocdi: 'scrollRatio', ratio: r }); },
+        onPanResponderMove: (_evt, gesture) => { const trackH = Math.max(40, trackHeightRef.current);
+          const nextR = Math.max(0, Math.min(1, scrubStartRatioRef.current + gesture.dy / trackH)); setScrollRatio(nextR);
+          postToWebView(modelRef.current, { hocgihocdi: 'scrollRatio', ratio: nextR }); }, }), [postToWebView],); useEffect(() => {
+    if (snap !== 'closed' && snap !== 'mini') { postViewMode(model, viewMode); const t = setTimeout(() => postViewMode(model, viewMode), 160);
+      return () => clearTimeout(t); } }, [snap, viewMode, model, postViewMode]); useEffect(() => { if (!enabled) return; return subscribeCasioControl((cmd) => {
+      if (cmd.action === 'close') { setSnap('closed'); return; }
+      if (cmd.action === 'open') { const target = cmd.model ?? model; if (cmd.model) switchModel(cmd.model); else ensureMounted(target); setSnap('standard');
+        return; }
+      if (cmd.action === 'toggle') { const target = cmd.model ?? model; if (cmd.model) switchModel(cmd.model); else ensureMounted(target);
+        setSnap((cur) => (cur === 'closed' || cur === 'mini' ? 'standard' : 'closed')); return; }
+      if (cmd.action === 'highlight') { const target = cmd.model ?? model; if (cmd.model) switchModel(cmd.model); else ensureMounted(target);
+        setSnap('standard'); if (loadedModels[target]) { highlightKeys(cmd.keys, target, cmd.label); } else {
+          pendingHighlightRef.current = { model: target, keys: cmd.keys, label: cmd.label }; } } });
+  }, [enabled, model, loadedModels, ensureMounted, switchModel, highlightKeys]); const handleWebViewMessage = useCallback((ev: WebViewMessageEvent) => { try {
+        const data = JSON.parse(ev.nativeEvent.data) as { type?: string; y?: number; max?: number; data?: unknown; text?: string; };
+        if (data?.type === 'CASIO_KEY') { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); return; }
+        if (data?.type === 'CASIO_SCROLL') { const max = typeof data.max === 'number' ? data.max : 0; const y = typeof data.y === 'number' ? data.y : 0;
+          const nextRatio = max > 2 ? Math.max(0, Math.min(1, y / max)) : 0; setScrollRatio(nextRatio); return; }
+        if (data?.type === 'CASIO_EXPORT_RESULT') { if (exportTimeoutRef.current) { clearTimeout(exportTimeoutRef.current); exportTimeoutRef.current = null; }
+          const result = normalizeCasioExportedResult(data.data, data.text); if (!result) { showToast('Chưa có kết quả trên màn hình Casio'); return; }
+          void Clipboard.setStringAsync(result).catch(() => undefined); const activeTarget = getActiveCasioAnswerTarget();
+          if (activeTarget && activeTarget.focused) { activeTarget.target.fill(result); showToast(`Đã điền & chép: ${result}`); } else if (activeTarget) {
+            showToast(`Đã chép: ${result}`, result); } else { showToast(`Đã chép kết quả: ${result}`); } } } catch { } }, [showToast],);
+  if (!enabled) return null; const hasMountedAny = mountedModels['580'] || mountedModels['880']; if (!hasMountedAny) return null;
+  const isClosed = snap === 'closed' && dragHeight === null; const isMini = snap === 'mini' && dragHeight === null; const isSheetHidden = isClosed || isMini;
+  const sheetBodyHeight = dragHeight !== null ? Math.max(miniHeight, dragHeight)
+      : snap === 'expanded' ? expandedHeight
+        : standardHeight; const offscreenTranslateY = Math.max(windowHeight, expandedHeight) + bottomInset + 120; return (
     <View style={styles.overlayRoot} pointerEvents="box-none">
-      {/* Viên thuốc nổi góc dưới TRÁI (cao trên thanh Tab đáy & tránh nút nổi bên phải) */}
-      {isMini ? (
-        <View
+      { }
+      {isMini ? (<View
           {...headerPanResponder.panHandlers}
-          style={[
-            styles.floatingMiniSheet,
-            {
-              bottom: bottomInset + 68,
-              maxWidth: Math.min(238, windowWidth - 84),
-            },
-          ]}
+          style={[styles.floatingMiniSheet, { bottom: bottomInset + 68, maxWidth: Math.min(238, windowWidth - 84), },]}
         >
           <Pressable
             style={styles.miniExpandArea}
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-              setSnap('standard');
-            }}
+            onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); setSnap('standard'); }}
           >
             <Ionicons name="calculator" size={16} color={ACCENT} />
             <Text style={styles.miniBarText} numberOfLines={1}>
@@ -1194,51 +803,30 @@ export function CasioBottomSheet() {
           >
             <Ionicons name="close" size={14} color="#4A5750" />
           </Pressable>
-        </View>
-      ) : null}
-
-      {/* Ngăn kéo chứa WebView: luôn giữ kích thước thật, đẩy ra ngoài bằng translateY khi ẩn/thu gọn */}
+        </View>) : null}
+      { }
       <View
-        style={[
-          styles.sheet,
-          {
-            height: sheetBodyHeight,
-            paddingBottom: bottomInset,
-            transform: [{ translateY: isSheetHidden ? offscreenTranslateY : 0 }],
-            opacity: isSheetHidden ? 0 : 1,
-          },
-        ]}
+        style={[styles.sheet, { height: sheetBodyHeight, paddingBottom: bottomInset, transform: [{ translateY: isSheetHidden ? offscreenTranslateY : 0 }],
+            opacity: isSheetHidden ? 0 : 1, },]}
         pointerEvents={isSheetHidden ? 'none' : 'auto'}
       >
-        {/* THANH NẮM ĐỈNH NGĂN KÉO (>= 44px): PanResponder kéo chiều cao CHỈ gắn ở đây */}
+        { }
         <View {...headerPanResponder.panHandlers} style={styles.dragHeaderWrap}>
           <View style={styles.dragPillRow}>
             <View style={styles.dragPill} />
           </View>
-
           <View style={styles.topHandleBar}>
             <View style={styles.modelTabs}>
-              {(['580', '880'] as const).map((m) => {
-                const active = model === m;
-                return (
-                  <Pressable
+              {(['580', '880'] as const).map((m) => { const active = model === m; return (<Pressable
                     key={m}
                     style={[styles.modelTab, active && styles.modelTabActive]}
-                    onPress={() => {
-                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-                        () => undefined,
-                      );
-                      switchModel(m);
-                    }}
+                    onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined,); switchModel(m); }}
                   >
                     <Text style={[styles.modelTabText, active && styles.modelTabTextActive]}>
                       {m === '580' ? '580VN X' : '880BTG'}
                     </Text>
-                  </Pressable>
-                );
-              })}
+                  </Pressable>); })}
             </View>
-
             <View style={styles.snapActions}>
               <Pressable
                 style={styles.copyChip}
@@ -1254,10 +842,7 @@ export function CasioBottomSheet() {
                 accessibilityLabel={snap === 'expanded' ? 'Thu về mức chuẩn 60%' : 'Mở rộng 76%'}
               >
                 <Text
-                  style={[
-                    styles.snapChipText,
-                    snap === 'expanded' && styles.snapChipTextActive,
-                  ]}
+                  style={[styles.snapChipText, snap === 'expanded' && styles.snapChipTextActive,]}
                 >
                   {snap === 'expanded' ? '60%' : '76%'}
                 </Text>
@@ -1280,16 +865,12 @@ export function CasioBottomSheet() {
               </Pressable>
             </View>
           </View>
-
-          {/* Thanh chuyển chế độ hiển thị rõ ràng: Vừa khít (Fit) <-> Phóng to dễ bấm */}
+          { }
           <View style={styles.modeRow}>
             <View style={styles.modeSegment}>
               <Pressable
                 style={[styles.modeBtn, viewMode === 'fit' && styles.modeBtnActive]}
-                onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-                  changeViewMode('fit');
-                }}
+                onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); changeViewMode('fit'); }}
               >
                 <Text style={[styles.modeBtnText, viewMode === 'fit' && styles.modeBtnTextActive]}>
                   Vừa khít (Fit)
@@ -1297,10 +878,7 @@ export function CasioBottomSheet() {
               </Pressable>
               <Pressable
                 style={[styles.modeBtn, viewMode === 'scroll' && styles.modeBtnActive]}
-                onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-                  changeViewMode('scroll');
-                }}
+                onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); changeViewMode('scroll'); }}
               >
                 <Text
                   style={[styles.modeBtnText, viewMode === 'scroll' && styles.modeBtnTextActive]}
@@ -1313,82 +891,50 @@ export function CasioBottomSheet() {
               {viewMode === 'fit' ? 'Thấy đủ phím' : 'Kéo thanh phải để cuộn'}
             </Text>
           </View>
-          {model === '880' ? (
-            <View style={styles.hint880Bar}>
+          {model === '880' ? (<View style={styles.hint880Bar}>
               <Text style={styles.hint880Text} numberOfLines={1}>
                 💡 fx-880BTG ở màn HOME: bấm EXE để vào Ptính thường
               </Text>
-            </View>
-          ) : null}
+            </View>) : null}
         </View>
-
-        {toastState ? (
-          <View style={styles.toastBanner}>
+        {toastState ? (<View style={styles.toastBanner}>
             <Text style={styles.toastText} numberOfLines={1}>
               ✓ {toastState.message}
             </Text>
-            {toastState.fillValue ? (
-              <Pressable
+            {toastState.fillValue ? (<Pressable
                 style={styles.fillChip}
-                onPress={() => {
-                  const target = getActiveCasioAnswerTarget();
-                  if (target && toastState.fillValue) {
-                    target.target.fill(toastState.fillValue);
-                    showToast(`Đã điền đáp án: ${toastState.fillValue}`);
-                  }
-                }}
+                onPress={() => { const target = getActiveCasioAnswerTarget(); if (target && toastState.fillValue) { target.target.fill(toastState.fillValue);
+                    showToast(`Đã điền đáp án: ${toastState.fillValue}`); } }}
               >
                 <Text style={styles.fillChipText}>Điền ô ĐS</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        {activeGuideLabel ? (
-          <View style={styles.guideBanner}>
+              </Pressable>) : null}
+          </View>) : null}
+        {activeGuideLabel ? (<View style={styles.guideBanner}>
             <Text style={styles.guideBannerText} numberOfLines={1}>
               ✨ {activeGuideLabel} — bấm phím đang phát sáng
             </Text>
             <Pressable onPress={() => highlightKeys([], model)}>
               <Text style={styles.guideClearText}>Tắt</Text>
             </Pressable>
-          </View>
-        ) : null}
-
-        {/* VÙNG WEBVIEW + DẢI THANH TRƯỢT CUỘN NHANH NATIVE 28px BÊN PHẢI */}
+          </View>) : null}
+        { }
         <View style={styles.bodyRow}>
           <View style={styles.webviewHost}>
-            {(['580', '880'] as const).map((m) => {
-              if (!mountedModels[m]) return null;
-              const active = model === m;
-              const uri = useFallback[m] ? CASIO_URLS[m].fallback : CASIO_URLS[m].primary;
-              return (
-                <View
+            {(['580', '880'] as const).map((m) => { if (!mountedModels[m]) return null; const active = model === m;
+              const uri = useFallback[m] ? CASIO_URLS[m].fallback : CASIO_URLS[m].primary; return (<View
                   key={m}
-                  style={[
-                    styles.webviewLayer,
-                    active
-                      ? styles.layerActive
-                      : {
-                          opacity: 0,
-                          zIndex: 1,
-                          transform: [{ translateX: windowWidth + 120 }],
-                        },
-                  ]}
+                  style={[styles.webviewLayer, active ? styles.layerActive
+                      : { opacity: 0, zIndex: 1, transform: [{ translateX: windowWidth + 120 }], },]}
                   pointerEvents={active ? 'auto' : 'none'}
                 >
-                  {!loadedModels[m] ? (
-                    <View style={styles.loadingMask}>
+                  {!loadedModels[m] ? (<View style={styles.loadingMask}>
                       <ActivityIndicator size="small" color={ACCENT} />
                       <Text style={styles.loadingText}>
                         Đang mở {CASIO_URLS[m].label}…
                       </Text>
-                    </View>
-                  ) : null}
+                    </View>) : null}
                   <WebView
-                    ref={(el) => {
-                      webViewRefs.current[m] = el;
-                    }}
+                    ref={(el) => { webViewRefs.current[m] = el; }}
                     source={{ uri }}
                     style={styles.webview}
                     cacheEnabled={true}
@@ -1405,494 +951,89 @@ export function CasioBottomSheet() {
                     setDisplayZoomControls={false}
                     injectedJavaScript={buildCasioInjectedJs(m, viewMode)}
                     onMessage={handleWebViewMessage}
-                    onLoadEnd={() => {
-                      setLoadedModels((prev) => (prev[m] ? prev : { ...prev, [m]: true }));
-                      postViewMode(m, viewMode);
-                      const pending = pendingHighlightRef.current;
-                      if (pending && pending.model === m) {
-                        pendingHighlightRef.current = null;
-                        setTimeout(() => {
-                          highlightKeys(pending.keys, m, pending.label);
-                        }, 350);
-                      }
-                    }}
-                    onError={() => {
-                      if (!useFallback[m]) {
-                        setUseFallback((prev) => ({ ...prev, [m]: true }));
-                      }
-                    }}
-                    onHttpError={(e) => {
-                      if (!useFallback[m] && e.nativeEvent.statusCode >= 400) {
-                        setUseFallback((prev) => ({ ...prev, [m]: true }));
-                      }
-                    }}
+                    onLoadEnd={() => { setLoadedModels((prev) => (prev[m] ? prev : { ...prev, [m]: true })); postViewMode(m, viewMode);
+                      const pending = pendingHighlightRef.current; if (pending && pending.model === m) { pendingHighlightRef.current = null; setTimeout(() => {
+                          highlightKeys(pending.keys, m, pending.label); }, 350); } }}
+                    onError={() => { if (!useFallback[m]) { setUseFallback((prev) => ({ ...prev, [m]: true })); } }}
+                    onHttpError={(e) => { if (!useFallback[m] && e.nativeEvent.statusCode >= 400) { setUseFallback((prev) => ({ ...prev, [m]: true })); } }}
                   />
-                </View>
-              );
-            })}
+                </View>); })}
           </View>
-
-          {/* Dải thanh trượt cuộn nhanh 28px nằm ngoài vùng phím (chỉ hiện ở chế độ Phóng to dễ bấm) */}
-          {viewMode === 'scroll' ? (
-            <View style={styles.quickScrollRail}>
+          { }
+          {viewMode === 'scroll' ? (<View style={styles.quickScrollRail}>
               <Pressable
                 style={({ pressed }) => [styles.railJumpBtn, pressed && styles.railJumpBtnPressed]}
-                onPress={() => {
-                  setScrollRatio(0);
-                  postToWebView(model, { hocgihocdi: 'scrollTop' });
-                }}
+                onPress={() => { setScrollRatio(0); postToWebView(model, { hocgihocdi: 'scrollTop' }); }}
                 accessibilityRole="button"
                 accessibilityLabel="Cuộn lên màn hình LCD"
               >
                 <Text style={styles.railJumpText}>▲</Text>
               </Pressable>
-
               <View
                 {...quickScrollPanResponder.panHandlers}
                 style={styles.railTrackArea}
-                onLayout={(e) => {
-                  trackHeightRef.current = Math.max(40, e.nativeEvent.layout.height);
-                }}
+                onLayout={(e) => { trackHeightRef.current = Math.max(40, e.nativeEvent.layout.height); }}
               >
                 <View style={styles.railTrackLine} />
                 <View
-                  style={[
-                    styles.railThumb,
-                    {
-                      top: `${Math.round(scrollRatio * 74)}%`,
-                    },
-                  ]}
+                  style={[styles.railThumb, { top: `${Math.round(scrollRatio * 74)}%`, },]}
                 />
               </View>
-
               <Pressable
                 style={({ pressed }) => [styles.railJumpBtn, pressed && styles.railJumpBtnPressed]}
-                onPress={() => {
-                  setScrollRatio(1);
-                  postToWebView(model, { hocgihocdi: 'scrollBottom' });
-                }}
+                onPress={() => { setScrollRatio(1); postToWebView(model, { hocgihocdi: 'scrollBottom' }); }}
                 accessibilityRole="button"
                 accessibilityLabel="Cuộn xuống hàng phím số và dấu bằng"
               >
                 <Text style={styles.railJumpText}>▼</Text>
               </Pressable>
-            </View>
-          ) : null}
+            </View>) : null}
         </View>
       </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  overlayRoot: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 999,
-    justifyContent: 'flex-end',
-  },
-  floatingMiniSheet: {
-    position: 'absolute',
-    left: 12,
-    height: 42,
-    zIndex: 1001,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 12,
-    paddingRight: 6,
-    backgroundColor: '#F4F7F5',
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: '#0B6B4F',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 12,
-    gap: 6,
-  },
-  miniCloseBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#E6EFEA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheet: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1.5,
-    borderColor: '#C5DDD1',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 18,
-    overflow: 'hidden',
-  },
-  dragHeaderWrap: {
-    minHeight: 44,
-    backgroundColor: '#F4F7F5',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E1EAE5',
-  },
-  dragPillRow: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 5,
-    paddingBottom: 2,
-  },
-  dragPill: {
-    width: 42,
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: '#B8C9C0',
-  },
-  topHandleBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingTop: 2,
-    paddingBottom: 4,
-    gap: 5,
-  },
-  modelTabs: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#D6E2DC',
-    padding: 2,
-    gap: 2,
-  },
-  modelTab: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 7,
-  },
-  modelTabActive: {
-    backgroundColor: ACCENT,
-  },
-  modelTabText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#4F5D56',
-  },
-  modelTabTextActive: {
-    color: '#FFFFFF',
-  },
-  snapActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  copyChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#A9D3BC',
-    backgroundColor: '#E6F4EC',
-  },
-  copyChipText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: ACCENT,
-  },
-  snapChip: {
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D1DDD6',
-    backgroundColor: '#FFFFFF',
-  },
-  snapChipActive: {
-    borderColor: ACCENT,
-    backgroundColor: '#E6F4EC',
-  },
-  snapChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4A5750',
-  },
-  snapChipTextActive: {
-    color: ACCENT,
-  },
-  iconBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#D5E0DA',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingBottom: 6,
-    gap: 6,
-  },
-  modeSegment: {
-    flexDirection: 'row',
-    backgroundColor: '#E8EFEA',
-    borderRadius: 8,
-    padding: 2,
-    gap: 2,
-  },
-  modeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 6,
-  },
-  modeBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  modeBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#516159',
-  },
-  modeBtnTextActive: {
-    color: ACCENT,
-    fontWeight: '800',
-  },
-  modeHint: {
-    flex: 1,
-    textAlign: 'right',
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#63736B',
-  },
-  hint880Bar: {
-    paddingHorizontal: 10,
-    paddingBottom: 5,
-    paddingTop: 1,
-  },
-  hint880Text: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0F6248',
-  },
-  toastBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: '#ECFDF5',
-    borderBottomWidth: 1,
-    borderBottomColor: '#A7F3D0',
-    gap: 8,
-  },
-  toastText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#065F46',
-  },
-  fillChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: ACCENT,
-  },
-  fillChipText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  miniExpandArea: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 1,
-  },
-  miniBarText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: ACCENT,
-    flexShrink: 1,
-  },
-  guideBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: '#FFFBEB',
-    borderBottomWidth: 1,
-    borderBottomColor: '#FDE68A',
-    gap: 8,
-  },
-  guideBannerText: {
-    flex: 1,
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#92400E',
-  },
-  guideClearText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#B45309',
-  },
-  bodyRow: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#E9ECE9',
-  },
-  webviewHost: {
-    flex: 1,
-    position: 'relative',
-    backgroundColor: '#E9ECE9',
-    overflow: 'hidden',
-  },
-  webviewLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  layerActive: {
-    opacity: 1,
-    zIndex: 2,
-  },
-  webview: {
-    flex: 1,
-    backgroundColor: '#E9ECE9',
-  },
-  quickScrollRail: {
-    width: 28,
-    backgroundColor: '#E3EBE6',
-    borderLeftWidth: 1,
-    borderLeftColor: '#C9D8CF',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  railJumpBtn: {
-    width: 24,
-    height: 28,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#C6D6CD',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  railJumpBtnPressed: {
-    backgroundColor: '#DCECE3',
-  },
-  railJumpText: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: ACCENT,
-  },
-  railTrackArea: {
-    flex: 1,
-    width: 28,
-    marginVertical: 6,
-    alignItems: 'center',
-    position: 'relative',
-  },
-  railTrackLine: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    width: 4,
-    borderRadius: 999,
-    backgroundColor: '#C4D4CB',
-  },
-  railThumb: {
-    position: 'absolute',
-    width: 14,
-    height: '26%',
-    minHeight: 28,
-    borderRadius: 999,
-    backgroundColor: ACCENT,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  loadingMask: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 5,
-    backgroundColor: '#F4F7F5',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#526058',
-  },
-  triggerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: '#E6F4EC',
-    borderWidth: 1,
-    borderColor: '#A9D3BC',
-  },
-  triggerBtnCompact: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  triggerBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: ACCENT,
-  },
-  triggerBtnTextCompact: {
-    fontSize: 12,
-  },
-  guideBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 9,
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    alignSelf: 'flex-start',
-  },
-  guideBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#B45309',
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-});
+    </View>); }
+const styles = StyleSheet.create({ overlayRoot: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, justifyContent: 'flex-end', },
+  floatingMiniSheet: { position: 'absolute', left: 12, height: 42, zIndex: 1001, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 6,
+    backgroundColor: '#F4F7F5', borderRadius: 999, borderWidth: 1.5, borderColor: '#0B6B4F', shadowColor: '#000', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18, shadowRadius: 8, elevation: 12, gap: 6, }, miniCloseBtn: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#E6EFEA',
+    alignItems: 'center', justifyContent: 'center', }, sheet: { width: '100%', backgroundColor: '#FFFFFF', borderTopLeftRadius: 18, borderTopRightRadius: 18,
+    borderTopWidth: 1.5, borderColor: '#C5DDD1', shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.18, shadowRadius: 12,
+    elevation: 18, overflow: 'hidden', }, dragHeaderWrap: { minHeight: 44, backgroundColor: '#F4F7F5', borderBottomWidth: 1, borderBottomColor: '#E1EAE5', },
+  dragPillRow: { alignItems: 'center', justifyContent: 'center', paddingTop: 5, paddingBottom: 2, }, dragPill: { width: 42, height: 4, borderRadius: 999,
+    backgroundColor: '#B8C9C0', }, topHandleBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8,
+    paddingTop: 2, paddingBottom: 4, gap: 5, }, modelTabs: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderRadius: 9, borderWidth: 1,
+    borderColor: '#D6E2DC', padding: 2, gap: 2, }, modelTab: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, }, modelTabActive: {
+    backgroundColor: ACCENT, }, modelTabText: { fontSize: 11.5, fontWeight: '700', color: '#4F5D56', }, modelTabTextActive: { color: '#FFFFFF', },
+  snapActions: { flexDirection: 'row', alignItems: 'center', gap: 4, }, copyChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8,
+    paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#A9D3BC', backgroundColor: '#E6F4EC', }, copyChipText: { fontSize: 11.5,
+    fontWeight: '800', color: ACCENT, }, snapChip: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#D1DDD6',
+    backgroundColor: '#FFFFFF', }, snapChipActive: { borderColor: ACCENT, backgroundColor: '#E6F4EC', }, snapChipText: { fontSize: 11, fontWeight: '700',
+    color: '#4A5750', }, snapChipTextActive: { color: ACCENT, }, iconBtn: { width: 26, height: 26, borderRadius: 7, borderWidth: 1, borderColor: '#D5E0DA',
+    backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', }, modeRow: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', paddingHorizontal: 8, paddingBottom: 6, gap: 6, }, modeSegment: { flexDirection: 'row', backgroundColor: '#E8EFEA',
+    borderRadius: 8, padding: 2, gap: 2, }, modeBtn: { paddingHorizontal: 8, paddingVertical: 3.5, borderRadius: 6, }, modeBtnActive: {
+    backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 2, elevation: 1, },
+  modeBtnText: { fontSize: 11, fontWeight: '700', color: '#516159', }, modeBtnTextActive: { color: ACCENT, fontWeight: '800', }, modeHint: { flex: 1,
+    textAlign: 'right', fontSize: 10.5, fontWeight: '600', color: '#63736B', }, hint880Bar: { paddingHorizontal: 10, paddingBottom: 5, paddingTop: 1, },
+  hint880Text: { fontSize: 11, fontWeight: '700', color: '#0F6248', }, toastBanner: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 5, backgroundColor: '#ECFDF5', borderBottomWidth: 1, borderBottomColor: '#A7F3D0',
+    gap: 8, }, toastText: { flex: 1, fontSize: 12, fontWeight: '700', color: '#065F46', }, fillChip: { paddingHorizontal: 8, paddingVertical: 3,
+    borderRadius: 6, backgroundColor: ACCENT, }, fillChipText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF', }, miniExpandArea: { flexDirection: 'row',
+    alignItems: 'center', gap: 5, flexShrink: 1, }, miniBarText: { fontSize: 12.5, fontWeight: '800', color: ACCENT, flexShrink: 1, }, guideBanner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 5, backgroundColor: '#FFFBEB',
+    borderBottomWidth: 1, borderBottomColor: '#FDE68A', gap: 8, }, guideBannerText: { flex: 1, fontSize: 11.5, fontWeight: '700', color: '#92400E', },
+  guideClearText: { fontSize: 11.5, fontWeight: '800', color: '#B45309', }, bodyRow: { flex: 1, flexDirection: 'row', backgroundColor: '#E9ECE9', },
+  webviewHost: { flex: 1, position: 'relative', backgroundColor: '#E9ECE9', overflow: 'hidden', }, webviewLayer: { position: 'absolute', top: 0, left: 0,
+    right: 0, bottom: 0, }, layerActive: { opacity: 1, zIndex: 2, }, webview: { flex: 1, backgroundColor: '#E9ECE9', }, quickScrollRail: { width: 28,
+    backgroundColor: '#E3EBE6', borderLeftWidth: 1, borderLeftColor: '#C9D8CF', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4, },
+  railJumpBtn: { width: 24, height: 28, borderRadius: 6, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#C6D6CD', alignItems: 'center',
+    justifyContent: 'center', }, railJumpBtnPressed: { backgroundColor: '#DCECE3', }, railJumpText: { fontSize: 10, fontWeight: '900', color: ACCENT, },
+  railTrackArea: { flex: 1, width: 28, marginVertical: 6, alignItems: 'center', position: 'relative', }, railTrackLine: { position: 'absolute', top: 4,
+    bottom: 4, width: 4, borderRadius: 999, backgroundColor: '#C4D4CB', }, railThumb: { position: 'absolute', width: 14, height: '26%', minHeight: 28,
+    borderRadius: 999, backgroundColor: ACCENT, borderWidth: 1.5, borderColor: '#FFFFFF', shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2, shadowRadius: 2, elevation: 2, }, loadingMask: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 5,
+    backgroundColor: '#F4F7F5', alignItems: 'center', justifyContent: 'center', gap: 8, }, loadingText: { fontSize: 13, fontWeight: '600', color: '#526058', },
+  triggerBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: '#E6F4EC',
+    borderWidth: 1, borderColor: '#A9D3BC', }, triggerBtnCompact: { paddingHorizontal: 9, paddingVertical: 5, }, triggerBtnText: { fontSize: 12.5,
+    fontWeight: '800', color: ACCENT, }, triggerBtnTextCompact: { fontSize: 12, }, guideBtn: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9,
+    backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#F59E0B', alignSelf: 'flex-start', }, guideBtnText: { fontSize: 12.5, fontWeight: '800',
+    color: '#B45309', }, pressed: { opacity: 0.72, }, });

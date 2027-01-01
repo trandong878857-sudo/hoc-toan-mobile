@@ -1,202 +1,48 @@
-// Một WebView duy nhất cho cả vùng nội dung toán (chốt 11/12 sau rà soát
-// Gemini): KaTeX đóng gói sẵn trong app (không CDN), hình TikZ lấy PNG từ
-// server getTikzImage (thử lại sau 4s rồi 8s, cache theo mã), render lỗi
-// thì hiện mã gốc. Danh sách FlatList không dùng component này trong item.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View, type ViewStyle } from 'react-native';
-import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview';
-import { getTikzImage, resolveMediaUrl } from '../lib/api';
-import { KATEX_CSS, KATEX_JS } from '../lib/katexBundle';
-import { ACCENT } from './PrimaryButton';
-
-// Kiểu generic của react-native-webview xung đột với RN 0.88 — ép kiểu tại đây.
-const WebView = RNWebView as React.ComponentType<Record<string, unknown>>;
-
-export type MathSection = {
-  id: string;
-  tex: string;
-  options?: string[];
-  selectedIndex?: number | null;
-  correctIndex?: number | null;
-  explanationTex?: string;
-  badge?: string;
-};
-
-type Props = {
-  tex?: string;
-  sections?: MathSection[];
-  onSelectOption?: (sectionId: string, optionIndex: number) => void;
-  autoHeight?: boolean;
-  style?: ViewStyle;
-};
-
-const TIKZ_RE = /@@TIKZ@@([\s\S]*?)@@\/TIKZ@@|\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g;
-
-// Cache URL TikZ theo mã trong phiên chạy app (server cũng cache theo hash).
-const tikzCache = new Map<string, string | null>();
-const tikzInFlight = new Map<string, Promise<string | null>>();
-
-async function fetchTikz(code: string): Promise<string | null> {
-  if (tikzCache.has(code)) return tikzCache.get(code) ?? null;
-  const existing = tikzInFlight.get(code);
-  if (existing) return existing;
-  const run = (async () => {
-    // Máy chủ chỉ biên dịch tối đa 2 hình cùng lúc: thử lại sau 4s, 8s.
-    // Chỉ cache null khi máy chủ đã trả lời dứt khoát {url: null} (lỗi biên
-    // dịch / vẫn bận sau các lần thử). Nếu mọi lần thử đều lỗi mạng thì
-    // không cache, để lần hiện tiếp theo thử lại thay vì mất hình cả phiên.
-    let sawDefinitiveResponse = false;
-    for (const wait of [0, 4000, 8000]) {
-      if (wait) await new Promise((r) => setTimeout(r, wait));
-      try {
-        const res = await getTikzImage(code);
-        if (res.url) {
-          const url = resolveMediaUrl(res.url);
-          tikzCache.set(code, url);
-          return url;
-        }
-        sawDefinitiveResponse = true;
-      } catch {
-        // lỗi mạng: thử lại ở vòng sau
-      }
-    }
-    if (sawDefinitiveResponse) tikzCache.set(code, null);
-    return null;
-  })();
-  tikzInFlight.set(code, run);
-  try {
-    return await run;
-  } finally {
-    tikzInFlight.delete(code);
-  }
-}
-
-function extractTikz(tex: string, codes: string[]): string {
-  return tex.replace(TIKZ_RE, (match, inner: string | undefined) => {
-    const code = (inner ?? match).trim();
-    const full = code.includes('\\begin{tikzpicture}')
-      ? code
-      : `\\begin{tikzpicture}${code}\\end{tikzpicture}`;
-    const idx = codes.indexOf(full);
-    if (idx >= 0) return `\u0001TIKZ${idx}\u0001`;
-    codes.push(full);
-    return `\u0001TIKZ${codes.length - 1}\u0001`;
-  });
-}
-
-const VI_DIACRITIC_RE = /[\u00C0-\u024F\u1E00-\u1EFF]/;
-const FORMULA_MATH_FUNCS = new Set([
-  'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'exp', 'det',
-]);
-
-const ESCAPED_NL_RE =
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'; import { ActivityIndicator, StyleSheet, View, type ViewStyle } from 'react-native';
+import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview'; import { getTikzImage, resolveMediaUrl } from '../lib/api';
+import { KATEX_CSS, KATEX_JS } from '../lib/katexBundle'; import { ACCENT } from './PrimaryButton';
+const WebView = RNWebView as React.ComponentType<Record<string, unknown>>; export type MathSection = { id: string; tex: string; options?: string[];
+  selectedIndex?: number | null; correctIndex?: number | null; explanationTex?: string; badge?: string; }; type Props = { tex?: string;
+  sections?: MathSection[]; onSelectOption?: (sectionId: string, optionIndex: number) => void; autoHeight?: boolean; style?: ViewStyle; };
+const TIKZ_RE = /@@TIKZ@@([\s\S]*?)@@\/TIKZ@@|\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g; const tikzCache = new Map<string, string | null>();
+const tikzInFlight = new Map<string, Promise<string | null>>(); async function fetchTikz(code: string): Promise<string | null> {
+  if (tikzCache.has(code)) return tikzCache.get(code) ?? null; const existing = tikzInFlight.get(code); if (existing) return existing;
+  const run = (async () => { let sawDefinitiveResponse = false; for (const wait of [0, 4000, 8000]) { if (wait) await new Promise((r) => setTimeout(r, wait));
+      try { const res = await getTikzImage(code); if (res.url) { const url = resolveMediaUrl(res.url); tikzCache.set(code, url); return url; }
+        sawDefinitiveResponse = true; } catch { } }
+    if (sawDefinitiveResponse) tikzCache.set(code, null); return null; })(); tikzInFlight.set(code, run); try { return await run; } finally {
+    tikzInFlight.delete(code); } }
+function extractTikz(tex: string, codes: string[]): string { return tex.replace(TIKZ_RE, (match, inner: string | undefined) => {
+    const code = (inner ?? match).trim(); const full = code.includes('\\begin{tikzpicture}') ? code
+      : `\\begin{tikzpicture}${code}\\end{tikzpicture}`; const idx = codes.indexOf(full); if (idx >= 0) return `\u0001TIKZ${idx}\u0001`; codes.push(full);
+    return `\u0001TIKZ${codes.length - 1}\u0001`; }); }
+const VI_DIACRITIC_RE = /[\u00C0-\u024F\u1E00-\u1EFF]/; const FORMULA_MATH_FUNCS = new Set([
+  'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'exp', 'det',]); const ESCAPED_NL_RE =
   /(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|ewcount|ewdimen|ewlength|ewpage|ode|um|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
-
-/**
- * Chuẩn hóa chuỗi literal `\n` / `\r\n` (escaped newline từ JSON/AI) thành ký tự xuống dòng thật
- * TRƯỚC KHI tách biểu thức KaTeX. Bảo toàn mọi lệnh LaTeX bắt đầu bằng `\n`
- * như `\neq`, `\nu`, `\nabla`, `\notin`, `\newline`, `\ni`, `\neg`, `\natural`,...
- */
-export function normalizeEscapedNewlines(raw: string): string {
-  let s = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\\r\\n/g, '\n');
-  let prev = '';
-  while (s !== prev) {
-    prev = s;
-    s = s.replace(ESCAPED_NL_RE, '$1\n');
-  }
-  return s;
-}
-
-/**
- * Làm sạch chuỗi tiêu đề có dính mã LaTeX (`\vec{u}`, `\lim`, `$x^2$`, ...)
- * để hiển thị gọn đẹp trên các thành phần `<Text>` thuần của React Native.
- */
-export function formatMathPlainLabel(raw: string | null | undefined): string {
-  const base = normalizeEscapedNewlines(String(raw ?? '')).trim();
-  if (!base) return '';
-  let out = base
-    .replace(/\$\$/g, '')
-    .replace(/(^|[^\\])\$/g, '$1')
-    .replace(/\\\$/g, '$')
-    .replace(/\\text\{([^{}]*)\}/g, '$1')
-    .replace(/\\mathrm\{([^{}]*)\}/g, '$1')
-    .replace(/\\operatorname\{([^{}]*)\}/g, '$1')
-    .replace(/\\textbf\{([^{}]*)\}/g, '$1')
-    .replace(/\\textit\{([^{}]*)\}/g, '$1')
-    .replace(/\\mathbb\{R\}/g, 'ℝ')
-    .replace(/\\mathbb\{N\}/g, 'ℕ')
-    .replace(/\\mathbb\{Z\}/g, 'ℤ')
-    .replace(/\\mathbb\{Q\}/g, 'ℚ')
-    .replace(/\\mathbb\{C\}/g, 'ℂ')
-    .replace(/\\vec\{([A-Za-z])\}/g, '$1\u20D7')
-    .replace(/\\vec\{([^{}]+)\}/g, 'vectơ $1')
-    .replace(/\\overrightarrow\{([^{}]+)\}/g, 'vectơ $1')
-    .replace(/\\lim(?:\s*\\limits)?(?![A-Za-z])/g, 'lim')
-    .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
-    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
-    .replace(/\\sigma_x/g, 'σx')
-    .replace(/\\bar\{x\}/g, 'x̄')
-    .replace(/\\cdot(?![A-Za-z])/g, '·')
-    .replace(/\\times(?![A-Za-z])/g, '×')
-    .replace(/\\div(?![A-Za-z])/g, '÷')
-    .replace(/\\le(?![A-Za-z])/g, '≤')
-    .replace(/\\ge(?![A-Za-z])/g, '≥')
-    .replace(/\\ne(?![A-Za-z])/g, '≠')
-    .replace(/\\pm(?![A-Za-z])/g, '±')
-    .replace(/\\infty(?![A-Za-z])/g, '∞')
-    .replace(/\\pi(?![A-Za-z])/g, 'π')
-    .replace(/\\alpha(?![A-Za-z])/g, 'α')
-    .replace(/\\beta(?![A-Za-z])/g, 'β')
-    .replace(/\\Delta(?![A-Za-z])/g, 'Δ')
-    .replace(/\\Leftrightarrow(?![A-Za-z])/g, '⇔')
-    .replace(/\\Rightarrow(?![A-Za-z])/g, '⇒')
-    .replace(/\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z])/g, '→')
-    .replace(/\\(?:left|right)(?![A-Za-z])\s*[.|]?/g, '')
-    .replace(/\\(?:q?quad)(?![A-Za-z])/g, ' ')
-    .replace(/\\l?dots(?![A-Za-z])/g, '…')
-    .replace(/\\([&%_#])/g, '$1')
-    .replace(/\^2(?![0-9])/g, '²')
-    .replace(/\^3(?![0-9])/g, '³')
-    .replace(/\{([^{}]+)\}/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return out;
-}
-
-/**
- * Chuẩn hóa chuỗi "Công thức cần nhớ" (`formulaSummaryTex`):
- * Nếu một dòng công thức chỉ bọc `$` một phần
- * (vd: `u_n = u_1 + (n-1)d = 2 + 3(n-1) = 3n - 1 \quad $(n \in \mathbb{N}^*)$`)
- * hoặc để trần hoàn toàn mà không có chữ tiếng Việt bên ngoài `\text{...}`,
- * tự động gộp và bọc trọn `$...$` để KaTeX vẽ liền mạch 100%.
- */
-export function normalizeFormulaSummaryTex(raw: string): string {
-  const trimmed = normalizeEscapedNewlines(String(raw ?? '')).trim();
-  if (!trimmed) return '';
-  return trimmed
-    .split('\n')
-    .map((line) => {
-      const s = line.trim();
-      if (!s) return '';
-      if (/^Mẹo\s*:/i.test(s)) return s;
-      const withoutTextCmd = s.replace(/\\text\{[^{}]*\}/g, '');
-      if (VI_DIACRITIC_RE.test(withoutTextCmd)) return s;
-      const withoutCommands = withoutTextCmd.replace(/\\[A-Za-z]+/g, ' ');
-      const plainWords = withoutCommands.match(/[A-Za-z]{2,}/g) ?? [];
-      const hasProseWord = plainWords.some((w) => !FORMULA_MATH_FUNCS.has(w.toLowerCase()));
-      if (hasProseWord) return s;
-      const hasMath = /[_^=\\]/.test(s);
-      if (!hasMath) return s;
-      const stripped = s.replace(/^\$\$?|\$\$?$/g, '').replace(/\$/g, '').trim();
-      return stripped ? `$${stripped}$` : s;
-    })
-    .filter(Boolean)
-    .join('\n');
-}
-
-// JS chạy trong WebView: tách đoạn TeX và vẽ bằng KaTeX.
-// Ảnh trong nội dung có thể là đường dẫn tương đối /media/... của máy chủ:
-// đổi thành URL tuyệt đối trước khi chèn vào HTML.
+export function normalizeEscapedNewlines(raw: string): string { let s = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\\r\\n/g, '\n'); let prev = '';
+  while (s !== prev) { prev = s; s = s.replace(ESCAPED_NL_RE, '$1\n'); }
+  return s; }
+export function formatMathPlainLabel(raw: string | null | undefined): string { const base = normalizeEscapedNewlines(String(raw ?? '')).trim();
+  if (!base) return ''; let out = base .replace(/\$\$/g, '') .replace(/(^|[^\\])\$/g, '$1') .replace(/\\\$/g, '$') .replace(/\\text\{([^{}]*)\}/g, '$1')
+    .replace(/\\mathrm\{([^{}]*)\}/g, '$1') .replace(/\\operatorname\{([^{}]*)\}/g, '$1') .replace(/\\textbf\{([^{}]*)\}/g, '$1')
+    .replace(/\\textit\{([^{}]*)\}/g, '$1') .replace(/\\mathbb\{R\}/g, 'ℝ') .replace(/\\mathbb\{N\}/g, 'ℕ') .replace(/\\mathbb\{Z\}/g, 'ℤ')
+    .replace(/\\mathbb\{Q\}/g, 'ℚ') .replace(/\\mathbb\{C\}/g, 'ℂ') .replace(/\\vec\{([A-Za-z])\}/g, '$1\u20D7') .replace(/\\vec\{([^{}]+)\}/g, 'vectơ $1')
+    .replace(/\\overrightarrow\{([^{}]+)\}/g, 'vectơ $1') .replace(/\\lim(?:\s*\\limits)?(?![A-Za-z])/g, 'lim')
+    .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2') .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)') .replace(/\\sigma_x/g, 'σx') .replace(/\\bar\{x\}/g, 'x̄')
+    .replace(/\\cdot(?![A-Za-z])/g, '·') .replace(/\\times(?![A-Za-z])/g, '×') .replace(/\\div(?![A-Za-z])/g, '÷') .replace(/\\le(?![A-Za-z])/g, '≤')
+    .replace(/\\ge(?![A-Za-z])/g, '≥') .replace(/\\ne(?![A-Za-z])/g, '≠') .replace(/\\pm(?![A-Za-z])/g, '±') .replace(/\\infty(?![A-Za-z])/g, '∞')
+    .replace(/\\pi(?![A-Za-z])/g, 'π') .replace(/\\alpha(?![A-Za-z])/g, 'α') .replace(/\\beta(?![A-Za-z])/g, 'β') .replace(/\\Delta(?![A-Za-z])/g, 'Δ')
+    .replace(/\\Leftrightarrow(?![A-Za-z])/g, '⇔') .replace(/\\Rightarrow(?![A-Za-z])/g, '⇒')
+    .replace(/\\(?:long)?rightarrow(?![A-Za-z])|\\to(?![A-Za-z])/g, '→') .replace(/\\(?:left|right)(?![A-Za-z])\s*[.|]?/g, '')
+    .replace(/\\(?:q?quad)(?![A-Za-z])/g, ' ') .replace(/\\l?dots(?![A-Za-z])/g, '…') .replace(/\\([&%_#])/g, '$1') .replace(/\^2(?![0-9])/g, '²')
+    .replace(/\^3(?![0-9])/g, '³') .replace(/\{([^{}]+)\}/g, '$1') .replace(/\s+/g, ' ') .trim(); return out; }
+export function normalizeFormulaSummaryTex(raw: string): string { const trimmed = normalizeEscapedNewlines(String(raw ?? '')).trim(); if (!trimmed) return '';
+  return trimmed .split('\n') .map((line) => { const s = line.trim(); if (!s) return ''; if (/^Mẹo\s*:/i.test(s)) return s;
+      const withoutTextCmd = s.replace(/\\text\{[^{}]*\}/g, ''); if (VI_DIACRITIC_RE.test(withoutTextCmd)) return s;
+      const withoutCommands = withoutTextCmd.replace(/\\[A-Za-z]+/g, ' '); const plainWords = withoutCommands.match(/[A-Za-z]{2,}/g) ?? [];
+      const hasProseWord = plainWords.some((w) => !FORMULA_MATH_FUNCS.has(w.toLowerCase())); if (hasProseWord) return s; const hasMath = /[_^=\\]/.test(s);
+      if (!hasMath) return s; const stripped = s.replace(/^\$\$?|\$\$?$/g, '').replace(/\$/g, '').trim(); return stripped ? `$${stripped}$` : s; })
+    .filter(Boolean) .join('\n'); }
 export const RENDER_JS = String.raw`
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 var ESCAPED_NL_RE=/(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|ewcount|ewdimen|ewlength|ewpage|ode|um|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
@@ -614,9 +460,7 @@ function render(payload){
   requestAnimationFrame(postHeight);
 }
 window.__render=render;
-`;
-
-const PAGE_CSS = `
+`; const PAGE_CSS = `
 *{box-sizing:border-box}
 body{margin:0;padding:4px 2px;font-family:-apple-system,Roboto,'Segoe UI',sans-serif;font-size:16px;line-height:1.55;color:#1c2420;background:transparent}
 #root{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;max-width:100%}
@@ -642,99 +486,28 @@ code.raw{background:#f3e9e9;border-radius:4px;padding:1px 4px;font-size:14px;wor
 .katex{font-size:1.03em;padding-block:3px;display:inline-block;max-width:100%}
 .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 0;line-height:1.65}
 .katex-error{background:#fef3c7 !important;color:#92400e !important;padding:1px 4px;border-radius:4px}
-`;
-
-export function MathContent({ tex, sections, onSelectOption, autoHeight, style }: Props) {
-  const webRef = useRef<{ injectJavaScript: (js: string) => void } | null>(null);
-  // ready/height CỐ Ý không reset khi sections đổi (chuyển câu, chọn đáp án):
-  // giữ chiều cao cũ tới khi WebView báo chiều cao mới và spinner chỉ hiện
-  // lần đầu — reset về 120 mỗi lần đổi nội dung là nguyên nhân trắng/trống
-  // một nhịp khi chuyển câu. Chỉ lần mount đầu mới dùng chiều cao 120.
-  const [ready, setReady] = useState(false);
-  const [height, setHeight] = useState(120);
-  const [tikzUrls, setTikzUrls] = useState<(string | null | undefined)[]>([]);
-
-  const { prepared, codes } = useMemo(() => {
-    const list: string[] = [];
-    const raw: MathSection[] = sections ?? [{ id: 'main', tex: tex ?? '' }];
-    const preparedSections = raw.map((sec) => ({
-      ...sec,
-      tex: extractTikz(normalizeEscapedNewlines(sec.tex), list),
-      options: sec.options?.map((o) => extractTikz(normalizeEscapedNewlines(o), list)),
-      explanationTex: sec.explanationTex
+`; export function MathContent({ tex, sections, onSelectOption, autoHeight, style }: Props) {
+  const webRef = useRef<{ injectJavaScript: (js: string) => void } | null>(null); const [ready, setReady] = useState(false);
+  const [height, setHeight] = useState(120); const [tikzUrls, setTikzUrls] = useState<(string | null | undefined)[]>([]);
+  const { prepared, codes } = useMemo(() => { const list: string[] = []; const raw: MathSection[] = sections ?? [{ id: 'main', tex: tex ?? '' }];
+    const preparedSections = raw.map((sec) => ({ ...sec, tex: extractTikz(normalizeEscapedNewlines(sec.tex), list),
+      options: sec.options?.map((o) => extractTikz(normalizeEscapedNewlines(o), list)), explanationTex: sec.explanationTex
         ? extractTikz(normalizeEscapedNewlines(sec.explanationTex), list)
-        : undefined,
-    }));
-    return { prepared: preparedSections, codes: list };
-  }, [tex, sections]);
-
-  const [prevCodes, setPrevCodes] = useState<string[]>([]);
-  if (prevCodes !== codes) {
-    setPrevCodes(codes);
-    setTikzUrls(codes.map((c) => (tikzCache.has(c) ? tikzCache.get(c) : undefined)));
-  }
-  useEffect(() => {
-    let cancelled = false;
-    codes.forEach((code, idx) => {
-      if (tikzCache.has(code)) return;
-      void fetchTikz(code).then((url) => {
-        if (cancelled) return;
-        setTikzUrls((prev) => {
-          const next = [...prev];
-          next[idx] = url;
-          return next;
-        });
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [codes]);
-
-  const pushRender = useCallback(() => {
-    if (!ready) return;
-    // U+2028/U+2029 trong chuỗi JSON là ký tự xuống dòng hợp lệ với JSON
-    // nhưng vỡ cú pháp JS khi nhúng thẳng vào injectJavaScript (engine cũ) —
-    // escape thành \u2028/\u2029 trên chính chuỗi JSON trước khi inject.
-    const payload = JSON.stringify({ sections: prepared, tikzUrls })
-      .replace(/\u2028/g, '\\u2028')
-      .replace(/\u2029/g, '\\u2029');
-    webRef.current?.injectJavaScript(`window.__render(${payload}); true;`);
-  }, [ready, prepared, tikzUrls]);
-
-  useEffect(pushRender, [pushRender]);
-
-  const html = useMemo(
-    () =>
+        : undefined, })); return { prepared: preparedSections, codes: list }; }, [tex, sections]); const [prevCodes, setPrevCodes] = useState<string[]>([]);
+  if (prevCodes !== codes) { setPrevCodes(codes); setTikzUrls(codes.map((c) => (tikzCache.has(c) ? tikzCache.get(c) : undefined))); }
+  useEffect(() => { let cancelled = false; codes.forEach((code, idx) => { if (tikzCache.has(code)) return; void fetchTikz(code).then((url) => {
+        if (cancelled) return; setTikzUrls((prev) => { const next = [...prev]; next[idx] = url; return next; }); }); }); return () => { cancelled = true; };
+  }, [codes]); const pushRender = useCallback(() => { if (!ready) return; const payload = JSON.stringify({ sections: prepared, tikzUrls })
+      .replace(/\u2028/g, '\\u2028') .replace(/\u2029/g, '\\u2029'); webRef.current?.injectJavaScript(`window.__render(${payload}); true;`);
+  }, [ready, prepared, tikzUrls]); useEffect(pushRender, [pushRender]); const html = useMemo(() =>
       `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><style>${KATEX_CSS}${PAGE_CSS}</style></head><body><div id="root"></div><script>${KATEX_JS}</script><script>${RENDER_JS}</script></body></html>`,
-    [],
-  );
-
-  const onMessage = (event: WebViewMessageEvent) => {
-    try {
-      const msg = JSON.parse(event.nativeEvent.data) as {
-        type: string;
-        height?: number;
-        sectionId?: string;
-        optionIndex?: number;
-      };
-      if (msg.type === 'height' && autoHeight && msg.height) {
-        setHeight(Math.max(40, Math.ceil(msg.height) + 8));
-      } else if (msg.type === 'select' && msg.sectionId !== undefined && msg.optionIndex !== undefined) {
-        onSelectOption?.(msg.sectionId, msg.optionIndex);
-      }
-    } catch {
-      // bỏ qua message lạ
-    }
-  };
-
-  return (
-    <View style={[styles.wrap, autoHeight ? { height } : styles.flex, style]}>
-      {!ready ? (
-        <View style={styles.loading}>
+    [],); const onMessage = (event: WebViewMessageEvent) => { try { const msg = JSON.parse(event.nativeEvent.data) as { type: string; height?: number;
+        sectionId?: string; optionIndex?: number; }; if (msg.type === 'height' && autoHeight && msg.height) {
+        setHeight(Math.max(40, Math.ceil(msg.height) + 8)); } else if (msg.type === 'select' && msg.sectionId !== undefined && msg.optionIndex !== undefined) {
+        onSelectOption?.(msg.sectionId, msg.optionIndex); } } catch { } }; return (<View style={[styles.wrap, autoHeight ? { height } : styles.flex, style]}>
+      {!ready ? (<View style={styles.loading}>
           <ActivityIndicator color={ACCENT} />
-        </View>
-      ) : null}
+        </View>) : null}
       <WebView
         ref={webRef}
         originWhitelist={['*']}
@@ -744,27 +517,11 @@ export function MathContent({ tex, sections, onSelectOption, autoHeight, style }
         scrollEnabled={!autoHeight}
         showsVerticalScrollIndicator={false}
         style={styles.web}
-        // Nội dung chỉ là TeX từ máy chủ của app; chỉ cho điều hướng trong
-        // trang trống, data: và chính máy chủ của app (baseUrl ở trên).
-        onShouldStartLoadWithRequest={(req: { url: string }) =>
-          req.url === 'about:blank' ||
-          req.url.startsWith('data:') ||
+        onShouldStartLoadWithRequest={(req: { url: string }) => req.url === 'about:blank' || req.url.startsWith('data:') ||
           req.url === 'https://hocgihocdi.online' ||
           req.url.startsWith('https://hocgihocdi.online/')
         }
       />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  wrap: { width: '100%' },
-  flex: { flex: 1 },
-  web: { flex: 1, backgroundColor: 'transparent' },
-  loading: {
-    position: 'absolute',
-    top: 24,
-    alignSelf: 'center',
-    zIndex: 1,
-  },
-});
+    </View>); }
+const styles = StyleSheet.create({ wrap: { width: '100%' }, flex: { flex: 1 }, web: { flex: 1, backgroundColor: 'transparent' }, loading: {
+    position: 'absolute', top: 24, alignSelf: 'center', zIndex: 1, }, });

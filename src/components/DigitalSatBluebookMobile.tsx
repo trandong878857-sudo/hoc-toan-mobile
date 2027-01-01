@@ -1,194 +1,51 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View, Platform } from 'react-native';
-import { WebView } from 'react-native-webview';
-
-/**
- * mobile/src/components/DigitalSatBluebookMobile.tsx
- * Phòng thi thích ứng 2 Module Digital SAT Math cho ứng dụng hoc-toan-mobile (Expo / React Native).
- * Tích hợp ngăn kéo trượt (Bottom Sheet Modal) chứa máy tính đồ thị Desmos chính thức của kỳ thi SAT,
- * bảng công thức Reference Sheet và bộ kiểm tra ô điền đáp số ngắn SPR chuẩn Bluebook.
- */
-
+import React, { useCallback, useEffect, useRef, useState } from 'react'; import { Alert, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text,
+  TextInput, View, Platform } from 'react-native'; import { WebView } from 'react-native-webview';
 const OFFICIAL_CB_DESMOS_URL = 'https://www.desmos.com/testing/cb-sat-ap/graphing';
-const LETTERS = ['A', 'B', 'C', 'D'] as const;
-
-export interface MobileSatQuestion {
-  libQuestionId: number;
-  moduleIndex: 1 | 2;
-  numberInModule: number;
-  questionType: 'multiple_choice' | 'short_answer';
-  stemTex: string;
-  options: string[];
-  satDomain: string;
-}
-
-export interface DigitalSatBluebookMobileProps {
-  examId: number;
-  examTitle: string;
-  apiCall: (action: string, payload: Record<string, unknown>) => Promise<any>;
-  renderMathText: (tex: string) => React.ReactNode;
-  onExit: () => void;
-}
-
-function formatSec(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const mm = String(Math.floor(s / 60)).padStart(2, '0');
-  const ss = String(s % 60).padStart(2, '0');
-  return `${mm}:${ss}`;
-}
-
-export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> = ({
-  examId,
-  examTitle,
-  apiCall,
-  renderMathText,
-  onExit,
-}) => {
-  const [loading, setLoading] = useState(true);
-  const [attemptId, setAttemptId] = useState<number | null>(null);
-  const [status, setStatus] = useState<'IN_MODULE_1' | 'IN_MODULE_2' | 'COMPLETED'>('IN_MODULE_1');
-  const [moduleIndex, setModuleIndex] = useState<1 | 2>(1);
-  const [questions, setQuestions] = useState<MobileSatQuestion[]>([]);
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [draft, setDraft] = useState<Record<string, { answer: string; markedForReview?: boolean }>>({});
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
-  const submittingRef = useRef(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [remainingSec, setRemainingSec] = useState(2100);
-  const [showDesmosSheet, setShowDesmosSheet] = useState(false);
-  const [showRefModal, setShowRefModal] = useState(false);
-  const [reviewResult, setReviewResult] = useState<any | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const res = await apiCall('startOrResumeSatAttempt', { examId });
-        if (!active) return;
-        setAttemptId(res.attemptId);
-        setStatus(res.status);
-        setModuleIndex(res.moduleIndex);
-        setQuestions(res.questions || []);
-        setDraft(res.draft || {});
-        setRemainingSec(res.remainingSec ?? 2100);
-      } catch (err) {
-        if (active) {
-          setLoadError(err instanceof Error ? err.message : 'Không mở được phòng thi Digital SAT.');
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [examId, apiCall]);
-
-  const submitCurrentModule = useCallback(async () => {
-    if (!attemptId || submittingRef.current) return;
-    submittingRef.current = true;
-    setSubmitting(true);
-    try {
-      const latestDraft = draftRef.current;
-      if (moduleIndex === 1) {
-        const res = await apiCall('submitSatModule1AndRoute', {
-          attemptId,
-          finalDraftMap: latestDraft,
-        });
-        setStatus('IN_MODULE_2');
-        setModuleIndex(2);
-        setQuestions(res.questions || []);
-        setDraft(res.draft || {});
-        setRemainingSec(res.remainingSec ?? 2100);
-        setCurrentIdx(0);
-      } else {
-        const review = await apiCall('submitSatModule2AndFinish', {
-          attemptId,
-          finalDraftMap: latestDraft,
-        });
-        setStatus('COMPLETED');
-        setReviewResult(review);
-      }
-    } catch (err) {
-      Alert.alert(
-        'Chưa nộp được bài',
-        err instanceof Error ? err.message : 'Kết nối gián đoạn — em bấm nộp lại nhé.',
-      );
-    } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
-    }
-  }, [attemptId, moduleIndex, apiCall]);
-
-  useEffect(() => {
-    if (loading || status === 'COMPLETED' || !attemptId) return;
-    const id = setInterval(() => {
-      setRemainingSec((prev) => {
-        if (prev <= 1) {
-          clearInterval(id);
-          void submitCurrentModule();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [loading, status, attemptId, moduleIndex, submitCurrentModule]);
-
-  const currentQuestion = questions[currentIdx];
-  const qKey = currentQuestion ? String(currentQuestion.libQuestionId) : '';
-  const currentAnswer = draft[qKey]?.answer ?? '';
-
-  const setAnswer = (val: string) => {
-    if (!qKey || status === 'COMPLETED') return;
-    const next = {
-      ...draftRef.current,
-      [qKey]: { ...draftRef.current[qKey], answer: val },
-    };
-    draftRef.current = next;
-    setDraft(next);
-    if (attemptId) {
-      void apiCall('saveSatModuleDraft', { attemptId, moduleIndex, draftMap: next }).catch(() => undefined);
-    }
-  };
-
-  if (loading) {
-    return (
+const LETTERS = ['A', 'B', 'C', 'D'] as const; export interface MobileSatQuestion { libQuestionId: number; moduleIndex: 1 | 2; numberInModule: number;
+  questionType: 'multiple_choice' | 'short_answer'; stemTex: string; options: string[]; satDomain: string; }
+export interface DigitalSatBluebookMobileProps { examId: number; examTitle: string; apiCall: (action: string, payload: Record<string, unknown>) => Promise<any>;
+  renderMathText: (tex: string) => React.ReactNode; onExit: () => void; }
+function formatSec(sec: number): string { const s = Math.max(0, Math.floor(sec)); const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0'); return `${mm}:${ss}`; }
+export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> = ({ examId, examTitle, apiCall, renderMathText, onExit, }) => {
+  const [loading, setLoading] = useState(true); const [attemptId, setAttemptId] = useState<number | null>(null);
+  const [status, setStatus] = useState<'IN_MODULE_1' | 'IN_MODULE_2' | 'COMPLETED'>('IN_MODULE_1'); const [moduleIndex, setModuleIndex] = useState<1 | 2>(1);
+  const [questions, setQuestions] = useState<MobileSatQuestion[]>([]); const [currentIdx, setCurrentIdx] = useState(0);
+  const [draft, setDraft] = useState<Record<string, { answer: string; markedForReview?: boolean }>>({}); const draftRef = useRef(draft);
+  draftRef.current = draft; const submittingRef = useRef(false); const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null); const [remainingSec, setRemainingSec] = useState(2100);
+  const [showDesmosSheet, setShowDesmosSheet] = useState(false); const [showRefModal, setShowRefModal] = useState(false);
+  const [reviewResult, setReviewResult] = useState<any | null>(null); useEffect(() => { let active = true; (async () => { setLoading(true); setLoadError(null);
+      try { const res = await apiCall('startOrResumeSatAttempt', { examId }); if (!active) return; setAttemptId(res.attemptId); setStatus(res.status);
+        setModuleIndex(res.moduleIndex); setQuestions(res.questions || []); setDraft(res.draft || {}); setRemainingSec(res.remainingSec ?? 2100);
+      } catch (err) { if (active) { setLoadError(err instanceof Error ? err.message : 'Không mở được phòng thi Digital SAT.'); } } finally {
+        if (active) setLoading(false); } })(); return () => { active = false; }; }, [examId, apiCall]); const submitCurrentModule = useCallback(async () => {
+    if (!attemptId || submittingRef.current) return; submittingRef.current = true; setSubmitting(true); try { const latestDraft = draftRef.current;
+      if (moduleIndex === 1) { const res = await apiCall('submitSatModule1AndRoute', { attemptId, finalDraftMap: latestDraft, }); setStatus('IN_MODULE_2');
+        setModuleIndex(2); setQuestions(res.questions || []); setDraft(res.draft || {}); setRemainingSec(res.remainingSec ?? 2100); setCurrentIdx(0); } else {
+        const review = await apiCall('submitSatModule2AndFinish', { attemptId, finalDraftMap: latestDraft, }); setStatus('COMPLETED'); setReviewResult(review);
+      } } catch (err) { Alert.alert('Chưa nộp được bài', err instanceof Error ? err.message : 'Kết nối gián đoạn — em bấm nộp lại nhé.',); } finally {
+      submittingRef.current = false; setSubmitting(false); } }, [attemptId, moduleIndex, apiCall]); useEffect(() => {
+    if (loading || status === 'COMPLETED' || !attemptId) return; const id = setInterval(() => { setRemainingSec((prev) => { if (prev <= 1) { clearInterval(id);
+          void submitCurrentModule(); return 0; }
+        return prev - 1; }); }, 1000); return () => clearInterval(id); }, [loading, status, attemptId, moduleIndex, submitCurrentModule]);
+  const currentQuestion = questions[currentIdx]; const qKey = currentQuestion ? String(currentQuestion.libQuestionId) : '';
+  const currentAnswer = draft[qKey]?.answer ?? ''; const setAnswer = (val: string) => { if (!qKey || status === 'COMPLETED') return; const next = {
+      ...draftRef.current, [qKey]: { ...draftRef.current[qKey], answer: val }, }; draftRef.current = next; setDraft(next); if (attemptId) {
+      void apiCall('saveSatModuleDraft', { attemptId, moduleIndex, draftMap: next }).catch(() => undefined); } }; if (loading) { return (
       <SafeAreaView style={styles.center}>
         <Text style={styles.loadingText}>Đang tải Phòng thi Digital SAT...</Text>
-      </SafeAreaView>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <SafeAreaView style={styles.center}>
+      </SafeAreaView>); }
+  if (loadError) { return (<SafeAreaView style={styles.center}>
         <Text style={[styles.loadingText, { color: '#b91c1c', textAlign: 'center', paddingHorizontal: 20 }]}>
           {loadError}
         </Text>
         <Pressable style={[styles.navBtn, { marginTop: 14 }]} onPress={onExit}>
           <Text style={styles.navPrimaryText}>← Quay lại</Text>
         </Pressable>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.container}>
-      {/* Thanh công cụ trên cùng */}
+      </SafeAreaView>); }
+  return (<SafeAreaView style={styles.container}>
+      { }
       <View style={styles.topBar}>
         <Pressable onPress={onExit}>
           <Text style={styles.backLink}>← Thoát</Text>
@@ -205,36 +62,25 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
           </Pressable>
         </View>
       </View>
-
       <ScrollView contentContainerStyle={styles.scrollBody}>
-        {status === 'COMPLETED' && reviewResult ? (
-          <View style={styles.scoreCard}>
+        {status === 'COMPLETED' && reviewResult ? (<View style={styles.scoreCard}>
             <Text style={styles.scoreLabel}>ĐIỂM DIGITAL SAT MATH</Text>
             <Text style={styles.scoreBig}>{reviewResult.scaledScore} / 800</Text>
             <Text style={styles.scoreSub}>
-              Module 1: {reviewResult.module1Correct}/{reviewResult.module1Total} · Module 2 (
-              {reviewResult.routedModule2}): {reviewResult.module2Correct}/
+              Module 1: {reviewResult.module1Correct}/{reviewResult.module1Total} · Module 2 ({reviewResult.routedModule2}): {reviewResult.module2Correct}/
               {reviewResult.module2Total}
             </Text>
-          </View>
-        ) : currentQuestion ? (
-          <View style={styles.questionBox}>
+          </View>) : currentQuestion ? (<View style={styles.questionBox}>
             <View style={styles.qHeader}>
               <Text style={styles.qBadge}>
                 Câu {currentQuestion.numberInModule} / {questions.length}
               </Text>
               <Text style={styles.domainText}>{currentQuestion.satDomain}</Text>
             </View>
-
             <View style={styles.stemWrap}>{renderMathText(currentQuestion.stemTex)}</View>
-
-            {currentQuestion.questionType === 'multiple_choice' ? (
-              <View style={styles.optionsCol}>
-                {LETTERS.map((letter, idx) => {
-                  const raw = currentQuestion.options[idx] ?? '';
-                  const selected = currentAnswer.toUpperCase() === letter;
-                  return (
-                    <Pressable
+            {currentQuestion.questionType === 'multiple_choice' ? (<View style={styles.optionsCol}>
+                {LETTERS.map((letter, idx) => { const raw = currentQuestion.options[idx] ?? ''; const selected = currentAnswer.toUpperCase() === letter;
+                  return (<Pressable
                       key={letter}
                       style={[styles.optBtn, selected && styles.optBtnSelected]}
                       onPress={() => setAnswer(letter)}
@@ -245,12 +91,8 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
                       <View style={{ flex: 1 }}>
                         {renderMathText(raw.replace(/^[A-D]\.\s*/, ''))}
                       </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : (
-              <View style={styles.sprWrap}>
+                    </Pressable>); })}
+              </View>) : (<View style={styles.sprWrap}>
                 <Text style={styles.sprHint}>
                   Điền đáp số ngắn SPR (nhận phân số kiểu 23/4 hoặc thập phân 5.75, tối đa 5-6 ký tự):
                 </Text>
@@ -263,15 +105,11 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
                   autoCapitalize="none"
                   placeholder="Ví dụ: 23/4 hoặc 5.75"
                 />
-              </View>
-            )}
-          </View>
-        ) : null}
+              </View>)}
+          </View>) : null}
       </ScrollView>
-
-      {/* Thanh chuyển câu dưới đáy */}
-      {status !== 'COMPLETED' && (
-        <View style={styles.bottomBar}>
+      { }
+      {status !== 'COMPLETED' && (<View style={styles.bottomBar}>
           <Pressable
             style={[styles.navBtn, styles.navSecondary]}
             disabled={currentIdx === 0}
@@ -279,18 +117,13 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
           >
             <Text style={styles.navSecondaryText}>Câu trước</Text>
           </Pressable>
-
           <Text style={styles.progressLabel}>{examTitle}</Text>
-
-          {currentIdx < questions.length - 1 ? (
-            <Pressable
+          {currentIdx < questions.length - 1 ? (<Pressable
               style={styles.navBtn}
               onPress={() => setCurrentIdx((i) => i + 1)}
             >
               <Text style={styles.navPrimaryText}>Câu tiếp</Text>
-            </Pressable>
-          ) : (
-            <Pressable
+            </Pressable>) : (<Pressable
               style={[styles.navBtn, { backgroundColor: '#15803d', opacity: submitting ? 0.6 : 1 }]}
               disabled={submitting}
               onPress={() => void submitCurrentModule()}
@@ -298,12 +131,9 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
               <Text style={styles.navPrimaryText}>
                 {submitting ? 'Đang nộp…' : moduleIndex === 1 ? 'Nộp Mod 1' : 'Nộp bài'}
               </Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-
-      {/* Ngăn kéo Bottom Sheet chứa WebView Desmos */}
+            </Pressable>)}
+        </View>)}
+      { }
       <Modal visible={showDesmosSheet} animationType="slide" transparent onRequestClose={() => setShowDesmosSheet(false)}>
         <View style={styles.sheetBackdrop}>
           <View style={styles.sheetContainer}>
@@ -322,8 +152,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
           </View>
         </View>
       </Modal>
-
-      {/* Bảng công thức Reference Sheet */}
+      { }
       <Modal visible={showRefModal} animationType="fade" transparent onRequestClose={() => setShowRefModal(false)}>
         <View style={styles.sheetBackdrop}>
           <View style={[styles.sheetContainer, { height: '58%', padding: 18 }]}>
@@ -345,125 +174,27 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
-  );
-};
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontSize: 15, fontWeight: '600', color: '#0f172a' },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  backLink: { color: '#cbd5e1', fontSize: 13, fontWeight: '600' },
-  clock: { color: '#f8fafc', fontSize: 15, fontWeight: '700' },
-  clockUrgent: { color: '#fca5a5' },
-  toolGroup: { flexDirection: 'row', gap: 6 },
-  toolBtn: {
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-  },
-  toolBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
-  scrollBody: { padding: 16 },
-  questionBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  qHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  qBadge: { fontWeight: '700', fontSize: 14, color: '#0f172a' },
-  domainText: { fontSize: 12, color: '#475569' },
-  stemWrap: { marginBottom: 16 },
-  optionsCol: { gap: 10 },
-  optBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: '#94a3b8',
-  },
-  optBtnSelected: { borderColor: '#1d4ed8', backgroundColor: '#eff6ff' },
-  optLetter: { fontWeight: '700', fontSize: 14, color: '#334155' },
-  optLetterSelected: { color: '#1d4ed8' },
-  sprWrap: { marginTop: 8, gap: 8 },
-  sprHint: { fontSize: 13, color: '#475569', lineHeight: 19 },
-  sprInput: {
-    height: 46,
-    borderWidth: 2,
-    borderColor: '#334155',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#cbd5e1',
-  },
-  progressLabel: { fontSize: 12, color: '#475569', maxWidth: '42%' },
-  navBtn: {
-    backgroundColor: '#1d4ed8',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 999,
-  },
-  navSecondary: { backgroundColor: '#e2e8f0' },
-  navPrimaryText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
-  navSecondaryText: { color: '#0f172a', fontWeight: '700', fontSize: 13 },
-  scoreCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: 14,
-    padding: 20,
-    alignItems: 'center',
-  },
-  scoreLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600' },
-  scoreBig: { color: '#93c5fd', fontSize: 38, fontWeight: '800', marginVertical: 6 },
-  scoreSub: { color: '#f8fafc', fontSize: 13 },
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15,23,42,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheetContainer: {
-    height: '76%',
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    overflow: 'hidden',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: '#0f172a',
-  },
-  sheetTitle: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  closeBtn: { color: '#93c5fd', fontWeight: '700', fontSize: 13 },
-  refLine: { fontSize: 14, color: '#0f172a', marginBottom: 10, lineHeight: 20 },
-});
-
+    </SafeAreaView>); }; const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: '#f8fafc' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' }, loadingText: { fontSize: 15, fontWeight: '600', color: '#0f172a' }, topBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#1e293b', paddingHorizontal: 14, paddingVertical: 10, },
+  backLink: { color: '#cbd5e1', fontSize: 13, fontWeight: '600' }, clock: { color: '#f8fafc', fontSize: 15, fontWeight: '700' },
+  clockUrgent: { color: '#fca5a5' }, toolGroup: { flexDirection: 'row', gap: 6 }, toolBtn: { backgroundColor: '#2563eb', paddingHorizontal: 10,
+    paddingVertical: 5, borderRadius: 6, }, toolBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '700' }, scrollBody: { padding: 16 }, questionBox: {
+    backgroundColor: '#ffffff', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#e2e8f0', }, qHeader: { flexDirection: 'row',
+    justifyContent: 'space-between', marginBottom: 12, }, qBadge: { fontWeight: '700', fontSize: 14, color: '#0f172a' },
+  domainText: { fontSize: 12, color: '#475569' }, stemWrap: { marginBottom: 16 }, optionsCol: { gap: 10 }, optBtn: { flexDirection: 'row', alignItems: 'center',
+    gap: 12, padding: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#94a3b8', }, optBtnSelected: { borderColor: '#1d4ed8', backgroundColor: '#eff6ff' },
+  optLetter: { fontWeight: '700', fontSize: 14, color: '#334155' }, optLetterSelected: { color: '#1d4ed8' }, sprWrap: { marginTop: 8, gap: 8 },
+  sprHint: { fontSize: 13, color: '#475569', lineHeight: 19 }, sprInput: { height: 46, borderWidth: 2, borderColor: '#334155', borderRadius: 8,
+    paddingHorizontal: 12, fontSize: 18, fontWeight: '600', }, bottomBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#cbd5e1', },
+  progressLabel: { fontSize: 12, color: '#475569', maxWidth: '42%' }, navBtn: { backgroundColor: '#1d4ed8', paddingHorizontal: 16, paddingVertical: 9,
+    borderRadius: 999, }, navSecondary: { backgroundColor: '#e2e8f0' }, navPrimaryText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
+  navSecondaryText: { color: '#0f172a', fontWeight: '700', fontSize: 13 }, scoreCard: { backgroundColor: '#0f172a', borderRadius: 14, padding: 20,
+    alignItems: 'center', }, scoreLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600' },
+  scoreBig: { color: '#93c5fd', fontSize: 38, fontWeight: '800', marginVertical: 6 }, scoreSub: { color: '#f8fafc', fontSize: 13 }, sheetBackdrop: { flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end', }, sheetContainer: { height: '76%', backgroundColor: '#ffffff', borderTopLeftRadius: 16,
+    borderTopRightRadius: 16, overflow: 'hidden', }, sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#0f172a', }, sheetTitle: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
+  closeBtn: { color: '#93c5fd', fontWeight: '700', fontSize: 13 }, refLine: { fontSize: 14, color: '#0f172a', marginBottom: 10, lineHeight: 20 }, });
 export default DigitalSatBluebookMobile;
