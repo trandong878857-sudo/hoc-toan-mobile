@@ -1,3 +1,4 @@
+import { MobileStudentQrAndBackpackCardV54 } from '../../../components/MobileMinistryQrAndOmrV54';
 import { MobileTodayTop3RadarV5 } from '../../../components/MobileCourseDiagnosticV5';
 import { MobileExamCountdown2K9Card } from '../../../components/MobileExamCountdown2K9Card';
 import { MobileStreakOfflineA4V52 } from '../../../components/MobileStreakOfflineA4V52';
@@ -484,6 +485,11 @@ export default function TodayScreen() {
       <MobileTodayTop3RadarV5
         sessionToken={token}
         onOpenCourseStudy={(cid) => router.push(`/(app)/course/study/${cid}` as any)}
+      />
+
+      <MobileStudentQrAndBackpackCardV54
+        studentName={student?.name ?? undefined}
+        studentEmail={student?.email ?? undefined}
       />
 
       <MobileStreakOfflineA4V52

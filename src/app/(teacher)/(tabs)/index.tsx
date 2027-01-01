@@ -49,7 +49,8 @@ export default function TeacherOverviewScreen() {
 
   const links: { label: string; path: string; badge?: number }[] = isOwner
     ? [
-        { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
+        { label: 'Trộn đề Word & Phiếu QR Bộ 2 mặt', path: '/(teacher)/shuffle' },
+        { label: 'Hậu kiểm Mã QR & Sổ điểm Excel', path: '/s/ENTER' },
         { label: 'Điểm số & Quá trình học', path: '/(teacher)/scores' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
         { label: 'Thư viện Video Toán', path: '/(teacher)/videos' },
@@ -59,7 +60,8 @@ export default function TeacherOverviewScreen() {
         { label: 'Quản trị giáo viên', path: '/(teacher)/teachers' },
       ]
     : [
-        { label: 'Trộn đề Word & LaTeX', path: '/(teacher)/shuffle' },
+        { label: 'Trộn đề Word & Phiếu QR Bộ 2 mặt', path: '/(teacher)/shuffle' },
+        { label: 'Hậu kiểm Mã QR & Sổ điểm Excel', path: '/s/ENTER' },
         { label: 'Đề của tôi', path: '/(teacher)/(tabs)/exams' },
         { label: 'Ngân hàng câu hỏi', path: '/(teacher)/(tabs)/bank' },
         { label: 'Thư viện Video Toán', path: '/(teacher)/videos' },

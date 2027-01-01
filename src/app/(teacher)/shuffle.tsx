@@ -1,3 +1,4 @@
+import { MobileTeacherQrMinistryStudioCardV54 } from '../../components/MobileMinistryQrAndOmrV54';
 import { MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE } from '../../lib/api';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -730,6 +731,9 @@ export default function TeacherShuffleScreen() {
 
   return (
     <Screen header keyboard>
+      {/* Tạo nhanh Phiếu 2 Mặt Gốc Bộ GD&ĐT gắn Mã QR V5.4.1 */}
+      <MobileTeacherQrMinistryStudioCardV54 teacherName={teacherAuth?.kind === 'teacher' ? teacherAuth.teacher?.name : 'Giáo viên Toán'} />
+
       {/* Thanh ví lượt & Quyền Admin */}
       <Card>
         <View style={styles.walletRow}>

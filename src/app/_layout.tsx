@@ -126,6 +126,16 @@ function RootNavigator() {
           <Stack.Screen name="teacher-register" />
         </Stack.Protected>
         <Stack.Screen
+          name="s/[code]"
+          options={{
+            headerShown: true,
+            title: 'Phiếu QR Bộ GD&ĐT & Chấm Điểm',
+            headerTintColor: ACCENT,
+            headerStyle: { backgroundColor: '#F4F5F3' },
+            headerTitleStyle: { fontWeight: '700' },
+          }}
+        />
+        <Stack.Screen
           name="s/[type]/[slug]"
           options={{
             headerShown: true,

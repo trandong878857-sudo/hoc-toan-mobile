@@ -166,6 +166,21 @@ export default function LoginScreen() {
             </Text>
           </Pressable>
 
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => router.push('/s/ENTER' as any)}
+            style={({ pressed }) => [styles.guestCard, { marginTop: 8 }, pressed && styles.guestCardPressed]}
+          >
+            <View style={styles.guestCardBadgeRow}>
+              <Text style={styles.guestCardBadge}>QUÉT PHIẾU GIẤY BỘ GD&ĐT · BALO ĐỀ 30 NGÀY</Text>
+            </View>
+            <Text style={styles.guestCardTitle}>📷 Nhập / Quét Mã QR Phiếu Trắc Nghiệm Trên Lớp →</Text>
+            <Text style={styles.guestCardSub}>
+              Chụp phiếu trả lời 2 mặt chuẩn Bộ GD&ĐT để tự nắn phẳng 4 góc, chấm điểm ngay và xem Video giải 1080p.
+            </Text>
+          </Pressable>
+
           {registering ? (
             <>
               <Text style={styles.label}>
