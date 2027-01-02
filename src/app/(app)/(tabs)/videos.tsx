@@ -1,3 +1,4 @@
+import { recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../../../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { MobileInlineMathTitle, formatInlineTexForNativeText,
 } from '../../../components/MobileInlineMathTitle'; import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router'; import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
@@ -20,8 +21,8 @@ function ytEmbed(url: string): string | null {
 function ActiveDirectVideo({ uri, active, muted, paused, zoomFit, videoViewRef, onTogglePause, onFullscreenEnter, onFullscreenExit, }: { uri: string; active: boolean;
   muted: boolean; paused: boolean; zoomFit?: boolean; videoViewRef: RefObject<VideoView | null>; onTogglePause: () => void; onFullscreenEnter: () => void;
   onFullscreenExit: () => void; }) { const player = useVideoPlayer(uri, (p) => { p.loop = true; p.muted = muted; }); useEffect(() => { try {
-      syncVideoPlayerState(player, muted, active && !paused); } catch { } }, [player, active, muted, paused]); useEffect(() => { return () => { try {
-        player.pause(); } catch { } }; }, [player]); return (<Pressable style={styles.mediaFill} onPress={onTogglePause}>
+      syncVideoPlayerState(player, muted, active && !paused); } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [player, active, muted, paused]); useEffect(() => { return () => { try {
+        player.pause(); } catch (_errV605) { recordHandledCatchV605(_errV605); } }; }, [player]); return (<Pressable style={styles.mediaFill} onPress={onTogglePause}>
       <VideoView
         ref={videoViewRef}
         player={player}
@@ -268,10 +269,10 @@ export default function VideosScreen() { const { token } = useAuth(); const [isF
     stageHeightRef.current = stageHeight; }, [stageHeight]); useFocusEffect(useCallback(() => { setIsFocused(true);
       const legacyBar = RNStatusBar as typeof RNStatusBar & { setBackgroundColor?: (color: string, animated?: boolean) => void;
         setTranslucent?: (translucent: boolean) => void; }; RNStatusBar.setBarStyle('light-content', true); if (Platform.OS === 'android') { try {
-          legacyBar.setBackgroundColor?.('#000000', true); legacyBar.setTranslucent?.(false); } catch { } }
+          legacyBar.setBackgroundColor?.('#000000', true); legacyBar.setTranslucent?.(false); } catch (_errV605) { recordHandledCatchV605(_errV605); } }
       return () => { setIsFocused(false); if (fullscreenKeyRef.current) { fullscreenKeyRef.current = null; setFullscreenKey(null);
           void exitVideoFullscreenOrientation(); }
-        RNStatusBar.setBarStyle('dark-content', true); if (Platform.OS === 'android') { try { legacyBar.setBackgroundColor?.('#F4F5F3', true); } catch { } } };
+        RNStatusBar.setBarStyle('dark-content', true); if (Platform.OS === 'android') { try { legacyBar.setBackgroundColor?.('#F4F5F3', true); } catch (_errV605) { recordHandledCatchV605(_errV605); } } };
     }, []),); useEffect(() => { const sub = AppState.addEventListener('change', (state) => { setAppActive(state === 'active'); }); return () => sub.remove();
   }, []); useEffect(() => { void AsyncStorage.getItem(PREFERRED_MODEL_KEY) .then((val) => { if (val === '580' || val === '880') setModelState(val); })
       .catch(() => {}); }, []); const setModel = (next: CasioModel) => { setModelState(next);
@@ -301,16 +302,16 @@ export default function VideosScreen() { const { token } = useAuth(); const [isF
     fullscreenKeyRef.current = slideKey; setFullscreenKey(slideKey); void enterVideoFullscreenOrientation(); };
   const handleFullscreenExit = (slideKey: string) => { if (fullscreenKeyRef.current === slideKey || fullscreenKeyRef.current !== null) {
       fullscreenKeyRef.current = null; setFullscreenKey(null); }
-    freezeViewabilityUntilRef.current = Date.now() + 450; void exitVideoFullscreenOrientation(); setTimeout(() => { if (fullscreenKeyRef.current) return;
+    freezeViewabilityUntilRef.current = Date.now() + 450; void exitVideoFullscreenOrientation(); scheduleManagedTimeoutV605(() => { if (fullscreenKeyRef.current) return;
       const idx = activeIndexRef.current; const h = stageHeightRef.current; if (idx >= 0 && h > 200) { try {
-          listRef.current?.scrollToOffset({ offset: h * idx, animated: false }); } catch { } } }, 120); }; const onViewableItemsChanged = useCallback(
+          listRef.current?.scrollToOffset({ offset: h * idx, animated: false }); } catch (_errV605) { recordHandledCatchV605(_errV605); } } }, 120); }; const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: { isViewable?: boolean | null; index?: number | null }[] }) => { if (fullscreenKeyRef.current) return;
       if (Date.now() < freezeViewabilityUntilRef.current) return; const first = viewableItems.find((v) => v.isViewable && typeof v.index === 'number');
       if (first && typeof first.index === 'number') { const nextIdx = first.index; setActiveIndex((prev) => { if (prev !== nextIdx) setPaused(false);
           return nextIdx; }); } }, [],); const onStageLayout = (e: LayoutChangeEvent) => { if (fullscreenKeyRef.current) return;
     const h = Math.floor(e.nativeEvent.layout.height); if (h > 200 && Math.abs(h - stageHeight) > 4) { freezeViewabilityUntilRef.current = Date.now() + 350;
       setStageHeight(h); stageHeightRef.current = h; const idx = activeIndexRef.current; if (idx > 0) { requestAnimationFrame(() => { try {
-            listRef.current?.scrollToOffset({ offset: h * idx, animated: false }); } catch { } }); } } }; const handleToggleLike = (item: FeedVideoItem) => {
+            listRef.current?.scrollToOffset({ offset: h * idx, animated: false }); } catch (_errV605) { recordHandledCatchV605(_errV605); } }); } } }; const handleToggleLike = (item: FeedVideoItem) => {
     const nextLiked = !item.liked; setLocalPatch((prev) => ({ ...prev, [item.key]: { ...prev[item.key], liked: nextLiked,
         likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)), }, })); markMut.mutate({ item, liked: nextLiked }); };
   const handleToggleSave = (item: FeedVideoItem) => { const nextSaved = !item.saved; setLocalPatch((prev) => ({ ...prev,
@@ -318,7 +319,7 @@ export default function VideosScreen() { const { token } = useAuth(); const [isF
   const handleShareItem = async (item: FeedVideoItem) => { const url = item.targetKind === 'casio_skill' && item.slug
         ? `https://hocgihocdi.online/s/casio/${encodeURIComponent(item.slug)}?calc=${model}`
         : `https://hocgihocdi.online${item.sharePath}`;
-    try { await Share.share(Platform.OS === 'ios' ? { url } : { message: url }); } catch { } }; return (<SafeAreaView style={styles.root} edges={['top']}>
+    try { await Share.share(Platform.OS === 'ios' ? { url } : { message: url }); } catch (_errV605) { recordHandledCatchV605(_errV605); } }; return (<SafeAreaView style={styles.root} edges={['top']}>
       {isFocused ? <ExpoStatusBar style="light" /> : null}
       { }
       <View style={styles.topBar}>

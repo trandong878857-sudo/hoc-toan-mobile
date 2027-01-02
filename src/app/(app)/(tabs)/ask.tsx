@@ -1,3 +1,4 @@
+import { fetchWithTimeoutV605, scheduleManagedTimeoutV605 } from "../../../lib/runtimeSafetyV605";
 import { buildMobileGradeAwareStarters, MOBILE_QUICK_ASK_MODES, type MobileQuickAskMode } from '../../../lib/todaySyncApi';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
@@ -14,7 +15,7 @@ import { ACCENT, CARD_BORDER, ErrorState, LoadingState, errorMessage } from '../
   getQuickAskState, MOBILE_HIDE_COMMERCE, resolveMediaUrl, type QuickAskMessage, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth'; import {
   consumePendingQuickAskContext, subscribeQuickAskContext, type QuickAskMobileContext, } from '../../../lib/quickAskContext'; const MAX_AUDIO_SECONDS = 30;
 const DEFAULT_ASK_PLACEHOLDER = 'Nhập đề Toán hoặc chỗ em đang vướng…'; async function uriToBase64(uri: string): Promise<string> {
-  const response = await fetch(uri); const blob = await response.blob(); return new Promise<string>((resolve, reject) => { const reader = new FileReader();
+  const response = await fetchWithTimeoutV605(uri); const blob = await response.blob(); return new Promise<string>((resolve, reject) => { const reader = new FileReader();
     reader.onloadend = () => { const str = typeof reader.result === 'string' ? reader.result : ''; const idx = str.indexOf(',');
       resolve(idx >= 0 ? str.slice(idx + 1) : str); }; reader.onerror = () => reject(new Error('Không đọc được tệp ghi âm.')); reader.readAsDataURL(blob); }); }
 function AudioPreviewChip({ uri, durationSec, onClear, }: { uri: string; durationSec: number; onClear: () => void; }) { const player = useAudioPlayer({ uri });
@@ -84,7 +85,7 @@ export default function QuickAskScreen() { const [askMode, setAskMode] = useStat
     try { const perm = await requestRecordingPermissionsAsync(); if (!perm.granted) { Alert.alert('Cần quyền Micro',
           'Hãy cấp quyền Micro trong Cài đặt để ghi âm câu hỏi Toán nhé.',); return; }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }); await recorder.prepareToRecordAsync(); setAttachedAudio(null);
-      recordSecRef.current = 0; setRecordSec(0); recorder.record(); setRecording(true); timerRef.current = setInterval(() => { recordSecRef.current += 1;
+      recordSecRef.current = 0; setRecordSec(0); recorder.record(); setRecording(true); if (timerRef.current) clearInterval(timerRef.current); timerRef.current = setInterval(() => { recordSecRef.current += 1;
         setRecordSec(recordSecRef.current); if (recordSecRef.current >= MAX_AUDIO_SECONDS) { void stopRecordingAndAttach(); } }, 1000); } catch (err) {
       setRecording(false); Alert.alert('Không bật được ghi âm', errorMessage(err)); } }; const pickCroppedImage = async (source: 'camera' | 'library') => {
     try { const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync()
@@ -111,7 +112,7 @@ export default function QuickAskScreen() { const [askMode, setAskMode] = useStat
       if (!res.ok) { Alert.alert('Tạm dừng Hỏi liền', res.replyTex); await queryClient.invalidateQueries({ queryKey: ['studentQuickAsk'] }); return; }
       setText(''); setAttachedImage(null); setAttachedAudio(null); setContextMeta(null); setDraftThreadActive(false);
       if (res.threadId) setSelectedThreadId(res.threadId); await queryClient.invalidateQueries({ queryKey: ['studentQuickAsk'] });
-      await queryClient.invalidateQueries({ queryKey: ['studentPlusStatus'] }); setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 140); },
+      await queryClient.invalidateQueries({ queryKey: ['studentPlusStatus'] }); scheduleManagedTimeoutV605(() => scrollRef.current?.scrollToEnd({ animated: true }), 140); },
     onError: (err) => { Alert.alert('Chưa gửi được câu hỏi', `${errorMessage(err)}\n(Lượt hôm nay không bị trừ.)`); }, }); const deleteThreadMut = useMutation({
     mutationFn: (threadId: number) => deleteQuickAskThread({ sessionToken: token ?? undefined, threadId }), onSuccess: async (_res, deletedId) => {
       if (selectedThreadId === deletedId) setSelectedThreadId(undefined); await queryClient.invalidateQueries({ queryKey: ['studentQuickAsk'] }); },

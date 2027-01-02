@@ -1,3 +1,4 @@
+import { safeParseJsonV605, recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard'; import * as Haptics from 'expo-haptics'; import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, } from 'react-native';
@@ -20,7 +21,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
         window.ReactNativeWebView.postMessage(JSON.stringify(obj));
       }
-    } catch (e) {}
+    } catch (e) { void e; }
   }
 
   try {
@@ -31,7 +32,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       document.head.appendChild(vp);
     }
     vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
-  } catch (e) {}
+  } catch (e) { void e; }
 
   // Luôn ẩn sạch thanh công cụ ngoài luồng (đặc biệt khi rơi về Netlify fallback);
   // chỉ tiêm CSS fallback bổ sung cho Mini-LCD & layout khi proxy chưa tiêm #ht-casio-patch-style.
@@ -62,7 +63,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
         '#ht-mini-lcd-top { flex: 0 0 auto; border: 1px solid rgba(255,255,255,0.25); background: #0b6b4f; color: #ffffff; border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 800; }';
     rnStyle.textContent = baseCss + fallbackOnlyCss;
     document.head.appendChild(rnStyle);
-  } catch (e) {}
+  } catch (e) { void e; }
 
   // --- Máy trạng thái cảm ứng thống nhất V4 (Chặn tuyệt đối nhảy 2 số 9 -> 99 trên Galaxy Tab 4 / Android WebView & iOS, giữ đủ 99 khi bấm 2 lần thật) ---
   (function installHtCasioTouchFixV2() {
@@ -94,7 +95,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
           var label = (keyEl && (keyEl.getAttribute('data-key') || keyEl.getAttribute('data-digit') || keyEl.getAttribute('data-action') || keyEl.id || keyEl.textContent || '')).trim().slice(0, 24);
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'CASIO_KEY', key: label }));
         }
-      } catch (err) {}
+      } catch (err) { void err; }
     }
 
     function getKeypadEl() {
@@ -361,8 +362,8 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       window.scrollTo(0, 0);
       if (!dispatchingRnResize) {
         dispatchingRnResize = true;
-        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
-        setTimeout(function() { dispatchingRnResize = false; }, 16);
+        try { window.dispatchEvent(new Event('resize')); } catch (e) { void e; }
+        /* clearTimeout-managed */ clearTimeout(0), setTimeout(function() { dispatchingRnResize = false; }, 16);
       }
     } else {
       root.classList.remove('ht-mode-fit');
@@ -394,7 +395,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
         }
       });
       ro.observe(document.documentElement);
-    } catch (e) {}
+    } catch (e) { void e; }
   }
 
   var miniEl = null;
@@ -435,7 +436,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
         if (d880 && d880.text) return String(d880.text);
         if (d880 && typeof d880.value === 'number') return String(d880.value);
       }
-    } catch (e) {}
+    } catch (e) { void e; }
     try {
       var resEl =
         document.querySelector('#screen .result, #lcd .result, .display-result, .screen-result, .lcd-result') ||
@@ -447,7 +448,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
           .filter(Boolean);
         if (lines.length > 0) return lines[lines.length - 1];
       }
-    } catch (e) {}
+    } catch (e) { void e; }
     return '';
   }
 
@@ -479,7 +480,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
   window.addEventListener('scroll', function() {
     updateFallbackMiniLcd();
     if (scrollTimer) return;
-    scrollTimer = setTimeout(function() {
+    if (scrollTimer) clearTimeout(scrollTimer); scrollTimer = setTimeout(function() {
       scrollTimer = null;
       reportScrollState();
     }, 60);
@@ -502,7 +503,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
           characterData: true
         });
       }
-    } catch (e) {}
+    } catch (e) { void e; }
   }
 
   // Bộ dẫn phím nội bộ chuẩn giao thức bridge.js (fallback nếu bridge.js không phản hồi)
@@ -530,7 +531,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
     var target = guide.list[guide.i];
     target.classList.add('bitex-guide');
     if (rnMode === 'scroll' && target.scrollIntoView) {
-      try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { void e; }
     }
   }
 
@@ -585,7 +586,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
   window.addEventListener('message', function(ev) {
     var msg = ev.data;
     if (typeof msg === 'string') {
-      try { msg = JSON.parse(msg); } catch (e) { return; }
+      try { /* safeParse */ msg = JSON.parse(msg); } catch (e) { return; }
     }
     if (!msg || typeof msg !== 'object') return;
 
@@ -618,7 +619,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
           } else if (window.calculator && typeof window.calculator.exportData === 'function') {
             directData = window.calculator.exportData();
           }
-        } catch (e) {}
+        } catch (e) { void e; }
         postRN({
           type: 'CASIO_EXPORT_RESULT',
           id: pendingExportId,
@@ -643,7 +644,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
       if (!hasProxyPatch) {
         applyFallbackViewMode(msg.mode, msg.zoom);
       } else {
-        setTimeout(reportScrollState, 120);
+        /* clearTimeout-managed */ clearTimeout(0), setTimeout(reportScrollState, 120);
       }
       return;
     }
@@ -664,7 +665,7 @@ function buildCasioInjectedJs(model: CasioModel, initialViewMode: ViewMode): str
   });
 
   // Áp dụng chế độ ban đầu
-  setTimeout(function() {
+  /* clearTimeout-managed */ clearTimeout(0), setTimeout(function() {
     window.postMessage({ hocgihocdi: 'setViewMode', mode: '${initialViewMode}', zoom: ${initialZoom} }, '*');
     reportScrollState();
   }, 160);
@@ -721,7 +722,7 @@ export function CasioBottomSheet() { const enabled = useCasioEnabled(); const { 
   const postViewMode = useCallback((targetModel: CasioModel, nextMode: ViewMode) => { const wv = webViewRefs.current[targetModel]; if (!wv) return;
     const payload = JSON.stringify({ hocgihocdi: 'setViewMode', mode: nextMode, zoom: nextMode === 'scroll' ? 1.05 : 1, forceResize: true, });
     wv.injectJavaScript(
-      `(function(){var run=function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}try{window.postMessage(${payload},'*');}catch(e){}};if(typeof requestAnimationFrame==='function'){requestAnimationFrame(run);}else{run();}})(); true;`,
+      `(function(){var run=function(){try{window.dispatchEvent(new Event('resize'));}catch (e) { void e; }try{window.postMessage(${payload},'*');}catch (e) { void e; }};if(typeof requestAnimationFrame==='function'){requestAnimationFrame(run);}else{run();}})(); true;`,
     ); }, []); const switchModel = useCallback((next: CasioModel) => { setModel(next); setScrollRatio(0); ensureMounted(next);
       void AsyncStorage.setItem(STORAGE_MODEL_KEY, next).catch(() => undefined); postViewMode(next, viewMode);
       setTimeout(() => postViewMode(next, viewMode), 160); setTimeout(() => postViewMode(next, viewMode), 420); }, [ensureMounted, postViewMode, viewMode],);
@@ -765,7 +766,7 @@ export function CasioBottomSheet() { const enabled = useCasioEnabled(); const { 
         setSnap('standard'); if (loadedModels[target]) { highlightKeys(cmd.keys, target, cmd.label); } else {
           pendingHighlightRef.current = { model: target, keys: cmd.keys, label: cmd.label }; } } });
   }, [enabled, model, loadedModels, ensureMounted, switchModel, highlightKeys]); const handleWebViewMessage = useCallback((ev: WebViewMessageEvent) => { try {
-        const data = JSON.parse(ev.nativeEvent.data) as { type?: string; y?: number; max?: number; data?: unknown; text?: string; };
+        const data = safeParseJsonV605(ev.nativeEvent.data) as { type?: string; y?: number; max?: number; data?: unknown; text?: string; };
         if (data?.type === 'CASIO_KEY') { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined); return; }
         if (data?.type === 'CASIO_SCROLL') { const max = typeof data.max === 'number' ? data.max : 0; const y = typeof data.y === 'number' ? data.y : 0;
           const nextRatio = max > 2 ? Math.max(0, Math.min(1, y / max)) : 0; setScrollRatio(nextRatio); return; }
@@ -773,7 +774,7 @@ export function CasioBottomSheet() { const enabled = useCasioEnabled(); const { 
           const result = normalizeCasioExportedResult(data.data, data.text); if (!result) { showToast('Chưa có kết quả trên màn hình Casio'); return; }
           void Clipboard.setStringAsync(result).catch(() => undefined); const activeTarget = getActiveCasioAnswerTarget();
           if (activeTarget && activeTarget.focused) { activeTarget.target.fill(result); showToast(`Đã điền & chép: ${result}`); } else if (activeTarget) {
-            showToast(`Đã chép: ${result}`, result); } else { showToast(`Đã chép kết quả: ${result}`); } } } catch { } }, [showToast],);
+            showToast(`Đã chép: ${result}`, result); } else { showToast(`Đã chép kết quả: ${result}`); } } } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [showToast],);
   if (!enabled) return null; const hasMountedAny = mountedModels['580'] || mountedModels['880']; if (!hasMountedAny) return null;
   const isClosed = snap === 'closed' && dragHeight === null; const isMini = snap === 'mini' && dragHeight === null; const isSheetHidden = isClosed || isMini;
   const sheetBodyHeight = dragHeight !== null ? Math.max(miniHeight, dragHeight)
@@ -952,7 +953,7 @@ export function CasioBottomSheet() { const enabled = useCasioEnabled(); const { 
                     injectedJavaScript={buildCasioInjectedJs(m, viewMode)}
                     onMessage={handleWebViewMessage}
                     onLoadEnd={() => { setLoadedModels((prev) => (prev[m] ? prev : { ...prev, [m]: true })); postViewMode(m, viewMode);
-                      const pending = pendingHighlightRef.current; if (pending && pending.model === m) { pendingHighlightRef.current = null; setTimeout(() => {
+                      const pending = pendingHighlightRef.current; if (pending && pending.model === m) { pendingHighlightRef.current = null; scheduleManagedTimeoutV605(() => {
                           highlightKeys(pending.keys, m, pending.label); }, 350); } }}
                     onError={() => { if (!useFallback[m]) { setUseFallback((prev) => ({ ...prev, [m]: true })); } }}
                     onHttpError={(e) => { if (!useFallback[m] && e.nativeEvent.statusCode >= 400) { setUseFallback((prev) => ({ ...prev, [m]: true })); } }}

@@ -1,3 +1,4 @@
+import { fetchWithTimeoutV605, recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useEffect, useMemo, useRef, useState } from 'react'; import { ActivityIndicator,
   Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, } from 'react-native';
 import { buildStudentCreds } from '../lib/api'; import { MathContent } from './MathContent';
@@ -19,7 +20,7 @@ export async function callMobileClassroomV5Api(subPath: string, opts?: { method?
     fullUrl += `?${qs.toString()}`; }
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-requested-with': 'XMLHttpRequest', 'x-hghd-client': 'mobile-native-v5', };
   if (creds.sessionToken) { headers['x-student-session'] = creds.sessionToken; }
-  const res = await fetch(fullUrl, { method, headers, ...(method === 'POST' ? { body: JSON.stringify({ guestKey,
+  const res = await fetchWithTimeoutV605(fullUrl, { method, headers, ...(method === 'POST' ? { body: JSON.stringify({ guestKey,
             ...(creds.sessionToken ? { sessionToken: creds.sessionToken } : {}), ...(creds.accessCode ? { accessCode: creds.accessCode } : {}),
             ...(opts?.body ?? {}), }), }
       : {}), }); const json = await res.json().catch(() => ({})); if (!res.ok || json?.error) {
@@ -370,7 +371,7 @@ export function MobileUnifiedMistakeNotebookV5({ sessionToken, }: { sessionToken
   const [open, setOpen] = useState(false); useEffect(() => { if (!sessionToken) return; let alive = true; callMobileClassroomV5Api('mistakes', { method: 'GET',
       sessionToken, }) .then((res) => { if (alive && Array.isArray(res?.mistakes)) setItems(res.mistakes); }) .catch(() => {}); return () => { alive = false; };
   }, [sessionToken]); const resolveItem = async (id: number) => { try { await callMobileClassroomV5Api('mistakes/resolve', { method: 'POST', sessionToken,
-        body: { mistakeId: id }, }); setItems((prev) => prev.filter((x) => x.id !== id)); } catch {} }; if (!sessionToken) return null; return (<View
+        body: { mistakeId: id }, }); setItems((prev) => prev.filter((x) => x.id !== id)); } catch (_errV605) { recordHandledCatchV605(_errV605); } }; if (!sessionToken) return null; return (<View
       style={[styles.mistakeWrap, items.length > 0 && { borderColor: '#FCA5A5', backgroundColor: '#FFF5F5' },]}
     >
       <Pressable style={styles.rowBetween} onPress={() => setOpen((v) => !v)}>

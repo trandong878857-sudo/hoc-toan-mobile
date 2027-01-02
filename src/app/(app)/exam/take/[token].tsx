@@ -1,3 +1,4 @@
+import { safeParseJsonV605, recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../../../../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { formatInlineTexForNativeText } from '../../../../components/MobileInlineMathTitle';
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useQuery } from '@tanstack/react-query';
 import * as ImageManipulator from 'expo-image-manipulator'; import * as ImagePicker from 'expo-image-picker';
@@ -26,11 +27,11 @@ type Phase = 'info' | 'formula_gate' | 'taking' | 'result'; type StoredAttempt =
   objectiveScore?: number | null; objectiveTotal?: number | null; essayScore?: number | null; essayTotal?: number | null; };
 type MobileEssayPhoto = { key: string; url: string }; function parseMobileEssayAnswer(raw: string | undefined): { text: string; photos: MobileEssayPhoto[] } {
   const trimmed = (raw ?? '').trim(); if (!trimmed) return { text: '', photos: [] }; if (trimmed.startsWith('{')) { try {
-      const obj = JSON.parse(trimmed) as { __essay?: unknown; text?: unknown; photos?: unknown }; if (obj && obj.__essay) {
+      const obj = safeParseJsonV605(trimmed) as { __essay?: unknown; text?: unknown; photos?: unknown }; if (obj && obj.__essay) {
         const text = typeof obj.text === 'string' ? obj.text : ''; const photos = Array.isArray(obj.photos) ? obj.photos
               .filter((p): p is { key?: unknown; url?: unknown } => Boolean(p && typeof p === 'object'))
               .map((p) => ({ key: String(p.key ?? ''), url: String(p.url ?? '') })) .filter((p) => p.url.length > 0) .slice(0, 3)
-          : []; return { text, photos }; } } catch { } }
+          : []; return { text, photos }; } } catch (_errV605) { recordHandledCatchV605(_errV605); } }
   return { text: raw ?? '', photos: [] }; }
 function serializeMobileEssayAnswer(text: string, photos: MobileEssayPhoto[]): string { if (photos.length === 0) return text;
   return JSON.stringify({ __essay: 1, text, photos: photos.slice(0, 3) }); }
@@ -183,7 +184,7 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
   }, [phase]); useEffect(() => { sessionTokenRef.current = sessionToken; }, [sessionToken]); const casioInset = useCasioSheetInset(); const info = useQuery({
     queryKey: ['publicExam', linkToken], queryFn: ({ signal }) => getPublicExamByToken(linkToken, signal), enabled: Boolean(linkToken), retry: false,
     refetchOnWindowFocus: false, }); useEffect(() => { let cancelled = false; AsyncStorage.getItem(storageKey) .then((raw) => { if (cancelled) return;
-        if (raw) { try { const parsed = JSON.parse(raw) as StoredAttempt; storedRef.current = parsed;
+        if (raw) { try { const parsed = safeParseJsonV605(raw) as StoredAttempt; storedRef.current = parsed;
             unsyncedIdsRef.current = new Set(parsed.unsyncedIds ?? []); setHasStoredAttempt(Boolean(parsed.attemptId)); } catch { storedRef.current = {}; } } })
       .catch(() => undefined) .finally(() => { if (!cancelled) setStoredLoaded(true); }); return () => { cancelled = true; }; }, [storageKey]);
   const persist = useCallback((patch: Partial<StoredAttempt>) => { storedRef.current = { ...storedRef.current, ...patch };
@@ -204,7 +205,7 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
           sessionToken: sessionTokenRef.current ?? undefined, guestToken, }); const qKey = String(questionId);
         if (draftRef.current[qKey] === value && unsyncedIdsRef.current.has(qKey)) { unsyncedIdsRef.current.delete(qKey);
           persist({ unsyncedIds: [...unsyncedIdsRef.current] }); }
-        if (res.finalized) { void showResultFromServer(); return true; } } catch { }
+        if (res.finalized) { void showResultFromServer(); return true; } } catch (_errV605) { recordHandledCatchV605(_errV605); }
       return false; }, [persist, showResultFromServer],); const scheduleSave = useCallback((questionId: number, value: string) => {
       const pending = pendingSavesRef.current; const old = pending.get(questionId); if (old) clearTimeout(old.timer); const timer = setTimeout(() => {
         pending.delete(questionId); void sendSave(questionId, value); }, 800); pending.set(questionId, { value, timer }); }, [sendSave],);
@@ -220,7 +221,7 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
     setSubmitting(true); setSubmitError(null); try { await flushSaves(); if (finishedRef.current) return;
       const remainingUnsynced = [...unsyncedIdsRef.current].filter((qid) => qid in draftRef.current && Number.isFinite(Number(qid)),);
       if (remainingUnsynced.length > 0) { await Promise.race([Promise.allSettled(remainingUnsynced.map((qid) => sendSave(Number(qid), draftRef.current[qid])),
-          ), new Promise((resolve) => setTimeout(resolve, 4000)),]); }
+          ), new Promise((resolve) => scheduleManagedTimeoutV605(resolve, 4000)),]); }
       if (finishedRef.current) return; const r = await submitExamAttempt({ attemptId, sessionToken: sessionTokenRef.current ?? undefined, guestToken,
         questionTimesMs: Object.keys(questionTimesRef.current).length > 0 ? { ...questionTimesRef.current } : undefined, });
       if (!r.submitted && !r.autoSubmitted) { throw new Error('Chưa nộp được bài. Hãy thử lại.'); }

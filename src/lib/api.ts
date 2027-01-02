@@ -1,3 +1,4 @@
+import { recordHandledCatchV605, fetchWithTimeoutV605, scheduleManagedTimeoutV605 } from "./runtimeSafetyV605";
 export const MOBILE_HIDE_COMMERCE = true; export const MOBILE_COMMERCE_NOTICE =
   'Ứng dụng di động chỉ dành cho học tập và luyện đề — không hiển thị học phí hay giao dịch thanh toán trong ứng dụng.';
 import { sanitizeOutboundUrlNoQueryTokens } from './securityContractV99';
@@ -8,9 +9,9 @@ export class ApiError extends Error { status: number; code?: string; retrySafe: 
     this.code = opts.code; this.retrySafe = opts.retrySafe ?? false; this.retryAfterMs = opts.retryAfterMs; } }
 function newActionCallId(): string { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random() .toString(36)
     .slice(2, 10)}`; }
-const NO_RETRY_STATUS = new Set([400, 401, 403, 404, 409, 413, 415, 422]); const RETRYABLE_PROXY_STATUS = new Set([502, 503, 504]);
+const NO_RETRY_STATUS = new Set([400, 401, 402, 403, 404, 409, 413, 415, 422]); const RETRYABLE_PROXY_STATUS = new Set([502, 503, 504]);
 const REQUEST_TIMEOUT_MS = 15_000; const AI_REQUEST_TIMEOUT_MS = 30_000; const MAX_RETRY_DELAY_MS = 10_000; function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms)); }
+  return new Promise((resolve) => scheduleManagedTimeoutV605(resolve, ms)); }
 type ErrorBody = { data?: unknown; error?: string; code?: string; retrySafe?: boolean; retryAfterMs?: number; }; export type CallActionOptions = {
   retryOnNetworkError?: boolean; signal?: AbortSignal; }; let ownerCookieToken: string | null = null;
 export function setOwnerCookieToken(token: string | null): void { ownerCookieToken = token; }
@@ -63,7 +64,7 @@ async function callActionUncachedV60<T>(action: string, args: Record<string, unk
     typeof args.teacherToken === 'string' && /^[0-9a-f]{64}$/i.test(args.teacherToken.trim()) ? args.teacherToken.trim()
       : null; const staffBearerToken = ownerCookieToken || teacherArgToken; for (let attempt = 1; attempt <= 3; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), /scan|paper|socratic|ai|diagnos|hint|quick|tutor/i.test(action) ? AI_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+    const timer = (() => { const _tid = setTimeout(() => controller.abort(), /scan|paper|socratic|ai|diagnos|hint|quick|tutor/i.test(action) ? AI_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS); if (!_tid) clearTimeout(_tid); return _tid; })();
     const onExternalAbort = () => controller.abort(); opts?.signal?.addEventListener('abort', onExternalAbort); if (opts?.signal?.aborted) controller.abort();
     try { const res = await fetch(`${API_BASE}/actions`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
           'x-request-id': actionCallId, 'x-hghd-client': 'mobile', ...(staffBearerToken ? { authorization: `Bearer ${staffBearerToken}` } : {}), },
@@ -453,13 +454,13 @@ export type TeacherSummary = { id: number; name: string; email: string; phone: s
   status: 'pending' | 'approved' | 'suspended'; hasPassword: boolean; }; export type TeacherLoginResult = { sessionToken: string; teacher: TeacherSummary };
 function extractSetCookieHex64(res: Response, cookieName: string): string | null {
   const hdrs = res.headers as unknown as { get: (k: string) => string | null; getSetCookie?: () => string[] }; const parts: string[] = [];
-  if (typeof hdrs.getSetCookie === 'function') { try { const list = hdrs.getSetCookie(); if (Array.isArray(list)) parts.push(...list); } catch { } }
+  if (typeof hdrs.getSetCookie === 'function') { try { const list = hdrs.getSetCookie(); if (Array.isArray(list)) parts.push(...list); } catch (_errV605) { recordHandledCatchV605(_errV605); } }
   const combined = hdrs.get('set-cookie'); if (combined) parts.push(combined); const re = new RegExp(`${cookieName}=([0-9a-f]{64})`, 'i');
   for (const raw of parts) { const m = re.exec(raw); if (m?.[1]) return m[1].toLowerCase(); }
   return null; }
 export type StaffLoginResult = | { kind: 'owner'; token: string; teacher: null } | { kind: 'teacher'; token: string; teacher: TeacherSummary };
 export async function staffLoginWithPassword(email: string, password: string,): Promise<StaffLoginResult> {
-  const res = await fetch(`${API_BASE}/api/auth/staff-login`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
+  const res = await fetchWithTimeoutV605(`${API_BASE}/api/auth/staff-login`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
       'x-request-id': newActionCallId(), 'x-hghd-client': 'mobile', }, body: JSON.stringify({ email: email.trim(), password }), });
   const body = (await res.json().catch(() => null)) as { ok?: boolean; role?: 'owner' | 'teacher'; teacher?: TeacherSummary; error?: string; code?: string;
   } | null; if (!res.ok || !body?.ok) { throw new ApiError(sanitizeMobileInfraErrorMessage(body?.error ?? 'Email hoặc mật khẩu chưa đúng.', body?.code), {
@@ -471,7 +472,7 @@ export async function staffLoginWithPassword(email: string, password: string,): 
     throw new ApiError('Máy chủ không trả phiên Giáo viên. Hãy thử lại.', { status: res.status }); }
   return { kind: 'teacher', token: teacherToken, teacher: body.teacher }; }
 export async function staffRequestLoginCode(email: string,): Promise<{ ok: boolean; expiresAt: string; delivery: 'queued' | 'unavailable' }> {
-  const res = await fetch(`${API_BASE}/api/auth/staff-request-code`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
+  const res = await fetchWithTimeoutV605(`${API_BASE}/api/auth/staff-request-code`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
       'x-request-id': newActionCallId(), 'x-hghd-client': 'mobile', }, body: JSON.stringify({ email: email.trim() }), });
   const body = (await res.json().catch(() => null)) as { ok?: boolean; expiresInSec?: number; delivery?: 'queued' | 'unavailable'; error?: string;
     code?: string; } | null; if (!res.ok || !body?.ok) { throw new ApiError(
@@ -480,7 +481,7 @@ export async function staffRequestLoginCode(email: string,): Promise<{ ok: boole
   const ttlSec = typeof body.expiresInSec === 'number' ? body.expiresInSec : 1200; return { ok: true,
     expiresAt: new Date(Date.now() + ttlSec * 1000).toISOString(), delivery: body.delivery === 'unavailable' ? 'unavailable' : 'queued', }; }
 export async function staffVerifyLoginCode(email: string, code: string,): Promise<TeacherLoginResult> {
-  const res = await fetch(`${API_BASE}/api/auth/staff-verify-code`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
+  const res = await fetchWithTimeoutV605(`${API_BASE}/api/auth/staff-verify-code`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json',
       'x-request-id': newActionCallId(), 'x-hghd-client': 'mobile', }, body: JSON.stringify({ email: email.trim(), code: code.trim() }), });
   const body = (await res.json().catch(() => null)) as { ok?: boolean; role?: string; teacher?: TeacherSummary; error?: string; code?: string; } | null;
   if (!res.ok || !body?.ok || !body.teacher) { throw new ApiError(
@@ -690,7 +691,7 @@ const BASE64_CHUNK_CHARS = (MOBILE_VIDEO_CHUNK_BYTES / 3) * 4; export async func
   const mime = (file.mimeType || (lower.endsWith('.webm') ? 'video/webm' : 'video/mp4')).toLowerCase();
   if (mime === 'video/quicktime' || lower.endsWith('.mov') || lower.endsWith('.qt')) { throw new Error(
       'Chỉ nhận video MP4 hoặc WebM — tệp MOV không phát ổn định trên trình duyệt. Hãy chọn tệp MP4 hoặc dán link video.',); }
-  const response = await fetch(file.uri); const blob = await response.blob(); const base64 = await new Promise<string>((resolve, reject) => {
+  const response = await fetchWithTimeoutV605(file.uri); const blob = await response.blob(); const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader(); reader.onloadend = () => { const str = typeof reader.result === 'string' ? reader.result : '';
       const comma = str.indexOf(','); resolve(comma >= 0 ? str.slice(comma + 1) : str); };
     reader.onerror = () => reject(new Error('Không đọc được tệp video đã chọn.')); reader.readAsDataURL(blob); });
@@ -703,7 +704,7 @@ const BASE64_CHUNK_CHARS = (MOBILE_VIDEO_CHUNK_BYTES / 3) * 4; export async func
       const chunkB64 = base64.slice(startChar, startChar + BASE64_CHUNK_CHARS); await callAction<{ received: number }>('uploadVideoChunk', { ...creds, uploadId,
         index, dataBase64: chunkB64, }); onProgress?.(Math.min(99, Math.round(((index + 1) / chunkCount) * 100))); }
     await callAction<{ blobKey: string; sizeBytes: number }>('completeVideoUpload', { ...creds, uploadId, }); onProgress?.(100); return uploadId;
-  } catch (err) { try { await callAction('cancelVideoUpload', { ...creds, uploadId }); } catch { }
+  } catch (err) { try { await callAction('cancelVideoUpload', { ...creds, uploadId }); } catch (_errV605) { recordHandledCatchV605(_errV605); }
     throw err instanceof Error ? err
       : new Error('Tải video bị gián đoạn giữa chừng. Hãy kiểm tra mạng và thử lại.'); } }
 export async function saveSolutionVideo(creds: TeacherCreds, input: { id?: number; title: string;

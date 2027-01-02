@@ -1,3 +1,4 @@
+import { recordHandledCatchV605, scheduleManagedTimeoutV605 } from "./runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router'; import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, } from 'react';
 import { Dimensions, Platform } from 'react-native'; import { ApiError, getStudentDashboardBySession, getTeacherSession, isAccountFrozenV99Error,
@@ -16,7 +17,7 @@ import { Dimensions, Platform } from 'react-native'; import { ApiError, getStude
     deviceType: isTablet ? ('tablet' as const) : ('phone' as const), deviceLabel: `${Platform.OS === 'ios' ? 'iOS' : 'Android'} ${Platform.Version}`,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '', }; }
 const AuthContext = createContext<AuthState | null>(null); function withSessionTimeout<T>(promise: Promise<T>, ms = 4000): Promise<T | null> {
-  return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),]); }
+  return Promise.race([promise, new Promise<null>((resolve) => scheduleManagedTimeoutV605(() => resolve(null), ms)),]); }
 async function clearStaleAsyncStorageAuth(): Promise<void> { await AsyncStorage.multiRemove(['ht-student-session', 'ht-student-token', 'ht-teacher-token',
     'ht-onboarding-skipped',]).catch(() => undefined); }
 export function AuthProvider({ children }: { children: ReactNode }) { const queryClient = useQueryClient(); const [loading, setLoading] = useState(true);
@@ -27,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
   const applyTeacherSession = useCallback((next: SavedTeacherSession | null) => { teacherSessionRef.current = next; setTeacherSession(next); }, []);
   const forceClearExpiredSession = useCallback(async () => { if (expiringRef.current) return; expiringRef.current = true; try { applyToken(null);
       setStudent(null); applyTeacherSession(null); setOwnerCookieToken(null); resetMobileFilterSingletons(); queryClient.clear(); await Promise.all([clearSession().catch(() => undefined),
-        clearTeacherSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { } } finally {
+        clearTeacherSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch (_errV605) { recordHandledCatchV605(_errV605); } } finally {
       expiringRef.current = false; } }, [applyToken, applyTeacherSession, queryClient]); useEffect(() => { registerSessionExpiredHandler(() => {
       if (tokenRef.current || teacherSessionRef.current) { void forceClearExpiredSession(); } }); return () => { registerSessionExpiredHandler(null); };
   }, [forceClearExpiredSession]); useEffect(() => { (async () => { let saved: Awaited<ReturnType<typeof loadSession>> = null; try {
@@ -66,11 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
       name: string; email: string; password: string; grade: '10' | '11' | '12'; province?: string; schoolName?: string; }) => {
       const res = await registerStudent(input); const mergedStudent: StudentSummary = { ...res.student, grade: res.student.grade || input.grade,
         province: res.student.province || input.province?.trim() || '', schoolName: res.student.schoolName || input.schoolName?.trim() || '', };
-      await adoptSession(res.sessionToken, mergedStudent, 'password'); try { router.replace('/(app)/onboarding'); } catch { } }, [adoptSession],);
+      await adoptSession(res.sessionToken, mergedStudent, 'password'); try { router.replace('/(app)/onboarding'); } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [adoptSession],);
   const logout = useCallback(async () => { const currentToken = tokenRef.current;
     if (currentToken) { await withSessionTimeout(studentLogout(currentToken).catch(() => undefined), 2500); }
     applyToken(null); setStudent(null); resetMobileFilterSingletons(); queryClient.clear(); await Promise.all([
-      clearSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { } }, [queryClient, applyToken]);
+      clearSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [queryClient, applyToken]);
   const adoptTeacherSession = useCallback(async (session: SavedTeacherSession) => { await clearSession().catch(() => undefined); applyToken(null);
     setStudent(null); resetMobileFilterSingletons(); queryClient.clear(); await saveTeacherSession(session); setOwnerCookieToken(session.kind === 'owner' ? session.token : null);
     applyTeacherSession(session); }, [applyToken, applyTeacherSession, queryClient]); const loginTeacherWithPasswordCb = useCallback(
@@ -86,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
     if (current?.kind === 'owner') { await withSessionTimeout(staffLogout().catch(() => undefined), 2500); setOwnerCookieToken(null); } else if (current) {
       await withSessionTimeout(staffLogout(current.token).catch(() => undefined), 2500); }
     applyTeacherSession(null); resetMobileFilterSingletons(); queryClient.clear(); await Promise.all([clearTeacherSession().catch(() => undefined),
-      clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { } }, [applyTeacherSession, queryClient]); const teacherAuth = useMemo<TeacherAuth | null>(() => {
+      clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [applyTeacherSession, queryClient]); const teacherAuth = useMemo<TeacherAuth | null>(() => {
     if (!teacherSession) return null; return { kind: teacherSession.kind, token: teacherSession.token, teacher: teacherSession.teacher,
       creds: teacherSession.kind === 'teacher' ? { teacherToken: teacherSession.token } : {}, }; }, [teacherSession]); const value = useMemo<AuthState>(
     () => ({ loading, role: teacherSession ? 'teacher' : token ? 'student' : null, teacherAuth, loginTeacherWithPassword: loginTeacherWithPasswordCb,

@@ -1,3 +1,4 @@
+import { recordHandledCatchV605, safeParseJsonV605 } from "../../lib/runtimeSafetyV605";
 import { MobileTeacherQrMinistryStudioCardV54 } from '../../components/MobileMinistryQrAndOmrV54';
 import { MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE } from '../../lib/api'; import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, } from 'react-native';
@@ -96,7 +97,7 @@ function buildSepayPostHtml(checkoutUrl: string, fields: Record<string, string |
       <noscript><button type="submit">Tiếp tục thanh toán</button></noscript>
     </form>
   </div>
-  <script>setTimeout(function(){var f=document.getElementById('sepayPgForm');if(f)f.submit();},120);</script>
+  <script>(function(){var _t=setTimeout(function(){clearTimeout(_t);var f=document.getElementById('sepayPgForm');if(f)f.submit();},120);})();</script>
 </body></html>`; }
 function normalizeTruthChars(ans: string): string[] { const chars: string[] = []; for (const ch of (ans || '').toUpperCase()) {
     if (ch === 'Đ' || ch === 'D') chars.push('Đ'); else if (ch === 'S') chars.push('S'); }
@@ -125,9 +126,9 @@ export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth
   const [adminOpen, setAdminOpen] = useState(false); const [adminOverview, setAdminOverview] = useState<ShuffleAdminOverview | null>(null);
   const [savingAdmin, setSavingAdmin] = useState(false); const [grantEmail, setGrantEmail] = useState(''); const [grantDelta, setGrantDelta] = useState('10');
   const refreshStatus = useCallback(async () => { try { const s = await getShuffleStatus(creds); setStatus(s); if (s.packages?.[0]) {
-        setSelectedPkgId((cur) => (s.packages.some((p) => p.id === cur) ? cur : (s.packages[0]?.id ?? 'pack10'))); } } catch { } finally {
+        setSelectedPkgId((cur) => (s.packages.some((p) => p.id === cur) ? cur : (s.packages[0]?.id ?? 'pack10'))); } } catch (_errV605) { recordHandledCatchV605(_errV605); } finally {
       setLoadingStatus(false); } }, [creds]); useEffect(() => { void refreshStatus(); }, [refreshStatus]); const loadAdmin = useCallback(async () => {
-    if (!status?.isOwner) return; try { const ov = await getShuffleAdminOverview(creds); setAdminOverview(ov); } catch { } }, [creds, status?.isOwner]);
+    if (!status?.isOwner) return; try { const ov = await getShuffleAdminOverview(creds); setAdminOverview(ov); } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [creds, status?.isOwner]);
   useEffect(() => { if (adminOpen && status?.isOwner) void loadAdmin(); }, [adminOpen, status?.isOwner, loadAdmin]);
   const initFromAnalysis = (res: ShuffleAnalyzeResponse, isTex: boolean) => { const ans: Record<string, string[]> = {};
     const partsSel: Record<string, boolean> = {}; const exp: Record<string, boolean> = {}; for (const p of res.parts) {
@@ -162,7 +163,7 @@ export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth
     setAnalyzing(true); setAnalyzeErr(null); setAnalysis(null); setShuffleRes(null); setJobUnlocked(false); try {
       const res = await analyzeDocxBase64Shuffle(creds, { fileName: fName, fileBase64: b64 }); setAnalysis(res); initFromAnalysis(res, false); } catch (err) {
       setAnalyzeErr(errorMessage(err)); } finally { setAnalyzing(false); } }; const onPickerMessage = (ev: WebViewMessageEvent) => { try {
-      const msg = JSON.parse(ev.nativeEvent.data) as { kind: 'tex' | 'docx' | 'error'; name: string; size: number; text?: string; base64?: string;
+      const msg = safeParseJsonV605(ev.nativeEvent.data) as { kind: 'tex' | 'docx' | 'error'; name: string; size: number; text?: string; base64?: string;
         message?: string; }; if (msg.kind === 'error') { Alert.alert('Tệp không đúng định dạng', msg.message ?? 'Chỉ nhận tệp .doc, .docx, .tex hoặc .txt.');
       } else if (msg.kind === 'tex') { setMode('tex'); const txt = msg.text ?? ''; lastAnalyzedTexRef.current = txt; setTexName(msg.name); setTexSource(txt);
         setOriginalTexBeforeAi(null); void handleAnalyzeTex(txt, msg.name, false); } else { setMode('docx'); const b64 = msg.base64 ?? '';
@@ -214,12 +215,12 @@ export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth
       Alert.alert('Thanh toán thành công', `Đã cộng +${paidOrder.credits} lượt tải đề trộn vào tài khoản.`); },
     [creds, mode, openSignedShuffleUrl, refreshStatus, shuffleRes],); const checkSepayReturnStatus = useCallback(async (order: ShuffleActiveOrder) => {
       for (let i = 0; i < 6; i += 1) { try { const st = await getShuffleOrderStatus(creds, order.orderCode); if (st.status === 'paid') {
-            await completePaidOrderFlow(order); return; } } catch { }
+            await completePaidOrderFlow(order); return; } } catch (_errV605) { recordHandledCatchV605(_errV605); }
         await new Promise((r) => setTimeout(r, 2000)); }
       await refreshStatus(); Alert.alert('Đang chờ xác nhận SePay', `Đơn ${order.orderCode} đang được SePay xử lý — số dư lượt sẽ tự động cộng sau vài giây.`,
       ); }, [completePaidOrderFlow, creds, refreshStatus],); useEffect(() => { if (!payOpen || !activeOrder) return; let cancelled = false;
     const timer = setInterval(async () => { try { const st = await getShuffleOrderStatus(creds, activeOrder.orderCode); if (cancelled) return;
-        if (st.status === 'paid') { cancelled = true; clearInterval(timer); await completePaidOrderFlow(activeOrder); } } catch { } }, 2500); return () => {
+        if (st.status === 'paid') { cancelled = true; clearInterval(timer); await completePaidOrderFlow(activeOrder); } } catch (_errV605) { recordHandledCatchV605(_errV605); } }, 2500); return () => {
       cancelled = true; clearInterval(timer); }; }, [payOpen, activeOrder, creds, completePaidOrderFlow]); const handleSaveAdmin = async () => {
     if (!adminOverview) return; setSavingAdmin(true); try { await saveShuffleAdminSettings(creds, adminOverview.settings); await refreshStatus();
       await loadAdmin(); Alert.alert('Đã lưu cấu hình', 'Cấu hình thu phí và SePay đã áp dụng trên toàn hệ thống.'); } catch (err) {

@@ -11,9 +11,27 @@ const GRADE_OPTIONS: { value: '' | '10' | '11' | '12'; label: string }[] = [{ va
   const [grade, setGrade] = useState<'' | '10' | '11' | '12'>(''); const [examType, setExamType] = useState(''); const [search, setSearch] = useState('');
   const [openingId, setOpeningId] = useState<number | null>(null); const library = useQuery({ queryKey: ['publicExamLibrary'],
     queryFn: ({ signal }) => listPublicExamLibrary(signal), staleTime: 60_000, }); const openTrial = useMutation({
-    mutationFn: async (exam: ExamLibrarySummary) => { setOpeningId(exam.id); return getOrCreateSelfServiceExamLink(exam.id); }, onSuccess: (res) => {
-      setOpeningId(null); router.push(`/public-exam/${encodeURIComponent(res.token)}`); }, onError: (err) => { setOpeningId(null);
-      Alert.alert('Chưa mở được đề thi thử', errorMessage(err)); }, }); const allExams = useMemo(() => library.data?.exams ?? [], [library.data?.exams]);
+    mutationFn: async (exam: ExamLibrarySummary) => {
+      setOpeningId(exam.id);
+      if ((exam as any).examFlavor === 'dsat' || /digital\s*sat/i.test(`${exam.title} ${exam.examType}`)) {
+        return { kind: 'dsat' as const, examId: exam.id, token: '' };
+      }
+      const res = await getOrCreateSelfServiceExamLink(exam.id);
+      return { kind: 'share' as const, examId: exam.id, token: res.token };
+    },
+    onSuccess: (res) => {
+      setOpeningId(null);
+      if (res.kind === 'dsat') {
+        router.push(`/digital-sat/${res.examId}` as any);
+        return;
+      }
+      router.push(`/public-exam/${encodeURIComponent(res.token)}`);
+    },
+    onError: (err) => {
+      setOpeningId(null);
+      Alert.alert('Thông báo đề thi', errorMessage(err).replace(/^(?:COMMERCIAL_EXAM_PACK_LOCKED|DIGITAL_SAT_USE_BLUEBOOK):\s*/i, ''));
+    },
+  }); const allExams = useMemo(() => library.data?.exams ?? [], [library.data?.exams]);
   const examTypes = useMemo(() => { const set = new Set<string>(); for (const e of allExams) { if (e.examType?.trim()) set.add(e.examType.trim()); }
     return uncoveredExamTypes(Array.from(set)); }, [allExams]); const filtered = useMemo(() => { const q = normalizeVietnamese(search);
     return allExams.filter((exam) => { if (grade && exam.grade !== grade) return false;

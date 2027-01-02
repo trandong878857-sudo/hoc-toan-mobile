@@ -34,7 +34,7 @@ type QueueEntry = { card: PreExamFormulaDrillCard; isRetry: boolean; uid: string
       return submitFormulaDrillAnswer({ slug: currentEntry.card.slug, selectedOptionTex: optionTex,
         timeSpentMs: Math.max(0, Date.now() - cardShownAtRef.current), sessionToken: sessionToken || undefined, }); }, onSuccess: (res) => { setFeedback(res);
       if (res.correct && currentEntry) { setCompletedUnique((prev) => prev.includes(currentEntry.card.slug) ? prev : [...prev, currentEntry.card.slug],);
-        autoNextTimerRef.current = setTimeout(() => { advanceNext(false); }, 550); } }, }); const handlePick = (idx: number) => {
+        if (autoNextTimerRef.current) clearTimeout(autoNextTimerRef.current); autoNextTimerRef.current = setTimeout(() => { advanceNext(false); }, 550); } }, }); const handlePick = (idx: number) => {
     if (!currentEntry || submitAnswer.isPending || feedback) return; const optionTex = currentEntry.card.shuffledOptions[idx]; if (!optionTex) return;
     setSelectedIndex(idx); submitAnswer.mutate(optionTex); }; const correctIndex = useMemo(() => { if (!feedback || !currentEntry) return null;
     const target = feedback.correctOptionTex.trim(); const idx = currentEntry.card.shuffledOptions.findIndex((opt) => opt.trim() === target);

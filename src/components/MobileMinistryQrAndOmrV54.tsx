@@ -1,3 +1,4 @@
+import { fetchWithTimeoutV605, recordHandledCatchV605, safeParseJsonV605, scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker'; import * as Linking from 'expo-linking'; import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ export async function getOrCreateMobileDeviceSessionV54(): Promise<string> { try
     if (cur && cur.length >= 6) return cur; const next = `MOB_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`.toUpperCase();
     await AsyncStorage.setItem(STORAGE_DEV_ID_V54, next); return next; } catch { return 'MOB_GUEST_V54'; } }
 async function fetchV54Json<T = any>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(sanitizeOutboundUrlNoQueryTokens(`${PROD_ORIGIN_V54}${path}`), { ...init,
+  const res = await fetchWithTimeoutV605(sanitizeOutboundUrlNoQueryTokens(`${PROD_ORIGIN_V54}${path}`), { ...init,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', Origin: PROD_ORIGIN_V54, ...(init?.headers ?? {}) },
   }); const data = await res.json().catch(() => ({}));
   if (!res.ok || data?.ok === false) throw new Error(data?.error || `Không tải được dữ liệu phiếu QR (HTTP ${res.status}).`); return data as T; }
@@ -207,7 +208,7 @@ export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName,
   const pendingOmrResolver = useRef<((res: any) => void) | null>(null); const loadBackpack = useCallback(async () => { try {
       const devId = await getOrCreateMobileDeviceSessionV54(); const acc = (await AsyncStorage.getItem(STORAGE_BP_ACC_V54)) || defaultStudentEmail || '';
       setBackpack(await fetchV54Json(`/api/v54/student-backpack?deviceSessionId=${encodeURIComponent(devId)}&studentAccountKey=${encodeURIComponent(acc)}`));
-    } catch {} }, [defaultStudentEmail]); const loadSheetByCode = useCallback(async (rawCode: string) => { const clean = extractQrSheetCodeV54(rawCode);
+    } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [defaultStudentEmail]); const loadSheetByCode = useCallback(async (rawCode: string) => { const clean = extractQrSheetCodeV54(rawCode);
     if (!clean || clean === 'ENTER') { setSheet(null); return; }
     setLoading(true); setErr(null); try { const devId = await getOrCreateMobileDeviceSessionV54();
       const d = await fetchV54Json(`/api/v54/exam-qr/${encodeURIComponent(clean)}?deviceSessionId=${encodeURIComponent(devId)}`);
@@ -216,8 +217,8 @@ export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName,
       void loadBackpack(); } catch (e: any) { setErr(e?.message || 'Không tìm thấy mã QR đề thi này.'); } finally { setLoading(false); } }, [loadBackpack]);
   useEffect(() => { void loadBackpack(); if (activeCode && activeCode !== 'ENTER') void loadSheetByCode(activeCode);
   }, [activeCode, loadBackpack, loadSheetByCode]); const handleOmrWebViewMessage = (ev: WebViewMessageEvent) => { try {
-      const msg = JSON.parse(ev.nativeEvent.data); if (msg?.reqId && pendingOmrResolver.current) { const res = pendingOmrResolver.current;
-        pendingOmrResolver.current = null; res(msg); } } catch {} }; const handlePickAndScanOmr = async (source: 'camera' | 'library') => { try {
+      const msg = safeParseJsonV605(ev.nativeEvent.data); if (msg?.reqId && pendingOmrResolver.current) { const res = pendingOmrResolver.current;
+        pendingOmrResolver.current = null; res(msg); } } catch (_errV605) { recordHandledCatchV605(_errV605); } }; const handlePickAndScanOmr = async (source: 'camera' | 'library') => { try {
       if (source === 'camera') { const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) { Alert.alert('Cần quyền máy ảnh', 'Em hãy cấp quyền Camera để chụp phiếu trả lời chuẩn Bộ GD&ĐT.'); return; } }
       const picked = source === 'camera' ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.88 })
@@ -227,7 +228,7 @@ export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName,
       const manip = await manipulateAsync(asset.uri, actions, { compress: 0.84, format: SaveFormat.JPEG, base64: true });
       if (!manip.base64) throw new Error('Không đọc được ảnh vừa chụp.'); const reqId = `OMR_${Date.now()}`; const omrPromise = new Promise<any>((resolve) => {
         pendingOmrResolver.current = resolve;
-        setTimeout(() => { if (pendingOmrResolver.current === resolve) { pendingOmrResolver.current = null; resolve({ ok: false, error: 'Quá thời gian xử lý ảnh phiếu.' }); } }, 4000);
+        scheduleManagedTimeoutV605(() => { if (pendingOmrResolver.current === resolve) { pendingOmrResolver.current = null; resolve({ ok: false, error: 'Quá thời gian xử lý ảnh phiếu.' }); } }, 4000);
       }); webViewRef.current?.injectJavaScript(`window.runOmrBase64(${JSON.stringify(reqId)}, ${JSON.stringify(manip.base64)}); true;`);
       const sc = await omrPromise; if (!sc?.ok) throw new Error(sc?.error || 'Chưa đọc được ô tô trên ảnh.'); if (sc.sbd8) setSbd8(sc.sbd8);
       if (sc.examVersion4) setExamVersion4(sc.examVersion4); const nP1 = { ...(sc.part1 || {}) }, nP2 = { ...(sc.part2 || {}) }, nP3 = { ...(sc.part3 || {}) };

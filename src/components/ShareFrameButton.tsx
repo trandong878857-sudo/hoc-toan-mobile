@@ -1,3 +1,4 @@
+import { scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import * as Clipboard from 'expo-clipboard'; import { useState } from 'react'; import { Alert, Modal,
   Platform, Pressable, Share, StyleSheet, Text, View, } from 'react-native'; import { getQuestionShareSlug, type SharedFrameType } from '../lib/api';
 import { ACCENT } from './ui'; const BASE_ORIGIN = 'https://hocgihocdi.online';
@@ -13,7 +14,7 @@ export function ShareFrameButton({ type, slug, questionId, calc, compact = false
       if (!finalSlug) { Alert.alert('Không thể chia sẻ công khai', 'Nội dung này thuộc đề nội bộ riêng tư chưa duyệt công khai.',); return; }
       const query = calc === '580' || calc === '880' ? `?calc=${calc}` : ''; const url = `${BASE_ORIGIN}/s/${type}/${encodeURIComponent(finalSlug)}${query}`;
       setCopied(false); setSheetUrl(url); } catch { Alert.alert('Chưa tạo được đường link', 'Vui lòng thử lại sau giây lát.'); } finally { setBusy(false); } };
-  const handleCopyUrl = async () => { if (!sheetUrl) return; try { await Clipboard.setStringAsync(sheetUrl); setCopied(true); setTimeout(() => {
+  const handleCopyUrl = async () => { if (!sheetUrl) return; try { await Clipboard.setStringAsync(sheetUrl); setCopied(true); scheduleManagedTimeoutV605(() => {
         setSheetUrl(null); setCopied(false); }, 650); } catch { Alert.alert('Không sao chép được', 'Vui lòng thử lại.'); } };
   const handleNativeShare = async () => { if (!sheetUrl) return; const url = sheetUrl; setSheetUrl(null); try {
       await Share.share(Platform.OS === 'ios' ? { url } : { message: url }); } catch { Alert.alert('Chưa chia sẻ được', 'Vui lòng thử lại sau giây lát.'); } };

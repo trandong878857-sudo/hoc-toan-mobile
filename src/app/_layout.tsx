@@ -1,3 +1,4 @@
+import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, } from '@tanstack/react-query';
 import * as Linking from 'expo-linking'; import { router, Stack, type ErrorBoundaryProps } from 'expo-router'; import * as SplashScreen from 'expo-splash-screen'; import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react'; import { ActivityIndicator, AppState, Platform, Pressable, StatusBar as RNStatusBar, StyleSheet, Text, View,
@@ -34,7 +35,7 @@ function RootNavigator() { const { loading, logout, role, logoutTeacher } = useA
           lastHandledUrlRef.current = rawUrl;
           router.replace((role === 'student' ? '/(app)/(tabs)/courses' : '/public-library') as never);
         }
-      } catch { }
+      } catch (_errV605) { recordHandledCatchV605(_errV605); }
     };
     void Linking.getInitialURL().then(handleDeepLink).catch(() => undefined);
     const sub = Linking.addEventListener('url', (ev) => handleDeepLink(ev.url));
@@ -94,8 +95,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) { useEffect(
     </View>); }
 export default function RootLayout() { useAppStateFocus(); useEffect(() => { RNStatusBar.setBarStyle('dark-content', false); if (Platform.OS === 'android') {
       const legacyBar = RNStatusBar as typeof RNStatusBar & { setBackgroundColor?: (color: string, animated?: boolean) => void;
-        setTranslucent?: (translucent: boolean) => void; }; try { legacyBar.setBackgroundColor?.('#F4F5F3', false); legacyBar.setTranslucent?.(false); } catch {
-      } } }, []); return (<SafeAreaProvider>
+        setTranslucent?: (translucent: boolean) => void; }; try { legacyBar.setBackgroundColor?.('#F4F5F3', false); legacyBar.setTranslucent?.(false); } catch (_errV605) { recordHandledCatchV605(_errV605); } } }, []); return (<SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <StatusBar style="dark" />

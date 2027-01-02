@@ -1,9 +1,10 @@
+import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import { formatInlineTexForNativeText } from './MobileInlineMathTitle'; import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router'; import { Alert, Linking, Pressable, StyleSheet, Text } from 'react-native';
 import { resolveSolutionStreamUrlMobile } from '../lib/todaySyncApi'; import { ACCENT } from './ui'; export function MobileAttemptSolutionVideoButton({
   solutionVideo, }: { solutionVideo?: { videoId: number; title: string; streamUrl: string; inheritedFromOriginal?: boolean; } | null; }) {
   if (!solutionVideo) return null; const handleOpen = () => { if (solutionVideo.videoId > 0) { try {
-        router.push(`/(app)/video/${solutionVideo.videoId}` as never); return; } catch { } }
+        router.push(`/(app)/video/${solutionVideo.videoId}` as never); return; } catch (_errV605) { recordHandledCatchV605(_errV605); } }
     const resolved = resolveSolutionStreamUrlMobile(solutionVideo.streamUrl); if (!resolved) {
       Alert.alert('Chưa mở được video', 'Đường dẫn video đang được cập nhật.'); return; }
     void Linking.openURL(resolved).catch(() => Alert.alert('Không mở được trình phát video', resolved),); }; return (

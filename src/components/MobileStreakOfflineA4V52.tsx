@@ -1,3 +1,4 @@
+import { safeParseJsonV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import * as Haptics from 'expo-haptics';
 import React, { useEffect, useMemo, useState } from 'react'; import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MathContent } from './MathContent'; import { ACCENT, Card } from './ui'; const STREAK_STORAGE_KEY = 'ht_v52_mobile_streak_state_v1';
@@ -53,12 +54,12 @@ export function MobileStreakOfflineA4V52({ studentName, studentGrade, weakTopicH
     BUILTIN_OFFLINE_A4_BY_GRADE[gradeCode],); const [pickedDrillIdx, setPickedDrillIdx] = useState<number | null>(null); const todayIso = getLocalTodayIso();
   const daySeed = useMemo(() => { const parts = todayIso.split('-').map((n) => Number(n) || 0); return (parts[1] ?? 1) * 31 + (parts[2] ?? 1); }, [todayIso]);
   const drill = useMemo(() => buildDailyTwinDrillV52(gradeCode, daySeed), [gradeCode, daySeed]); const completedToday = streak.lastCompletedDate === todayIso;
-  useEffect(() => { void AsyncStorage.getItem(STREAK_STORAGE_KEY) .then((raw) => { if (!raw) return; const parsed = JSON.parse(raw) as StreakStateV52;
+  useEffect(() => { void AsyncStorage.getItem(STREAK_STORAGE_KEY) .then((raw) => { if (!raw) return; const parsed = safeParseJsonV605(raw) as StreakStateV52;
         if (parsed && typeof parsed.count === 'number') { setStreak(parsed); } }) .catch(() => undefined); void AsyncStorage.getItem(REMINDER_20H_KEY)
       .then((val) => { if (val === '0') setReminder20hEnabled(false); }) .catch(() => undefined);
     void AsyncStorage.getItem(`${OFFLINE_A4_CACHE_KEY}_${gradeCode}`) .then((raw) => { if (!raw) { setCachedSheets(BUILTIN_OFFLINE_A4_BY_GRADE[gradeCode]);
           return; }
-        const parsed = JSON.parse(raw) as OfflineA4FormulaItem[]; if (Array.isArray(parsed) && parsed.length > 0) { setCachedSheets(parsed); } })
+        const parsed = safeParseJsonV605(raw) as OfflineA4FormulaItem[]; if (Array.isArray(parsed) && parsed.length > 0) { setCachedSheets(parsed); } })
       .catch(() => setCachedSheets(BUILTIN_OFFLINE_A4_BY_GRADE[gradeCode])); }, [gradeCode]); useEffect(() => {
     if (!Array.isArray(onlineFormulaCards) || onlineFormulaCards.length === 0) return; const mapped: OfflineA4FormulaItem[] = onlineFormulaCards .slice(0, 6)
       .map((c, i) => ({ title: String(c.title || `Công thức trọng tâm #${i + 1}`), formulaTex: String(c.formulaTex || ''),

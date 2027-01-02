@@ -310,7 +310,7 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
           </Pressable>
         </Card>) : null}
       <Text style={{ textAlign: 'center', fontSize: 12, color: '#7a877d', marginTop: 4 }}>
-        Học Gì Học Đi Mobile v6.0.3 · Chuẩn GDPT 2018 &amp; Tuyển sinh 2027
+        Học Gì Học Đi Mobile v6.0.4 · Chuẩn GDPT 2018 &amp; Tuyển sinh 2027
       </Text>
       <View style={styles.bottomPad} />
       <StudentPlusModal visible={plusOpen} onClose={() => setPlusOpen(false)} />

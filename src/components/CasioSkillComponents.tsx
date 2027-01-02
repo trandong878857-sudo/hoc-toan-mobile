@@ -1,3 +1,4 @@
+import { safeParseJsonV605, recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,8 +43,8 @@ export function CasioStepsChips({ stepsTex, label, }: { stepsTex: string; label?
     </View>); }
 function parseSkillCalculators(skill: CasioSkillItem): { steps580: string; steps880: string; keys580: string[]; keys880: string[]; video580Url: string | null;
   video880Url: string | null; } { let calc: Record<string, { stepsTex?: unknown; keys?: unknown; videoUrl?: unknown } | null> = {}; if (skill.calculatorsJson) {
-    try { const parsed: unknown = JSON.parse(skill.calculatorsJson); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        calc = parsed as typeof calc; } } catch { } }
+    try { const parsed: unknown = safeParseJsonV605(skill.calculatorsJson); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        calc = parsed as typeof calc; } } catch (_errV605) { recordHandledCatchV605(_errV605); } }
   const v580 = typeof calc.fx580vnx?.videoUrl === 'string' && calc.fx580vnx.videoUrl.trim() ? calc.fx580vnx.videoUrl.trim()
     : (skill.videoUrl || null); const v880 = typeof calc.fx880btg?.videoUrl === 'string' && calc.fx880btg.videoUrl.trim() ? calc.fx880btg.videoUrl.trim()
     : null; const steps580 = typeof calc.fx580vnx?.stepsTex === 'string' && calc.fx580vnx.stepsTex.trim() ? calc.fx580vnx.stepsTex.trim()

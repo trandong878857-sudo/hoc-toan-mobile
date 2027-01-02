@@ -1,3 +1,4 @@
+import { recordHandledCatchV605, safeParseJsonV605, scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'; import { ActivityIndicator, StyleSheet, View, type ViewStyle } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview'; import { getTikzImage, resolveMediaUrl } from '../lib/api';
 import { KATEX_CSS, KATEX_JS } from '../lib/katexBundle'; import { ACCENT } from './PrimaryButton';
@@ -7,9 +8,9 @@ const WebView = RNWebView as React.ComponentType<Record<string, unknown>>; expor
 const TIKZ_RE = /@@TIKZ@@([\s\S]*?)@@(?:END_TIKZ|\/TIKZ)@@|\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g; const tikzCache = new Map<string, string | null>();
 const tikzInFlight = new Map<string, Promise<string | null>>(); async function fetchTikz(code: string): Promise<string | null> {
   if (tikzCache.has(code)) return tikzCache.get(code) ?? null; const existing = tikzInFlight.get(code); if (existing) return existing;
-  const run = (async () => { let sawDefinitiveResponse = false; for (const wait of [0, 4000, 8000]) { if (wait) await new Promise((r) => setTimeout(r, wait));
+  const run = (async () => { let sawDefinitiveResponse = false; for (const wait of [0, 4000, 8000]) { if (wait) await new Promise((r) => scheduleManagedTimeoutV605(r, wait));
       try { const res = await getTikzImage(code); if (res.url) { const url = resolveMediaUrl(res.url); tikzCache.set(code, url); return url; }
-        sawDefinitiveResponse = true; } catch { } }
+        sawDefinitiveResponse = true; } catch (_errV605) { recordHandledCatchV605(_errV605); } }
     if (sawDefinitiveResponse) tikzCache.set(code, null); return null; })(); tikzInFlight.set(code, run); try { return await run; } finally {
     tikzInFlight.delete(code); } }
 function extractTikz(tex: string, codes: string[]): string { return tex.replace(TIKZ_RE, (match, inner: string | undefined) => {
@@ -20,9 +21,16 @@ const VI_DIACRITIC_RE = /[\u00C0-\u024F\u1E00-\u1EFF]/; const FORMULA_MATH_FUNCS
   'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'exp', 'det',]); const ESCAPED_NL_RE =
   /(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|ewcount|ewdimen|ewlength|ewpage|ode|um|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
 export function stripLeadingOptionPrefix(raw: string): string {
-  return String(raw ?? '').replace(/^\s*(?:\*\*|\$|\\textbf\{)?\s*[A-Fa-f]\s*(?:\}|\*\*|\$)?\s*[.)]\s*(?:\*\*|\$)?\s*/, '');
+  return String(raw ?? '').replace(/^\s*(?:\*\*\s*[A-Fa-f]\s*[.)]\s*\*\*|\$\s*[A-Fa-f]\s*[.)]\s*\$|\\textbf\{\s*[A-Fa-f]\s*[.)]?\s*\}\s*[.)]?|[A-Fa-f]\s*[.)])\s*/, '');
 }
-export function normalizeEscapedNewlines(raw: string): string { let s = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\\r\\n/g, '\n'); let prev = '';
+export function normalizeEscapedNewlines(raw: string): string {
+  let s = String(raw ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\begin\{center\}|\\end\{center\}/g, '\n')
+    .replace(/\\begin\{(?:itemize|enumerate)\}(?:\[[^\]]*\])?|\\end\{(?:itemize|enumerate)\}/g, '\n')
+    .replace(/\\item\b\s*/g, '\n• ');
+  let prev = '';
   while (s !== prev) { prev = s; s = s.replace(ESCAPED_NL_RE, '$1\n'); }
   return s; }
 export function formatMathPlainLabel(raw: string | null | undefined): string { const base = normalizeEscapedNewlines(String(raw ?? '')).trim();
@@ -437,7 +445,7 @@ function render(payload){
         if(sec.correctIndex!=null&&idx===sec.correctIndex)cls+=' correct';
         else if(sec.selectedIndex===idx&&sec.correctIndex!=null)cls+=' wrong';
         else if(sec.selectedIndex===idx)cls+=' selected';
-        var cleanOpt=String(opt||'').replace(/^\s*(?:\*\*|\$|\\textbf\{)?\s*[A-Fa-f]\s*(?:\}|\*\*|\$)?\s*[.)]\s*(?:\*\*|\$)?\s*/,'');
+        var cleanOpt=String(opt||'').replace(/^\s*(?:\*\*\s*[A-Fa-f]\s*[.)]\s*\*\*|\$\s*[A-Fa-f]\s*[.)]\s*\$|\\textbf\{\s*[A-Fa-f]\s*[.)]?\s*\}\s*[.)]?|[A-Fa-f]\s*[.)])\s*/,'');
         html+='<button class="'+cls+'" data-sec="'+esc(sec.id)+'" data-idx="'+idx+'"><span class="letter">'+LETTERS[idx]+'.</span><span>'+texHtml(cleanOpt,payload.tikzUrls)+'</span></button>';
       });
       html+='</div>';
@@ -505,10 +513,10 @@ code.raw{background:#f3e9e9;border-radius:4px;padding:1px 4px;font-size:14px;wor
       .replace(/\u2028/g, '\\u2028') .replace(/\u2029/g, '\\u2029'); webRef.current?.injectJavaScript(`window.__render(${payload}); true;`);
   }, [ready, prepared, tikzUrls]); useEffect(pushRender, [pushRender]); const html = useMemo(() =>
       `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><style>${KATEX_CSS}${PAGE_CSS}</style></head><body><div id="root"></div><script>${KATEX_JS}</script><script>${RENDER_JS}</script></body></html>`,
-    [],); const onMessage = (event: WebViewMessageEvent) => { try { const msg = JSON.parse(event.nativeEvent.data) as { type: string; height?: number;
+    [],); const onMessage = (event: WebViewMessageEvent) => { try { const msg = safeParseJsonV605(event.nativeEvent.data) as { type: string; height?: number;
         sectionId?: string; optionIndex?: number; }; if (msg.type === 'height' && autoHeight && msg.height) {
         setHeight(Math.max(40, Math.ceil(msg.height) + 8)); } else if (msg.type === 'select' && msg.sectionId !== undefined && msg.optionIndex !== undefined) {
-        onSelectOption?.(msg.sectionId, msg.optionIndex); } } catch { } }; return (<View style={[styles.wrap, autoHeight ? { height } : styles.flex, style]}>
+        onSelectOption?.(msg.sectionId, msg.optionIndex); } } catch (_errV605) { recordHandledCatchV605(_errV605); } }; return (<View style={[styles.wrap, autoHeight ? { height } : styles.flex, style]}>
       {!ready ? (<View style={styles.loading}>
           <ActivityIndicator color={ACCENT} />
         </View>) : null}

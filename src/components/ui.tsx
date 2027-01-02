@@ -1,3 +1,4 @@
+import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'; import { ActivityIndicator, Dimensions, Keyboard,
   KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type KeyboardEvent, type NativeScrollEvent,
@@ -139,7 +140,7 @@ export function LoadingState() { return (<View style={styles.state}>
     </View>); }
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { const { role, logout, logoutTeacher } = useAuth();
   const expired = isSessionExpiredMessage(message); const handleRelogin = () => { const fn = role === 'teacher' ? logoutTeacher : logout;
-    void fn().finally(() => { try { router.replace('/login'); } catch { } }); }; return (<View style={styles.state}>
+    void fn().finally(() => { try { router.replace('/login'); } catch (_errV605) { recordHandledCatchV605(_errV605); } }); }; return (<View style={styles.state}>
       <Text style={styles.stateText}>{message}</Text>
       {expired ? (<PrimaryButton title="Đăng nhập lại" onPress={handleRelogin} />) : onRetry ? (<PrimaryButton title="Thử lại" onPress={onRetry} />) : null}
     </View>); }

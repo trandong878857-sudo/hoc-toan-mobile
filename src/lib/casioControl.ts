@@ -1,16 +1,17 @@
+import { recordHandledCatchV605 } from "./runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react'; import { getPublicComplianceConfig, type PublicComplianceConfig } from './api';
 export type CasioModel = '580' | '880'; export type CasioControlCommand = | { action: 'open'; model?: CasioModel } | { action: 'toggle'; model?: CasioModel }
   | { action: 'close' } | { action: 'highlight'; keys: string[]; model?: CasioModel; label?: string }; type Listener = (cmd: CasioControlCommand) => void;
 const listeners = new Set<Listener>(); let currentSheetInset = 0; const insetListeners = new Set<() => void>();
 export function setCasioSheetInset(nextPx: number): void { const normalized = Number.isFinite(nextPx) ? Math.max(0, Math.round(nextPx)) : 0;
-  if (normalized === currentSheetInset) return; currentSheetInset = normalized; insetListeners.forEach((fn) => { try { fn(); } catch { } }); }
+  if (normalized === currentSheetInset) return; currentSheetInset = normalized; insetListeners.forEach((fn) => { try { fn(); } catch (_errV605) { recordHandledCatchV605(_errV605); } }); }
 function subscribeInset(cb: () => void): () => void { insetListeners.add(cb); return () => { insetListeners.delete(cb); }; }
 function getInsetSnapshot(): number { return currentSheetInset; }
 export function useCasioSheetInset(): number { return useSyncExternalStore(subscribeInset, getInsetSnapshot, getInsetSnapshot); }
 export type CasioAnswerTarget = { id: string; fill: (value: string) => void; isFocused: () => boolean; };
 const answerTargets = new Map<string, CasioAnswerTarget>(); const answerTargetListeners = new Set<() => void>(); function notifyAnswerTargets(): void {
-  answerTargetListeners.forEach((fn) => { try { fn(); } catch { } }); }
+  answerTargetListeners.forEach((fn) => { try { fn(); } catch (_errV605) { recordHandledCatchV605(_errV605); } }); }
 export function registerCasioAnswerTarget(target: CasioAnswerTarget): () => void { answerTargets.set(target.id, target); notifyAnswerTargets(); return () => {
     if (answerTargets.get(target.id) === target) { answerTargets.delete(target.id); notifyAnswerTargets(); } }; }
 export function getActiveCasioAnswerTarget(): { target: CasioAnswerTarget; focused: boolean; } | null { const list = Array.from(answerTargets.values());
@@ -40,7 +41,7 @@ const CASIO_VISIBLE_CACHE_KEY = 'ht:casio-visible-cache'; const VALID_BITEX_KEYS
   'percent', 'comma', 'toggle-insertion', 'approx', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',]);
 export function sanitizeCasioKeys(keys: string[]): string[] { return keys .map((k) => String(k ?? '').trim().toLowerCase())
     .filter((k) => VALID_BITEX_KEYS.has(k)); }
-function emit(cmd: CasioControlCommand): void { listeners.forEach((fn) => { try { fn(cmd); } catch { } }); }
+function emit(cmd: CasioControlCommand): void { listeners.forEach((fn) => { try { fn(cmd); } catch (_errV605) { recordHandledCatchV605(_errV605); } }); }
 export function subscribeCasioControl(listener: Listener): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; }
 export function openCasioSheet(opts?: { model?: CasioModel }): void { emit({ action: 'open', model: opts?.model }); }
 export function toggleCasioSheet(opts?: { model?: CasioModel }): void { emit({ action: 'toggle', model: opts?.model }); }

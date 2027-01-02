@@ -1,3 +1,4 @@
+import { fetchWithTimeoutV605, recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import { MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5"; import React, { useEffect, useState } from "react"; import { ActivityIndicator,
   Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, } from "react-native";
 import { CasioHeaderButton } from "./CasioBottomSheet"; import { formatInlineTexForNativeText } from "./MobileInlineMathTitle";
@@ -18,7 +19,7 @@ function scrubMobileJargon(raw: unknown): string {
     sessionToken: args?.sessionToken, accessCode: args?.accessCode, }); const finalArgs: Record<string, any> = { ...args,
     ...(normalizedCreds.sessionToken ? { sessionToken: normalizedCreds.sessionToken } : {}),
     ...(normalizedCreds.accessCode ? { accessCode: normalizedCreds.accessCode } : {}), }; if (!normalizedCreds.sessionToken) delete finalArgs.sessionToken;
-  if (!normalizedCreds.accessCode) delete finalArgs.accessCode; const res = await fetch(`${cleanBase}/actions`, { method: "POST", headers: {
+  if (!normalizedCreds.accessCode) delete finalArgs.accessCode; const res = await fetchWithTimeoutV605(`${cleanBase}/actions`, { method: "POST", headers: {
       "Content-Type": "application/json", "x-request-id": actionCallId, "x-requested-with": "XMLHttpRequest", "x-hghd-client": "mobile", },
     body: JSON.stringify({ action, args: finalArgs, actionCallId }), }); const json = await res.json().catch(() => ({})); if (!res.ok || json?.error) {
     throw new Error(json?.error?.message || json?.error || `Lỗi kết nối ${action} (${res.status})`); }
@@ -29,7 +30,7 @@ export function MobileFocusModeTopBarV4({ lessonTitle, activeStep, nextActionLab
   sessionToken?: string; accessCode?: string; apiBaseUrl?: string; onChuyenDeToggled?: (nextPayload: any) => void; }) {
   const [toggling, setToggling] = useState(false); const handleToggleCd = async (val: boolean) => { if (toggling) return; setToggling(true); try {
       const next = await callMobileV4Rpc("toggleCourseChuyenDeV4", { courseId, includeChuyenDe: val, sessionToken, accessCode, }, apiBaseUrl,);
-      onChuyenDeToggled?.(next); } catch { } finally { setToggling(false); } }; void toggling; void handleToggleCd; void nextActionLabel;
+      onChuyenDeToggled?.(next); } catch (_errV605) { recordHandledCatchV605(_errV605); } finally { setToggling(false); } }; void toggling; void handleToggleCd; void nextActionLabel;
   void onTriggerNextAction; void onOpenFormulaModal; return (<View style={styles.focusBar}>
       <View style={styles.focusLeft}>
         {onBack ? (<Pressable style={styles.focusGhostBtn} onPress={onBack}>
@@ -207,7 +208,7 @@ export function MobileQuestionReportButtonV4({ courseId, lessonId, questionId, q
     { key: "legacy_cf", label: "Ký hiệu thống kê sách cũ" }, { key: "unclear_solution", label: "Lời giải cần rõ hơn" },]; const handleSend = async () => {
     setSending(true); try { const res = await callMobileV4Rpc("reportQuestionErrorV4", { courseId, lessonId, questionId: Number(questionId ?? 0),
           questionCode: questionCode ?? "", reasonCode, note, promptSnapshotTex, sessionToken, accessCode, }, apiBaseUrl,);
-      setDoneMsg(res?.message || "Đã gửi báo lỗi về Hộp thư Thầy Đông!"); setTimeout(() => { setOpen(false); setDoneMsg(""); setNote(""); }, 1300);
+      setDoneMsg(res?.message || "Đã gửi báo lỗi về Hộp thư Thầy Đông!"); scheduleManagedTimeoutV605(() => { setOpen(false); setDoneMsg(""); setNote(""); }, 1300);
     } catch (err: any) { setDoneMsg(err?.message || "Không gửi được báo lỗi."); } finally { setSending(false); } }; return (<>
       <Pressable style={styles.reportPill} onPress={() => setOpen(true)}>
         <Text style={styles.reportPillText}>⚑ Báo sai</Text>

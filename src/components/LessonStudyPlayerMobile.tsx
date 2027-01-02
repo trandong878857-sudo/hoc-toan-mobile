@@ -1,3 +1,4 @@
+import { fetchWithTimeoutV605, recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import { MobileAdaptiveGrowthBannerV5, MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5"; import { useSmartKeyboardLiftScroll } from "./ui";
 import React, { useCallback, useEffect, useMemo, useState } from "react"; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { stripLeadingOptionPrefix } from './MathContent'; import {
@@ -13,7 +14,7 @@ export interface LessonStudyPlayerMobileProps { courseId: number; initialLessonI
     contextLabel: string; promptText: string; }) => void; onBack?: () => void; freeTrialFirstLesson?: boolean; }
 function createFallbackMobileApi(baseUrl = "https://hocgihocdi.online"): MobileLessonStudyApi {
   const rpc = async (action: string, input: Record<string, any>) => { const cleanBase = baseUrl.replace(/\/+$/, "");
-    const res = await fetch(`${cleanBase}/actions`, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+    const res = await fetchWithTimeoutV605(`${cleanBase}/actions`, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ action, args: input }), }); const json = await res.json().catch(() => ({})); if (!res.ok || json?.error) {
       throw new Error(json?.error?.message || json?.error || `Lỗi kết nối (${res.status})`); }
     return json?.data !== undefined ? json.data : json; }; return { getLessonStudyRoom: (input) => rpc("getLessonStudyRoom", input),
@@ -78,7 +79,7 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
         eventKind: "video_progress", currentTimeSec: sec, watchedPct: pct, accessCode, sessionToken, }); setRoom((prev: any) => prev ? { ...prev,
               step1Lecture: { ...prev.step1Lecture, videoCompleted: res.videoCompleted, maxWatchedPct: res.maxWatchedPct, }, step4Summary: {
                 ...prev.step4Summary, masteryPct: res.masteryPct, lessonCompleted: res.lessonCompleted, }, }
-          : prev); } catch { } }; const handleSubmitQuickCheck = async () => { if (!room?.lessonMeta?.lessonId) return; setQcSubmitting(true); try {
+          : prev); } catch (_errV605) { recordHandledCatchV605(_errV605); } }; const handleSubmitQuickCheck = async () => { if (!room?.lessonMeta?.lessonId) return; setQcSubmitting(true); try {
       const res = await client.submitLessonQuickCheck({ courseId, lessonId: room.lessonMeta.lessonId, bankLessonId: room.lessonMeta.bankLessonId, tier,
         answers: qcSelections, accessCode, sessionToken, }); setQcResult(res); setRoom((prev: any) => prev ? { ...prev, step2QuickCheck: {
                 ...prev.step2QuickCheck, score: Math.max(prev.step2QuickCheck.score, res.score), passed: res.bestPassed, }, step4Summary: {
@@ -396,7 +397,7 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
                         : -1; const nextRaw = curIdx >= 0 && fresh?.step1Lecture?.relatedVideos?.[curIdx]?.videoUrl
                           ? fresh.step1Lecture.relatedVideos[curIdx].videoUrl
                           : fresh?.step1Lecture?.videoUrl; if (nextRaw) { if (curIdx >= 0) setSelectedRelatedVideoUrl(String(nextRaw));
-                        return resolveFullMediaUrl(String(nextRaw), apiBaseUrl); } } catch {}
+                        return resolveFullMediaUrl(String(nextRaw), apiBaseUrl); } } catch (_errV605) { recordHandledCatchV605(_errV605); }
                     return null; }, onProgressSec: (cur, dur) => { setCurrentSec(cur); if (dur > 0 && cur / dur >= 0.8 && !s1.videoCompleted) {
                       void handleMarkVideoCompletedManualOrAuto(Math.round((cur / dur) * 100), cur); } }, })}
               </View>) : (<View style={styles.videoFallbackBox}>

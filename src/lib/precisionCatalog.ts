@@ -1,3 +1,4 @@
+import { recordHandledCatchV605 } from "./runtimeSafetyV605";
 export type GradeCode = '10' | '11' | '12'; export type ExamKindCode = 'GK1' | 'HK1' | 'GK2' | 'HK2';
 type ChapterEntry = { name: string; lessons: { n: number; title: string }[] }; export const SGK_CHAPTERS: Record<GradeCode, Record<number, ChapterEntry>> = {
   '10': { 1: { name: 'Mệnh đề và tập hợp', lessons: [{ n: 1, title: 'Mệnh đề' }, { n: 2, title: 'Tập hợp và các phép toán trên tập hợp' },], }, 2: {
@@ -56,7 +57,7 @@ export function getVietnamTodayParts(now: Date = new Date()): { year: number; mo
     if (y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
       return { year: y, month: m, day: d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
     }
-  } catch { }
+  } catch (_errV605) { recordHandledCatchV605(_errV605); }
   const vn = new Date(now.getTime() + 7 * 3600_000);
   const y = vn.getUTCFullYear();
   const m = vn.getUTCMonth() + 1;

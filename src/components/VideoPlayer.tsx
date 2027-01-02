@@ -1,3 +1,4 @@
+import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { useVideoPlayer, VideoView } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'; import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview'; import { resolveMediaUrl } from '../lib/api'; import { enterVideoFullscreenOrientation,
@@ -23,12 +24,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
   useEffect(() => { refreshedRef.current = false; playedRef.current = false;
     resumeAtRef.current = typeof resumeSec === 'number' && resumeSec > 0 ? resumeSec : 0; }, [resolved, resumeSec]);
   const player = useVideoPlayer(source, (p) => { p.timeUpdateEventInterval = 1; p.preservesPitch = true; p.playbackRate = speed; }); useEffect(() => { try {
-      player.preservesPitch = true; player.playbackRate = speed; } catch { } }, [player, speed]); useEffect(() => {
-    if (typeof seekToSec === 'number' && Number.isFinite(seekToSec) && seekToSec >= 0) { try { player.currentTime = seekToSec; } catch { } }
-  }, [player, seekToSec]); useImperativeHandle(ref, () => ({ pauseAndGetTime: () => { try { player.pause(); } catch { }
+      player.preservesPitch = true; player.playbackRate = speed; } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [player, speed]); useEffect(() => {
+    if (typeof seekToSec === 'number' && Number.isFinite(seekToSec) && seekToSec >= 0) { try { player.currentTime = seekToSec; } catch (_errV605) { recordHandledCatchV605(_errV605); } }
+  }, [player, seekToSec]); useImperativeHandle(ref, () => ({ pauseAndGetTime: () => { try { player.pause(); } catch (_errV605) { recordHandledCatchV605(_errV605); }
         return Math.max(0, Math.floor(player.currentTime || 0)); }, getCurrentTime: () => Math.max(0, Math.floor(player.currentTime || 0)), }), [player],);
   useEffect(() => { if (!source) return; const statusSub = player.addListener('statusChange', ({ status, error }) => { if (status === 'readyToPlay') {
-        setLoadError(false); try { player.preservesPitch = true; player.playbackRate = speed; } catch { }
+        setLoadError(false); try { player.preservesPitch = true; player.playbackRate = speed; } catch (_errV605) { recordHandledCatchV605(_errV605); }
         if (resumeAtRef.current > 0) { player.currentTime = resumeAtRef.current; resumeAtRef.current = 0; player.play(); } }
       if (status === 'error' && error) { if (!refreshedRef.current && onRefreshUrl) { refreshedRef.current = true;
           resumeAtRef.current = player.currentTime || 0; void onRefreshUrl() .then((fresh) => { const next = resolveMediaUrl(fresh); if (next) {
