@@ -1,13 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View, Platform } from 'react-native';
 import { formatInlineTexForNativeText } from './MobileInlineMathTitle'; import { StudentFeedbackButton } from './StudentFeedbackButton'; import {
   StudentPlusModal, studentPlusBadgeInfo, useStudentPlusStatus, } from './StudentPlusModal'; import TrangNguyenAvatar from './TrangNguyenAvatar'; import {
   ACCENT, Card, Chip, EmptyState, Field, LoadingState, PasswordField, PrimaryButton, Screen, SectionTitle, errorMessage, } from './ui'; import {
   deleteStudentAccount, getPushSettings, getStudentDashboardBySession, getWorkspace, isSessionExpiredError, listMyClasses, listMyEnrollments,
   redeemActivationCode, setStudentLearningMode, setStudentPassword, updatePushSettings, type PushSettings, type StudentLearningMode, } from '../lib/api';
-import { useAuth } from '../lib/auth'; import { formatGradeLabel } from '../lib/formatters'; import { fmtShortVnDate } from '../lib/precisionCatalog';
+import { useAuth } from '../lib/auth'; import { formatGradeLabel } from '../lib/formatters'; import { fmtShortVnDate, getVietnamTodayParts, predictSchoolUpcomingExam, type GradeCode } from '../lib/precisionCatalog';
 import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function StudentAccountScreen() { const { token, student, logout, syncStudent } = useAuth();
   const queryClient = useQueryClient(); const [plusOpen, setPlusOpen] = useState(false); const plusStatus = useStudentPlusStatus(Boolean(token));
+  const [appearanceMode, setAppearanceMode] = useState<'light' | 'dark'>('light');
+  useEffect(() => { void AsyncStorage.getItem('ht_mobile_theme_mode_v602').then((v) => { if (v === 'dark' || v === 'light') setAppearanceMode(v); }).catch(() => undefined); }, []);
+  const toggleAppearance = (mode: 'light' | 'dark') => { setAppearanceMode(mode); void AsyncStorage.setItem('ht_mobile_theme_mode_v602', mode).catch(() => undefined); };
   const plusBadge = studentPlusBadgeInfo(plusStatus.data); const dashboard = useQuery({ queryKey: queryKeys.dashboard(student?.id),
     queryFn: ({ signal }) => getStudentDashboardBySession(token as string, signal), enabled: Boolean(token), ...QUERY_PRESETS.progress, });
   const myClasses = useQuery({ queryKey: queryKeys.myClasses(student?.id), queryFn: ({ signal }) => listMyClasses(token as string, signal),
@@ -16,7 +20,7 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
     queryFn: ({ signal }) => listMyEnrollments(token as string, signal), enabled: Boolean(token), ...QUERY_PRESETS.progress, }); const pushSettings = useQuery({
     queryKey: queryKeys.pushSettings(student?.id), queryFn: ({ signal }) => getPushSettings(token as string, signal), enabled: Boolean(token),
     ...QUERY_PRESETS.progress, }); const info = dashboard.data?.student ?? student; const classes = myClasses.data?.classes ?? [];
-  const hasClass = classes.length > 0 || Boolean(info?.className); const showJoinClass = !hasClass && !myClasses.isPending;
+  const showJoinClass = !myClasses.isPending;
   const enrolledIds = new Set(enrollments.data?.courseIds ?? []); const redeemableCourses = (workspace.data?.courses ?? []).filter(
     (course) => course.status === 'published' && !enrolledIds.has(course.id),); const switchMode = useMutation({ mutationFn: (mode: StudentLearningMode) =>
       setStudentLearningMode({ sessionToken: token as string, mode }), retry: false, onSuccess: async (res) => {
@@ -30,12 +34,13 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
       setRedeemMessage(`Đã mở khóa học "${data.courseTitle}".`); setRedeemCode('');
       void queryClient.invalidateQueries({ queryKey: queryKeys.enrollments(student?.id) }); void queryClient.invalidateQueries({
         queryKey: queryKeys.course(student?.id, courseId), }); void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) }); },
-    onError: (err) => setRedeemMessage(errorMessage(err)), }); const [newPassword, setNewPassword] = useState('');
+    onError: (err) => setRedeemMessage(errorMessage(err)), }); const [currentPassword, setCurrentPassword] = useState(''); const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState(''); const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
-  const changePassword = useMutation({ mutationFn: () => setStudentPassword(token as string, newPassword), retry: false, onSuccess: () => {
-      setPasswordMessage('Đã lưu mật khẩu mới.'); setNewPassword(''); setConfirmPassword(''); if (student) syncStudent({ ...student, hasPassword: true });
+  const changePassword = useMutation({ mutationFn: () => setStudentPassword(token as string, newPassword, info?.hasPassword ? currentPassword : undefined), retry: false, onSuccess: () => {
+      setPasswordMessage('Đã lưu mật khẩu mới.'); setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); if (student) syncStudent({ ...student, hasPassword: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(student?.id) }); }, onError: (err) => setPasswordMessage(errorMessage(err)), });
-  const onChangePassword = () => { if (newPassword.length < 6) { setPasswordMessage('Mật khẩu cần ít nhất 6 ký tự.'); return; }
+  const onChangePassword = () => { if (info?.hasPassword && !currentPassword) { setPasswordMessage('Hãy nhập mật khẩu hiện tại.'); return; }
+    if (newPassword.length < 6) { setPasswordMessage('Mật khẩu cần ít nhất 6 ký tự.'); return; }
     if (newPassword !== confirmPassword) { setPasswordMessage('Hai mật khẩu chưa khớp nhau.'); return; }
     setPasswordMessage(null); changePassword.mutate(); }; const [reminderTimeOverride, setReminderTimeOverride] = useState<string | null>(null);
   const reminderTime = reminderTimeOverride ?? pushSettings.data?.reminderTime ?? ''; const [pushMessage, setPushMessage] = useState<string | null>(null);
@@ -94,10 +99,17 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
               ? `Mục tiêu: ${String(dashboard.data.profile.targetMathScore).replace('.', ',')}đ`
               : null,] .filter(Boolean) .join(' · ')}
         </Text>
-        {dashboard.data?.profile.upcomingExamDate ? (<Text style={styles.meta}>
-            Kỳ thi tới: {dashboard.data.profile.upcomingExamKind || 'Định kỳ'} ·{' '}
-            {fmtShortVnDate(dashboard.data.profile.upcomingExamDate)}
-          </Text>) : null}
+        {(() => {
+          const prof = dashboard.data?.profile;
+          const todayIso = getVietnamTodayParts().iso;
+          const rawDate = prof?.upcomingExamDate?.trim() || '';
+          const rawGrade = (prof?.grade === '10' || prof?.grade === '11' || prof?.grade === '12' ? prof.grade : '12') as GradeCode;
+          if (rawDate && rawDate >= todayIso) {
+            return (<Text style={styles.meta}>Kỳ thi tới: {prof?.upcomingExamKind || 'Định kỳ'} · {fmtShortVnDate(rawDate)}</Text>);
+          }
+          const predicted = predictSchoolUpcomingExam(rawGrade, dashboard.data?.student?.schoolName ?? '');
+          return (<Text style={styles.meta}>Kỳ thi tới: {predicted.examKind} ({predicted.label}) · Dự kiến {fmtShortVnDate(predicted.examDate)}</Text>);
+        })()}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           <Chip
             label="Luyện đề thuần"
@@ -122,7 +134,7 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
               {[formatGradeLabel(item.grade), item.teacherName, item.status === 'approved' ? 'Đã vào lớp' : 'Chờ duyệt',] .filter(Boolean) .join(' · ')}
             </Text>
           </Card>)))}
-      {showJoinClass ? (<PrimaryButton title="Vào lớp bằng mã" onPress={() => router.push('/(app)/join-class')} />) : null}
+      {showJoinClass ? (<PrimaryButton title={classes.length > 0 ? 'Vào thêm lớp bằng mã' : 'Vào lớp bằng mã'} onPress={() => router.push('/(app)/join-class')} />) : null}
       <SectionTitle>Nhập mã kích hoạt</SectionTitle>
       <Card>
         <Text style={styles.meta}>Chọn khóa học rồi nhập mã giáo viên đã cấp.</Text>
@@ -130,7 +142,7 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
           <View style={styles.chips}>
             {redeemableCourses.map((course) => (<Chip
                 key={course.id}
-                label={course.title}
+                label={typeof course.title === 'string' ? formatInlineTexForNativeText(course.title) : course.title}
                 active={redeemCourseId === course.id}
                 onPress={() => { setRedeemCourseId(course.id); setRedeemMessage(null); }}
               />))}
@@ -154,6 +166,16 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
       </Card>
       <SectionTitle>{info?.hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</SectionTitle>
       <Card>
+        {info?.hasPassword ? (<PasswordField
+          label="Mật khẩu hiện tại"
+          placeholder="Nhập mật khẩu đang dùng"
+          required
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={currentPassword}
+          onChangeText={setCurrentPassword}
+          editable={!changePassword.isPending}
+        />) : null}
         <PasswordField
           label="Mật khẩu mới"
           placeholder="Ít nhất 6 ký tự"
@@ -228,6 +250,14 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
             />
           </>)}
       </Card>
+      <SectionTitle>Giao diện hiển thị</SectionTitle>
+      <Card>
+        <Text style={styles.meta}>Chọn tông màu sáng hoặc dịu mắt khi ôn bài buổi tối.</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+          <Chip label="☀️ Giao diện Sáng" active={appearanceMode === 'light'} onPress={() => toggleAppearance('light')} />
+          <Chip label="🌙 Dịu mắt ban đêm" active={appearanceMode === 'dark'} onPress={() => toggleAppearance('dark')} />
+        </View>
+      </Card>
       <StudentFeedbackButton
         targetKind="app"
         defaultCategory="feature_idea"
@@ -279,6 +309,9 @@ import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys'; export function Stu
             <Text style={styles.meta}>Hủy</Text>
           </Pressable>
         </Card>) : null}
+      <Text style={{ textAlign: 'center', fontSize: 12, color: '#7a877d', marginTop: 4 }}>
+        Học Gì Học Đi Mobile v6.0.3 · Chuẩn GDPT 2018 &amp; Tuyển sinh 2027
+      </Text>
       <View style={styles.bottomPad} />
       <StudentPlusModal visible={plusOpen} onClose={() => setPlusOpen(false)} />
     </Screen>); }

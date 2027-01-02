@@ -37,8 +37,8 @@ export function MobileCourseDiagnosticModalV5({ visible, courseId, courseTitle, 
   const [submitting, setSubmitting] = useState(false); const [attempt, setAttempt] = useState<any | null>(null);
   const [answers, setAnswers] = useState<Record<string, any>>({}); const [activeIdx, setActiveIdx] = useState(0);
   const [syncEmail, setSyncEmail] = useState(defaultEmail); const [resultData, setResultData] = useState<any | null>(null);
-  const [remainingSec, setRemainingSec] = useState(22 * 60); const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => {
-    if (!visible || !courseId) return; let alive = true; setLoading(true); setResultData(null); setActiveIdx(0); callMobileClassroomV5Api('diagnostic/start', {
+  const [remainingSec, setRemainingSec] = useState(22 * 60); const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null); const autoSubmittedRef = useRef(false); useEffect(() => {
+    if (!visible || !courseId) return; let alive = true; autoSubmittedRef.current = false; setLoading(true); setResultData(null); setActiveIdx(0); callMobileClassroomV5Api('diagnostic/start', {
       method: 'POST', sessionToken, accessCode, apiBaseUrl, body: { courseId, mode, email: syncEmail.trim() || undefined, }, }) .then((res) => {
         if (!alive) return; setAttempt(res); setAnswers(res?.draftAnswers && typeof res.draftAnswers === 'object' ? res.draftAnswers : {});
         setRemainingSec(Number(res?.durationMinutes ?? (mode === 'mini6' ? 9 : 22)) * 60); }) .catch((err: any) => {
@@ -57,7 +57,14 @@ export function MobileCourseDiagnosticModalV5({ visible, courseId, courseTitle, 
   const handleSubmit = async () => { if (!attempt?.attemptId || submitting) return; setSubmitting(true); try {
       const res = await callMobileClassroomV5Api('diagnostic/submit', { method: 'POST', sessionToken, accessCode, apiBaseUrl, body: {
           attemptId: attempt.attemptId, answers, email: syncEmail.trim() || undefined, }, }); setResultData(res); } catch (err: any) {
-      Alert.alert('Chưa nộp được bài', err?.message || 'Vui lòng kiểm tra kết nối.'); } finally { setSubmitting(false); } }; return (
+      Alert.alert('Chưa nộp được bài', err?.message || 'Vui lòng kiểm tra kết nối.'); } finally { setSubmitting(false); } };
+  useEffect(() => {
+    if (visible && attempt?.attemptId && !loading && !resultData && !submitting && remainingSec === 0 && !autoSubmittedRef.current) {
+      autoSubmittedRef.current = true;
+      void handleSubmit();
+    }
+  }, [visible, attempt?.attemptId, loading, resultData, submitting, remainingSec]);
+  return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.modalRoot}

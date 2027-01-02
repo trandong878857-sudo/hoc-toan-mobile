@@ -4,7 +4,7 @@ import { KATEX_CSS, KATEX_JS } from '../lib/katexBundle'; import { ACCENT } from
 const WebView = RNWebView as React.ComponentType<Record<string, unknown>>; export type MathSection = { id: string; tex: string; options?: string[];
   selectedIndex?: number | null; correctIndex?: number | null; explanationTex?: string; badge?: string; }; type Props = { tex?: string;
   sections?: MathSection[]; onSelectOption?: (sectionId: string, optionIndex: number) => void; autoHeight?: boolean; style?: ViewStyle; };
-const TIKZ_RE = /@@TIKZ@@([\s\S]*?)@@\/TIKZ@@|\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g; const tikzCache = new Map<string, string | null>();
+const TIKZ_RE = /@@TIKZ@@([\s\S]*?)@@(?:END_TIKZ|\/TIKZ)@@|\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g; const tikzCache = new Map<string, string | null>();
 const tikzInFlight = new Map<string, Promise<string | null>>(); async function fetchTikz(code: string): Promise<string | null> {
   if (tikzCache.has(code)) return tikzCache.get(code) ?? null; const existing = tikzInFlight.get(code); if (existing) return existing;
   const run = (async () => { let sawDefinitiveResponse = false; for (const wait of [0, 4000, 8000]) { if (wait) await new Promise((r) => setTimeout(r, wait));
@@ -19,6 +19,9 @@ function extractTikz(tex: string, codes: string[]): string { return tex.replace(
 const VI_DIACRITIC_RE = /[\u00C0-\u024F\u1E00-\u1EFF]/; const FORMULA_MATH_FUNCS = new Set([
   'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'max', 'min', 'mod', 'exp', 'det',]); const ESCAPED_NL_RE =
   /(^|[^\\])\\n(?!(?:eq|e|eg|ewline|i|otin|ot|u|abla|atural|exists|geq(?:slant)?|gtr|leq(?:slant)?|less|mid|parallel|prec(?:eq)?|shortmid|shortparallel|sim|subseteqq?|succ(?:eq)?|supseteqq?|triangleleft(?:eq)?|triangleright(?:eq)?|vdash|vDash|Vdash|VDash|leftarrow|rightarrow|leftrightarrow|Leftarrow|Rightarrow|Leftrightarrow|ormalsize|oindent|onumber|otag|ewcommand|ewcount|ewdimen|ewlength|ewpage|ode|um|warrow|earrow|ull|umberwithin)(?![A-Za-z]))/g;
+export function stripLeadingOptionPrefix(raw: string): string {
+  return String(raw ?? '').replace(/^\s*(?:\*\*|\$|\\textbf\{)?\s*[A-Fa-f]\s*(?:\}|\*\*|\$)?\s*[.)]\s*(?:\*\*|\$)?\s*/, '');
+}
 export function normalizeEscapedNewlines(raw: string): string { let s = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\\r\\n/g, '\n'); let prev = '';
   while (s !== prev) { prev = s; s = s.replace(ESCAPED_NL_RE, '$1\n'); }
   return s; }
@@ -434,7 +437,8 @@ function render(payload){
         if(sec.correctIndex!=null&&idx===sec.correctIndex)cls+=' correct';
         else if(sec.selectedIndex===idx&&sec.correctIndex!=null)cls+=' wrong';
         else if(sec.selectedIndex===idx)cls+=' selected';
-        html+='<button class="'+cls+'" data-sec="'+esc(sec.id)+'" data-idx="'+idx+'"><span class="letter">'+LETTERS[idx]+'.</span><span>'+texHtml(opt,payload.tikzUrls)+'</span></button>';
+        var cleanOpt=String(opt||'').replace(/^\s*(?:\*\*|\$|\\textbf\{)?\s*[A-Fa-f]\s*(?:\}|\*\*|\$)?\s*[.)]\s*(?:\*\*|\$)?\s*/,'');
+        html+='<button class="'+cls+'" data-sec="'+esc(sec.id)+'" data-idx="'+idx+'"><span class="letter">'+LETTERS[idx]+'.</span><span>'+texHtml(cleanOpt,payload.tikzUrls)+'</span></button>';
       });
       html+='</div>';
     }
@@ -491,7 +495,7 @@ code.raw{background:#f3e9e9;border-radius:4px;padding:1px 4px;font-size:14px;wor
   const [height, setHeight] = useState(120); const [tikzUrls, setTikzUrls] = useState<(string | null | undefined)[]>([]);
   const { prepared, codes } = useMemo(() => { const list: string[] = []; const raw: MathSection[] = sections ?? [{ id: 'main', tex: tex ?? '' }];
     const preparedSections = raw.map((sec) => ({ ...sec, tex: extractTikz(normalizeEscapedNewlines(sec.tex), list),
-      options: sec.options?.map((o) => extractTikz(normalizeEscapedNewlines(o), list)), explanationTex: sec.explanationTex
+      options: sec.options?.map((o) => extractTikz(normalizeEscapedNewlines(stripLeadingOptionPrefix(o)), list)), explanationTex: sec.explanationTex
         ? extractTikz(normalizeEscapedNewlines(sec.explanationTex), list)
         : undefined, })); return { prepared: preparedSections, codes: list }; }, [tex, sections]); const [prevCodes, setPrevCodes] = useState<string[]>([]);
   if (prevCodes !== codes) { setPrevCodes(codes); setTikzUrls(codes.map((c) => (tikzCache.has(c) ? tikzCache.get(c) : undefined))); }

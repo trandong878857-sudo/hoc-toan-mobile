@@ -1,5 +1,6 @@
 import { MobileAdaptiveGrowthBannerV5, MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5"; import { useSmartKeyboardLiftScroll } from "./ui";
-import React, { useCallback, useEffect, useMemo, useState } from "react"; import { formatInlineTexForNativeText } from './MobileInlineMathTitle'; import {
+import React, { useCallback, useEffect, useMemo, useState } from "react"; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
+import { stripLeadingOptionPrefix } from './MathContent'; import {
   MobileFocusModeTopBarV4, MobileFormulaHandbookModalV4, MobileQuestionReportButtonV4, MobileScaffoldedEssayCardV4, } from './ClassroomV4MobileWidgets';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, Platform } from "react-native";
 export type LessonTier = "sgk" | "sbt"; export interface MobileLessonStudyApi { getLessonStudyRoom: (input: Record<string, any>) => Promise<any>;
@@ -12,7 +13,7 @@ export interface LessonStudyPlayerMobileProps { courseId: number; initialLessonI
     contextLabel: string; promptText: string; }) => void; onBack?: () => void; freeTrialFirstLesson?: boolean; }
 function createFallbackMobileApi(baseUrl = "https://hocgihocdi.online"): MobileLessonStudyApi {
   const rpc = async (action: string, input: Record<string, any>) => { const cleanBase = baseUrl.replace(/\/+$/, "");
-    const res = await fetch(`${cleanBase}/actions`, { method: "POST", headers: { "Content-Type": "application/json" },
+    const res = await fetch(`${cleanBase}/actions`, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ action, args: input }), }); const json = await res.json().catch(() => ({})); if (!res.ok || json?.error) {
       throw new Error(json?.error?.message || json?.error || `Lỗi kết nối (${res.status})`); }
     return json?.data !== undefined ? json.data : json; }; return { getLessonStudyRoom: (input) => rpc("getLessonStudyRoom", input),
@@ -58,7 +59,11 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
         !autoPromptedCoursesV5Ref.current.has(effCid)) { autoPromptedCoursesV5Ref.current.add(effCid); setDiagModeV5("full"); setDiagOpenV5(true); }
       if (data?.lessonMeta?.lessonId) { setActiveLessonId(Number(data.lessonMeta.lessonId)); }
       setCurrentSec(Number(data?.step1Lecture?.resumeSec ?? 0)); const initQc: Record<string, number> = {};
-      for (const c of data?.step2QuickCheck?.cards ?? []) { if (typeof c.selectedIndex === "number" && c.selectedIndex >= 0) { initQc[c.id] = c.selectedIndex; }
+      const canRestorePersonalQc = Boolean(sessionToken || accessCode) && !freeTrialFirstLesson && Boolean(data?.step2QuickCheck?.attempted);
+      if (canRestorePersonalQc) {
+        for (const c of data?.step2QuickCheck?.cards ?? []) {
+          if (typeof c.selectedIndex === "number" && c.selectedIndex >= 0) { initQc[c.id] = c.selectedIndex; }
+        }
       }
       setQcSelections(initQc); setQcResult(null); const firstQ = data?.step3Exercises?.items?.[0];
       setActiveQuestionId(firstQ ? Number(firstQ.questionId) : null); setSelectedRelatedVideoUrl(null); setOpenSolutionVideoForId(null);
@@ -147,7 +152,7 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
                   <View style={styles.letterCircle}>
                     <Text style={styles.letterText}>{letter}</Text>
                   </View>
-                  <View style={{ flex: 1 }}>{MathBlock(opt)}</View>
+                  <View style={{ flex: 1, minWidth: 0 }}>{MathBlock(stripLeadingOptionPrefix(opt))}</View>
                 </Pressable>); })}
           </View>)}
         {qType === "true_false" && (<View style={{ gap: 8 }}>
@@ -359,31 +364,28 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
       />
       { }
       { }
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.stepBarScroll}
-        contentContainerStyle={styles.stepBarContent}
-      >
-        {([{ step: 1, title: "1. Video Lý thuyết", done: Boolean(s1?.videoCompleted) }, { step: 2, title: "2. Khảo Lý thuyết", done: Boolean(s2?.passed) }, {
-              step: 3, title: `3. Bài tập (${s3?.solvedCount ?? 0}/${s3?.totalCount ?? 0})`, done: Number(s3?.totalCount ?? 0) > 0 &&
-                Number(s3?.solvedCount ?? 0) >= Math.ceil(Number(s3.totalCount) * 0.7), }, { step: 4, title: "4. Qua bài", done: effectiveLessonCompleted },
-          ] as const).map((st, idx) => (<React.Fragment key={st.step}>
-            {idx > 0 ? (<Text style={{ color: "#64748B", fontWeight: "900", fontSize: 13 }}>→</Text>) : null}
-            <Pressable
-              style={[styles.stepChip, activeStep === st.step && styles.stepChipActive,]}
-              onPress={() => setActiveStep(st.step)}
-            >
-              <Text
-                numberOfLines={1}
-                style={[styles.stepChipText, activeStep === st.step && styles.whiteText,]}
-              >
-                {st.done ? "✓ " : ""}
-                {st.title}
-              </Text>
-            </Pressable>
-          </React.Fragment>))}
-      </ScrollView>
+      <View style={styles.connectedStepGrid}>
+        {([
+          { step: 1, shortLabel: "Video", done: Boolean(s1?.videoCompleted) },
+          { step: 2, shortLabel: "Khảo LT", done: Boolean(s2?.passed) },
+          { step: 3, shortLabel: `Bài tập (${s3?.solvedCount ?? 0}/${s3?.totalCount ?? 0})`, done: Number(s3?.totalCount ?? 0) > 0 && Number(s3?.solvedCount ?? 0) >= Math.ceil(Number(s3.totalCount) * 0.7) },
+          { step: 4, shortLabel: "Qua bài", done: effectiveLessonCompleted },
+        ] as const).map((st) => {
+          const isActive = activeStep === st.step;
+          return (<Pressable
+            key={st.step}
+            style={[styles.connectedStepBtn, isActive && styles.stepChipActive, st.done && !isActive && styles.connectedStepDone]}
+            onPress={() => setActiveStep(st.step)}
+          >
+            <View style={[styles.connectedStepCircle, isActive && { backgroundColor: 'rgba(255,255,255,0.24)' }, st.done && !isActive && { backgroundColor: '#059669' }]}>
+              <Text style={[styles.connectedStepNum, (isActive || st.done) && styles.whiteText]}>{st.done ? '✓' : st.step}</Text>
+            </View>
+            <Text numberOfLines={1} style={[styles.connectedStepText, isActive && styles.whiteText, st.done && !isActive && { color: '#065F46' }]}>
+              {st.shortLabel}
+            </Text>
+          </Pressable>);
+        })}
+      </View>
       { }
       {activeStep === 1 && (<View style={styles.card}>
           {(selectedRelatedVideoUrl || s1?.videoUrl) ? (renderVideoPlayer ? (<View style={styles.videoBox}>
@@ -440,14 +442,10 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
               (matchedRel?.sceneTimeline?.length ? matchedRel.sceneTimeline : null) ?? (s1?.sceneTimeline ?? []); if (!activeScenes.length) return null;
             return (<View style={{ gap: 6 }}>
                 <Text style={styles.boldText}>🎬 Mốc phân cảnh bài giảng ({activeScenes.length} phần):</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalRowContent}
-                >
+                <View style={styles.rowWrap}>
                   {activeScenes.map((sc: any) => (<Pressable
                     key={sc.scene}
-                    style={[styles.smallBtn, { flexShrink: 0 }, currentSec >= sc.startSec && currentSec < sc.endSec && styles.brandActiveBtn,]}
+                    style={[styles.smallBtn, { flexShrink: 1, maxWidth: '100%' }, currentSec >= sc.startSec && currentSec < sc.endSec && styles.brandActiveBtn,]}
                     onPress={() => { setSeekToSec(Number(sc.startSec)); setCurrentSec(Number(sc.startSec)); }}
                   >
                     <Text
@@ -457,7 +455,7 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
                       {formatClock(sc.startSec)} · {sc.label}
                     </Text>
                     </Pressable>))}
-                </ScrollView>
+                </View>
               </View>); })()}
           <Pressable
             style={styles.hintBox}
@@ -521,7 +519,7 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
                             {String.fromCharCode(65 + oIdx)}
                           </Text>
                         </View>
-                        <View style={{ flex: 1 }}>{MathBlock(opt)}</View>
+                        <View style={{ flex: 1, minWidth: 0 }}>{MathBlock(stripLeadingOptionPrefix(opt))}</View>
                       </Pressable>); })}
                 </View>
                 {resItem ? (<View style={resItem.correct ? styles.okBox : styles.errBox}>
@@ -814,6 +812,12 @@ const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: "#F8FA
     paddingLeft: 2, paddingRight: 20, }, stepChip: { flexShrink: 0, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 12,
     paddingHorizontal: 11, paddingVertical: 8, }, stepChipActive: { backgroundColor: "#0B6B4F", borderColor: "#0B6B4F" },
   stepChipText: { color: "#0F172A", fontWeight: "700", fontSize: 12.5 },
+  connectedStepGrid: { flexDirection: "row", alignItems: "stretch", gap: 6, width: "100%", backgroundColor: "#FFFFFF", padding: 5, borderRadius: 14, borderWidth: 1, borderColor: "#E2E8F0" },
+  connectedStepBtn: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 5, borderRadius: 10, backgroundColor: "#F8FAFC", borderWidth: 1, borderColor: "transparent" },
+  connectedStepDone: { backgroundColor: "#ECFDF5", borderColor: "#A7F3D0" },
+  connectedStepCircle: { width: 19, height: 19, borderRadius: 10, backgroundColor: "#E2E8F0", alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  connectedStepNum: { fontSize: 11, fontWeight: "900", color: "#0F172A" },
+  connectedStepText: { fontSize: 11.5, fontWeight: "800", color: "#0F172A", flexShrink: 1 },
   videoBox: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#0F172A", borderRadius: 14, overflow: "hidden" }, videoFallbackBox: { width: "100%",
     aspectRatio: 16 / 9, backgroundColor: "#0F172A", borderRadius: 14, padding: 16, alignItems: "center", justifyContent: "center", gap: 12, }, optionRow: {
     flexDirection: "row", alignItems: "center", gap: 10, padding: 11, borderRadius: 12, borderWidth: 1.5, borderColor: "#E2E8F0", backgroundColor: "#FFFFFF", },

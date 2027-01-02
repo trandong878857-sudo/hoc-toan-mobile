@@ -86,7 +86,7 @@ const BIN_TO_VIETQR_BANK_V38: Record<string, string> = { '970422': 'MBBank', '97
     const len = Number.parseInt(raw.slice(idx + 2, idx + 4), 10); if (!Number.isFinite(len) || len < 0 || idx + 4 + len > raw.length) break;
     out[tag] = raw.slice(idx + 4, idx + 4 + len); idx += 4 + len; }
   return out; }
-export function deriveOfficialCompactVietQrUrlsV38(payload: string | null | undefined, explicitImageUrl?: string | null,): string[] { const urls: string[] = [];
+export function deriveOfficialCompactVietQrUrlsV38(payload: string | null | undefined, explicitImageUrl?: string | null,): string[] { if (MOBILE_HIDE_COMMERCE) return []; const urls: string[] = [];
   if (explicitImageUrl && explicitImageUrl.trim()) { urls.push(explicitImageUrl.trim().replace(/template=qronly\b/g, 'template=compact')); }
   const cleanPayload = (payload ?? '').trim(); if (cleanPayload.startsWith('000201') && cleanPayload.includes('A000000727')) {
     const top = parseEmvTlvMapV38(cleanPayload); const t38 = top['38'] ? parseEmvTlvMapV38(top['38']) : {};

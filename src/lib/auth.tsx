@@ -4,7 +4,7 @@ import { Dimensions, Platform } from 'react-native'; import { ApiError, getStude
   isHostSealedWaitingKeysError, isSessionExpiredError, logStudentLogin, loginStudentWithPassword, registerSessionExpiredHandler, registerStudent,
   setOwnerCookieToken, staffLoginWithPassword, staffLogout, staffVerifyLoginCode, studentLogout, verifyEmailLoginCode, type LoginMethod, type StudentSummary,
   type TeacherCreds, type TeacherSummary, } from './api'; import { clearSession, clearTeacherSession, loadSession, loadTeacherSession, saveSession,
-  saveTeacherSession, type SavedTeacherSession, } from './session'; export type TeacherAuth = { kind: 'teacher' | 'owner'; token: string;
+  saveTeacherSession, type SavedTeacherSession, } from './session'; import { resetMobileFilterSingletons } from './todaySyncApi'; export type TeacherAuth = { kind: 'teacher' | 'owner'; token: string;
   teacher: TeacherSummary | null; creds: TeacherCreds; }; type AuthState = { loading: boolean; role: 'student' | 'teacher' | null;
   teacherAuth: TeacherAuth | null; loginTeacherWithPassword: (email: string, password: string) => Promise<void>;
   loginTeacherWithCode: (email: string, code: string) => Promise<void>; syncTeacher: (next: TeacherSummary) => void; logoutTeacher: () => Promise<void>;
@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
   const applyToken = useCallback((next: string | null) => { tokenRef.current = next; setToken(next); }, []);
   const applyTeacherSession = useCallback((next: SavedTeacherSession | null) => { teacherSessionRef.current = next; setTeacherSession(next); }, []);
   const forceClearExpiredSession = useCallback(async () => { if (expiringRef.current) return; expiringRef.current = true; try { applyToken(null);
-      setStudent(null); applyTeacherSession(null); setOwnerCookieToken(null); queryClient.clear(); await Promise.all([clearSession().catch(() => undefined),
+      setStudent(null); applyTeacherSession(null); setOwnerCookieToken(null); resetMobileFilterSingletons(); queryClient.clear(); await Promise.all([clearSession().catch(() => undefined),
         clearTeacherSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { } } finally {
       expiringRef.current = false; } }, [applyToken, applyTeacherSession, queryClient]); useEffect(() => { registerSessionExpiredHandler(() => {
       if (tokenRef.current || teacherSessionRef.current) { void forceClearExpiredSession(); } }); return () => { registerSessionExpiredHandler(null); };
@@ -51,9 +51,10 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
           await clearStaleAsyncStorageAuth(); queryClient.clear(); applyToken(null); setStudent(null); } else { applyToken(saved.token);
           setStudent(saved.student); } } finally { setLoading(false); } })(); }, [applyToken, applyTeacherSession, forceClearExpiredSession, queryClient]);
   const adoptSession = useCallback(async (nextToken: string, nextStudent: StudentSummary, method?: LoginMethod) => {
-      await clearTeacherSession().catch(() => undefined); setOwnerCookieToken(null); applyTeacherSession(null); await saveSession(nextToken, nextStudent);
-      applyToken(nextToken); setStudent(nextStudent); if (method) { void logStudentLogin(nextToken, method, deviceInfo()).catch(() => undefined); } },
-    [applyToken, applyTeacherSession],); const syncStudent = useCallback((next: StudentSummary) => { const currentToken = tokenRef.current;
+      await clearTeacherSession().catch(() => undefined); setOwnerCookieToken(null); applyTeacherSession(null); resetMobileFilterSingletons(); queryClient.clear();
+      await saveSession(nextToken, nextStudent); applyToken(nextToken); setStudent(nextStudent);
+      if (method) { void logStudentLogin(nextToken, method, deviceInfo()).catch(() => undefined); } },
+    [applyToken, applyTeacherSession, queryClient],); const syncStudent = useCallback((next: StudentSummary) => { const currentToken = tokenRef.current;
       if (!currentToken) return; setStudent((prev) => { if (prev && prev.id === next.id && prev.name === next.name && prev.className === next.className &&
           prev.email === next.email && prev.hasPassword === next.hasPassword && prev.grade === next.grade && prev.province === next.province &&
           prev.schoolName === next.schoolName) { return prev; }
@@ -66,11 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
       const res = await registerStudent(input); const mergedStudent: StudentSummary = { ...res.student, grade: res.student.grade || input.grade,
         province: res.student.province || input.province?.trim() || '', schoolName: res.student.schoolName || input.schoolName?.trim() || '', };
       await adoptSession(res.sessionToken, mergedStudent, 'password'); try { router.replace('/(app)/onboarding'); } catch { } }, [adoptSession],);
-  const logout = useCallback(async () => { const currentToken = tokenRef.current; applyToken(null); setStudent(null); queryClient.clear(); await Promise.all([
-      clearSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { }
-    if (currentToken) { void studentLogout(currentToken).catch(() => undefined); } }, [queryClient, applyToken]);
+  const logout = useCallback(async () => { const currentToken = tokenRef.current;
+    if (currentToken) { await withSessionTimeout(studentLogout(currentToken).catch(() => undefined), 2500); }
+    applyToken(null); setStudent(null); resetMobileFilterSingletons(); queryClient.clear(); await Promise.all([
+      clearSession().catch(() => undefined), clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { } }, [queryClient, applyToken]);
   const adoptTeacherSession = useCallback(async (session: SavedTeacherSession) => { await clearSession().catch(() => undefined); applyToken(null);
-    setStudent(null); queryClient.clear(); await saveTeacherSession(session); setOwnerCookieToken(session.kind === 'owner' ? session.token : null);
+    setStudent(null); resetMobileFilterSingletons(); queryClient.clear(); await saveTeacherSession(session); setOwnerCookieToken(session.kind === 'owner' ? session.token : null);
     applyTeacherSession(session); }, [applyToken, applyTeacherSession, queryClient]); const loginTeacherWithPasswordCb = useCallback(
     async (email: string, password: string) => { const res = await staffLoginWithPassword(email.trim(), password); if (res.kind === 'owner') {
         await adoptTeacherSession({ kind: 'owner', token: res.token, teacher: null }); return; }
@@ -80,10 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) { const quer
   const syncTeacher = useCallback((next: TeacherSummary) => { setTeacherSession((prev) => { if (!prev || prev.kind !== 'teacher') return prev;
       const updated: SavedTeacherSession = { ...prev, teacher: next }; teacherSessionRef.current = updated;
       void saveTeacherSession(updated).catch(() => undefined); return updated; }); }, []); const logoutTeacher = useCallback(async () => {
-    const current = teacherSessionRef.current; applyTeacherSession(null); queryClient.clear(); await Promise.all([clearTeacherSession().catch(() => undefined),
-      clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { }
-    if (current?.kind === 'owner') { await staffLogout().catch(() => undefined); setOwnerCookieToken(null); } else if (current) {
-      void staffLogout(current.token).catch(() => undefined); } }, [applyTeacherSession, queryClient]); const teacherAuth = useMemo<TeacherAuth | null>(() => {
+    const current = teacherSessionRef.current;
+    if (current?.kind === 'owner') { await withSessionTimeout(staffLogout().catch(() => undefined), 2500); setOwnerCookieToken(null); } else if (current) {
+      await withSessionTimeout(staffLogout(current.token).catch(() => undefined), 2500); }
+    applyTeacherSession(null); resetMobileFilterSingletons(); queryClient.clear(); await Promise.all([clearTeacherSession().catch(() => undefined),
+      clearStaleAsyncStorageAuth(),]); try { router.replace('/login'); } catch { } }, [applyTeacherSession, queryClient]); const teacherAuth = useMemo<TeacherAuth | null>(() => {
     if (!teacherSession) return null; return { kind: teacherSession.kind, token: teacherSession.token, teacher: teacherSession.teacher,
       creds: teacherSession.kind === 'teacher' ? { teacherToken: teacherSession.token } : {}, }; }, [teacherSession]); const value = useMemo<AuthState>(
     () => ({ loading, role: teacherSession ? 'teacher' : token ? 'student' : null, teacherAuth, loginTeacherWithPassword: loginTeacherWithPasswordCb,

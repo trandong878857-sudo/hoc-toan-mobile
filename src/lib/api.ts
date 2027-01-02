@@ -108,8 +108,8 @@ export async function requestPasswordReset(email: string,): Promise<{ ok: boolea
 export async function resetPasswordWithCode(email: string, code: string, newPassword: string,): Promise<{ sessionToken: string;
   account: { kind: 'teacher' | 'student'; id: number; name: string; email: string | null }; }> {
   return callAction('resetPasswordWithCode', { email, code, newPassword, audience: 'student' }); }
-export async function setStudentPassword(sessionToken: string, newPassword: string,): Promise<{ ok: boolean }> {
-  return callAction('setStudentPassword', { sessionToken, newPassword }); }
+export async function setStudentPassword(sessionToken: string, newPassword: string, currentPassword?: string,): Promise<{ ok: boolean }> {
+  return callAction('setStudentPassword', { sessionToken, newPassword, ...(currentPassword ? { currentPassword } : {}) }); }
 export async function studentLogout(sessionToken: string): Promise<{ ok: boolean }> { return callAction<{ ok: boolean }>('studentLogout', { sessionToken }); }
 export async function deleteStudentAccount(sessionToken: string, currentPassword?: string,): Promise<{ ok: boolean }> {
   return callAction<{ ok: boolean }>('deleteStudentAccount', { sessionToken, currentPassword: currentPassword || undefined, }); }
@@ -124,7 +124,7 @@ export type MyClassItem = { courseId: number; title: string; grade: string; clas
   joinedAt: string; }; export async function listMyClasses(sessionToken: string, signal?: AbortSignal,): Promise<{ classes: MyClassItem[] }> {
   return callAction('listMyClasses', { sessionToken }, { retryOnNetworkError: true, signal }); }
 export type StudentGrade = '10' | '11' | '12'; export type StudentPurpose = 'midterm' | 'final' | 'exam' | 'reference';
-export type ExamInterest = 'tn' | 'vact' | 'dgnl' | 'hsca' | 'sat'; export type StudentProfile = { grade: string; latestMathScore: number | null;
+export type ExamInterest = 'tn' | 'vact' | 'dgnl' | 'hsca' | 'vsat' | 'sat'; export type StudentProfile = { grade: string; latestMathScore: number | null;
   province: string; schoolName: string; purpose: string; examInterests: string[]; profileCompleted: boolean; recentMathScore?: number | null;
   recentMathScoreLabel?: string; academicTier?: string; academicTierLabel?: string; strongDomains?: string[]; weakDomains?: string[]; intakeCompleted?: boolean;
   intakeAiNote?: string; commitmentCompleted?: boolean; targetMathScore?: number | null; currentAlgebraCode?: string; currentGeometryCode?: string;
@@ -151,7 +151,7 @@ export type WorkspaceCourse = { id: number; title: string; grade: string; descri
   paymentInstructions: string; }; export async function getWorkspace(signal?: AbortSignal): Promise<WorkspaceResponse> {
   return callAction<WorkspaceResponse>('getWorkspace', {}, { retryOnNetworkError: true, signal }); }
 export type CourseLessonQuestion = { id: number; prompt: string; options: string[]; topic: string; position: number; }; export type CourseLesson = { id: number;
-  title: string; summary: string; durationMinutes: number; videoUrl: string | null; position: number; hasVideo: boolean; questions: CourseLessonQuestion[]; };
+  title: string; summary: string; durationMinutes: number; videoUrl: string | null; position: number; hasVideo: boolean; questionCount?: number; questions: CourseLessonQuestion[]; };
 export type CourseDetailResponse = { course: { id: number; title: string; grade: string; description: string; priceVnd: number; status: 'draft' | 'published';
   }; locked: boolean; enrolled: boolean; requiresActivation: boolean; paymentInstructions: string; bankConfigured: boolean; hasFourStepContent?: boolean;
   lessons: CourseLesson[]; quizAttempts: { lessonId: number; score: number; total: number; createdAt: string }[]; }; export async function getCourse(
@@ -191,15 +191,15 @@ export async function listPublicExamLibrary(signal?: AbortSignal,): Promise<Exam
     'listExamLibrary', { limit: 1000, offset: 0, includePastTerms: true }, { retryOnNetworkError: true, signal },); }
 export type ExamLibraryQuestion = { id: number; position: number; questionType: ExamQuestionType; level: number; promptTex: string; options: string[];
   answerTex: string; explanationTex: string; notes: string; section: string; sharedStemTex: string; bankQuestionId: number | null; };
-export type ExamLibraryItemResponse = { canManage: boolean; isOwner?: boolean; exam: { id: number; title: string; examType: string; school: string;
+export type ExamLibraryItemResponse = { canManage: boolean; isOwner?: boolean; locked?: boolean; examFlavor?: 'hsca' | 'dsat' | 'vact' | 'vsat' | null; totalQuestionCount?: number; requiredCourseId?: number | null; requiredCourseTitle?: string | null; freeSampleExamId?: number | null; exam: { id: number; title: string; examType: string; school: string;
     province: string; schoolYear: string; status: string; visibility?: 'public' | 'pending_public' | 'private'; shareCode: string | null; isFork: boolean;
     createdAt: string; updatedAt: string; } | null; subjects: string[]; questions: ExamLibraryQuestion[]; }; export async function getExamLibraryItem(
   id: number, sessionToken: string, signal?: AbortSignal,): Promise<ExamLibraryItemResponse> { return callAction<ExamLibraryItemResponse>('getExamLibraryItem',
     { id, sessionToken }, { retryOnNetworkError: true, signal },); }
 export async function getTikzImage(code: string, signal?: AbortSignal,): Promise<{ url: string | null }> {
   return callAction('getTikzImage', { code }, { retryOnNetworkError: true, signal }); }
-export async function getOrCreateSelfServiceExamLink(libraryExamId: number,): Promise<{ linkId: number; token: string }> {
-  return callAction('getOrCreateSelfServiceExamLink', { libraryExamId }); }
+export async function getOrCreateSelfServiceExamLink(libraryExamId: number, sessionToken?: string | null,): Promise<{ linkId: number; token: string }> {
+  return callAction('getOrCreateSelfServiceExamLink', { libraryExamId, ...(sessionToken ? buildStudentCreds(sessionToken) : {}) }); }
 export type MobileCasioVideoItem = { id: number; code: string; topic: string; badge: string; title: string; video580Url: string | null;
   video880Url: string | null; showOnStorefront?: boolean; sortOrder?: number; }; export type SolutionVideoListResponseV37 = { videos: SolutionVideo[];
   casioVideos?: MobileCasioVideoItem[]; totalVideoCount?: number; casioClipCount?: number; }; export type SolutionVideo = { id: number; title: string;
@@ -255,7 +255,7 @@ export async function setVideoMark(sessionToken: string, videoId: number, patch:
 export async function recordVideoProgress(sessionToken: string, videoId: number, completed = false,): Promise<{ ok: boolean; tasksCompleted: number }> {
   return callAction('recordVideoProgress', { sessionToken, videoId, completed }); }
 export type StudentTaskAssignment = { assignmentId: number; taskId: number; title: string; instructions: string;
-  kind: 'video' | 'exam' | 'lesson_quiz' | 'custom'; targetLabel: string; videoId: number | null; examId: number | null; lessonId: number | null;
+  kind: 'video' | 'exam' | 'lesson_quiz' | 'custom'; targetLabel: string; videoId: number | null; examId: number | null; shareToken?: string | null; lessonId: number | null;
   courseId: number | null; examPublished: boolean | null; dueOn: string | null; status: 'pending' | 'completed'; completedAt: string | null; createdAt: string;
 }; export type StudentMissionsResponse = { tasks: StudentTaskAssignment[]; videoProgress: { videoId: number; title: string; kind: string; track: string;
     lessonTitle: string | null; watchCount: number; completed: boolean; lastWatchedAt: string; }[]; loginCount: number; lastLoginAt: string | null;
@@ -339,7 +339,7 @@ export type StudentTodayHubResponse = { studentSummary: { grade: string; provinc
 ): Promise<StudentTodayHubResponse> { return callAction<StudentTodayHubResponse>('getStudentTodayHub', buildStudentCreds(input),
     { retryOnNetworkError: true, signal },); }
 export type StudentReviewHubResponse = { studentGrade: '10' | '11' | '12'; schoolName: string; province: string; upcomingTerm: 'GK1' | 'HK1' | 'GK2' | 'HK2';
-  pastSchoolExamsByTerm: { term: 'GK1' | 'HK1' | 'GK2' | 'HK2' | 'THPT' | 'VACT'; label: string; isUpcoming: boolean; exams: { libraryExamId: number;
+  pastSchoolExamsByTerm: { term: 'GK1' | 'HK1' | 'GK2' | 'HK2' | 'THPT' | 'VACT' | 'HSCA' | 'VSAT'; label: string; isUpcoming: boolean; exams: { libraryExamId: number;
       title: string; examType: string; school: string; province: string; schoolYear: string; questionCount: number; difficultyLabel: string;
       isMySchool: boolean; isMyProvince: boolean; }[]; }[]; chapters: { chapterNumber: number; title: string; lessonCodes: string[];
     masteryPercent: number | null; status: 'strong' | 'learning' | 'weak' | 'not_started'; formulas: { slug: string; knowledgeCode: string;
@@ -418,7 +418,7 @@ export async function markStepTutorUnderstood(input: { sessionToken?: string; ac
 }): Promise<{ ok: boolean; sessionId: number }> { const { sessionToken, accessCode, ...rest } = input;
   return callAction<{ ok: boolean; sessionId: number }>('markStepTutorUnderstood', { ...rest, ...buildStudentCreds({ sessionToken, accessCode }), }); }
 export type AttemptQuestion = { questionId: number; questionType: ExamQuestionType; level: number; promptTex: string; options: string[]; sharedStemTex: string;
-}; export type StartAttemptResult = { alreadySubmitted: boolean; attemptId: number | null; deadlineAt: number | null; questions: AttemptQuestion[];
+  section?: string; hscaComboChoices?: number[]; vsatMatching?: boolean; isVsatComputerInput?: boolean; }; export type StartAttemptResult = { alreadySubmitted: boolean; attemptId: number | null; deadlineAt: number | null; questions: AttemptQuestion[];
   savedAnswers: Record<string, string>; tabSwitchCount: number; resumed: boolean; guestToken: string | null; guestName: string | null;
   guestClass: string | null; }; export async function startExamAttempt(input: { token: string; sessionToken?: string; accessCode?: string; guestName?: string;
   guestClass?: string; guestToken?: string; password?: string; }): Promise<StartAttemptResult> { const { sessionToken, accessCode, ...rest } = input;
@@ -522,10 +522,11 @@ export async function getTeacherSession(teacherToken: string, signal?: AbortSign
 ): Promise<{ teacher: (TeacherSummary & { rejectReason: string }) | null }> {
   return callAction('getTeacherSession', { teacherToken }, { retryOnNetworkError: true, signal }); }
 export async function teacherLogout(teacherToken: string): Promise<{ ok: boolean }> { await staffLogout(teacherToken); return { ok: true }; }
-export async function setTeacherPassword(teacherToken: string | undefined, newPassword: string,): Promise<{ ok: boolean }> {
-  return callAction('setTeacherPassword', { teacherToken, newPassword }); }
+export async function setTeacherPassword(teacherToken: string | undefined, newPassword: string, currentPassword?: string,): Promise<{ ok: boolean }> {
+  return callAction('setTeacherPassword', { ...(teacherToken ? { teacherToken } : {}), newPassword, ...(currentPassword ? { currentPassword } : {}) }); }
 export async function deleteTeacherAccount(teacherToken?: string, currentPassword?: string,): Promise<{ ok: boolean; blocked: boolean; courses: number;
-  libraryExams: number; pendingOrders: number; }> { return callAction('deleteTeacherAccount', { ...(teacherToken ? { teacherToken } : {}),
+  libraryExams: number; pendingOrders: number; generatedExams?: number; examMatrices?: number; bankQuestions?: number; examShareLinks?: number;
+  solutionVideos?: number; students?: number; }> { return callAction('deleteTeacherAccount', { ...(teacherToken ? { teacherToken } : {}),
     currentPassword: currentPassword || undefined, }); }
 export type TeacherCreds = { teacherToken?: string }; export async function getWorkspaceTeacher(teacherToken: string | undefined, signal?: AbortSignal,
 ): Promise<WorkspaceResponse> { return callAction<WorkspaceResponse>('getWorkspace', teacherToken ? { teacherToken } : {},
@@ -733,12 +734,12 @@ export async function buildPracticeExamForStudent(creds: TeacherCreds, studentId
 export async function analyzeStudentWeakness(creds: TeacherCreds, studentId: number,): Promise<{ band: string;
   weakLessons: { lesson: string; wrong: number; total: number; wrongRate: number }[]; computedAt: number; }> {
   return callAction('analyzeStudentWeakness', { ...creds, studentId }); }
-export type TeacherAdminItem = { id: number; name: string; email: string; phone: string; subject: string; school: string;
+export type TeacherAdminItem = { id: number; name: string; email: string; phone: string; subject: string; province?: string; school: string;
   status: 'pending' | 'approved' | 'suspended'; rejectReason: string; classCount: number; studentCount: number; createdAt: string; };
-export async function listTeachers(status?: 'pending' | 'approved' | 'suspended', signal?: AbortSignal,): Promise<{ teachers: TeacherAdminItem[] }> {
-  return callAction('listTeachers', status ? { status } : {}, { retryOnNetworkError: true, signal },); }
-export async function setTeacherStatus(input: { teacherId: number; action: 'approve' | 'reject' | 'suspend' | 'reopen'; reason?: string;
-}): Promise<{ ok: boolean; status: string }> { return callAction('setTeacherStatus', { ...input }); }
+export async function listTeachers(creds: TeacherCreds, status?: 'pending' | 'approved' | 'suspended', signal?: AbortSignal,): Promise<{ teachers: TeacherAdminItem[] }> {
+  return callAction('listTeachers', { ...creds, ...(status ? { status } : {}) }, { retryOnNetworkError: true, signal },); }
+export async function setTeacherStatus(creds: TeacherCreds, input: { teacherId: number; action: 'approve' | 'reject' | 'suspend' | 'reopen'; reason?: string;
+}): Promise<{ ok: boolean; status: string }> { return callAction('setTeacherStatus', { ...creds, ...input }); }
 export async function getBankSettings(creds: TeacherCreds, signal?: AbortSignal,): Promise<{ bankName: string; bankBin: string; accountNumber: string;
   accountHolder: string; paymentInstructions: string; sepayConfigured: boolean; webhookUrl: string; banks: { bin: string; name: string }[]; }> {
   return callAction('getBankSettings', { ...creds }, { retryOnNetworkError: true, signal }); }

@@ -5,7 +5,7 @@ import { WebView } from 'react-native-webview'; import { resolveMediaUrl } from 
 export type VideoPlayerHandle = { pauseAndGetTime: () => number; getCurrentTime: () => number; }; type Props = { url: string | null;
   onRefreshUrl?: () => Promise<string | null>; onFirstPlay?: () => void; onEnded?: () => void; onTimeUpdate?: (sec: number, durationSec?: number) => void;
   seekToSec?: number | null; resumeSec?: number; hideSpeedControl?: boolean; }; function embedUrl(url: string): string | null {
-  const yt = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
+  const yt = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url);
   if (yt) return `https://www.youtube.com/embed/${yt[1]}?playsinline=1&rel=0`;
   const vm = /vimeo\.com\/(\d+)/.exec(url); if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
   return null; }
@@ -52,7 +52,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
       </View>); }
   if (embed) { return (<View style={styles.box}>
         <WebView
-          source={{ uri: embed }}
+          source={{ uri: embed, headers: { Referer: 'https://hocgihocdi.online' } }}
           allowsFullscreenVideo
           javaScriptEnabled
           style={styles.fill}

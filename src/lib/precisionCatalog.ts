@@ -47,14 +47,30 @@ const TRACK_CHAPTERS: Record<GradeCode, { algebra: number[]; geometry: number[] 
   '11': { algebra: [1, 2, 3, 5, 6, 8, 9], geometry: [4, 7] }, '12': { algebra: [1, 3, 4, 6], geometry: [2, 5] }, };
 export const START_ANCHORS: Record<GradeCode, { algebra: string; geometry: string }> = { '10': { algebra: '10.1', geometry: '10.5' },
   '11': { algebra: '11.1', geometry: '11.10' }, '12': { algebra: '12.1', geometry: '12.6' }, };
-export function isStartOfSchoolYear(now: Date = new Date()): boolean { const m = now.getMonth() + 1; const d = now.getDate();
+export function getVietnamTodayParts(now: Date = new Date()): { year: number; month: number; day: number; iso: string } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+    const y = Number(parts.find((p) => p.type === 'year')?.value ?? 0);
+    const m = Number(parts.find((p) => p.type === 'month')?.value ?? 0);
+    const d = Number(parts.find((p) => p.type === 'day')?.value ?? 0);
+    if (y > 2000 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return { year: y, month: m, day: d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
+    }
+  } catch { }
+  const vn = new Date(now.getTime() + 7 * 3600_000);
+  const y = vn.getUTCFullYear();
+  const m = vn.getUTCMonth() + 1;
+  const d = vn.getUTCDate();
+  return { year: y, month: m, day: d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
+}
+export function isStartOfSchoolYear(now: Date = new Date()): boolean { const { month: m, day: d } = getVietnamTodayParts(now);
   return m === 8 || (m === 9 && d <= 14); }
 export function lessonsForTrack(grade: GradeCode, track: 'algebra' | 'geometry',): { code: string; label: string }[] {
   const chNums = TRACK_CHAPTERS[grade][track]; const out: { code: string; label: string }[] = []; for (const chNum of chNums) {
     const ch = SGK_CHAPTERS[grade][chNum]; if (!ch) continue; for (const l of ch.lessons) { out.push({ code: `${grade}.${l.n}`,
         label: `C${chNum} · Bài ${l.n}: ${l.title}`, }); } }
   return out; }
-export function estimateDefaultAnchor(grade: GradeCode, now: Date = new Date()): { algebra: string; geometry: string; } { const m = now.getMonth() + 1;
+export function estimateDefaultAnchor(grade: GradeCode, now: Date = new Date()): { algebra: string; geometry: string; } { const { month: m } = getVietnamTodayParts(now);
   if (m === 8 || m === 9) return START_ANCHORS[grade]; if (m === 10) { return grade === '10' ? { algebra: '10.3', geometry: '10.6' }
       : grade === '11' ? { algebra: '11.5', geometry: '11.11' }
         : { algebra: '12.3', geometry: '12.7' }; }
@@ -74,7 +90,7 @@ export function estimateDefaultAnchor(grade: GradeCode, now: Date = new Date()):
     : grade === '11' ? { algebra: '11.29', geometry: '11.26' }
       : { algebra: '12.19', geometry: '12.17' }; }
 export function predictSchoolUpcomingExam(grade: GradeCode, _schoolName: string, now: Date = new Date(),): { examKind: ExamKindCode; examDate: string;
-  label: string; schoolNote: string; hasVerifiedSchoolDate: boolean; } { const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  label: string; schoolNote: string; hasVerifiedSchoolDate: boolean; } { const vnToday = getVietnamTodayParts(now); const y = vnToday.month >= 8 ? vnToday.year : vnToday.year - 1;
   const candidates: { examKind: ExamKindCode; examDate: string; label: string; schoolNote: string; hasVerifiedSchoolDate: boolean; }[] = [{ examKind: 'GK1',
       examDate: `${y}-10-19`, label: 'Kiểm tra Giữa kỳ I', schoolNote: 'Dự đoán sớm 1 tuần an toàn (19/10–31/10)', hasVerifiedSchoolDate: false, }, {
       examKind: 'HK1', examDate: `${y}-12-28`, label: 'Kiểm tra Học kỳ I', schoolNote: 'Ngày thi dự kiến theo khung năm học chung (28/12–09/01)',
@@ -84,7 +100,7 @@ export function predictSchoolUpcomingExam(grade: GradeCode, _schoolName: string,
       examDate: grade === '12' ? `${y + 1}-05-03` : `${y + 1}-05-10`, label: 'Kiểm tra Học kỳ II', schoolNote: grade === '12'
           ? 'Khối 12 thi sớm ôn TN THPT & V-ACT (03/05–15/05)'
           : 'Dự đoán sớm 1 tuần an toàn (10/05–22/05)', hasVerifiedSchoolDate: false, },];
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayIso = vnToday.iso;
   const upcoming = candidates.find((c) => c.examDate >= todayIso) ?? candidates[candidates.length - 1]!; return upcoming; }
 export function fmtShortVnDate(iso: string | null | undefined): string { if (!iso) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso; return `${m[3]}/${m[2]}/${m[1]}`; }

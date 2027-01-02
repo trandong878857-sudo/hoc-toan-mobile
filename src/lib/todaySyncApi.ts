@@ -128,6 +128,10 @@ export function applyMobileLibraryPrefsToResponse(res: CachedExamLibraryListResp
 export type MobileBankVideoFilter = 'all' | 'with' | 'without'; let currentBankVideoFilter: MobileBankVideoFilter = 'all';
 const bankVideoListeners = new Set<() => void>(); export function getMobileBankVideoFilter(): MobileBankVideoFilter { return currentBankVideoFilter; }
 export function setMobileBankVideoFilter(next: MobileBankVideoFilter): void { currentBankVideoFilter = next; for (const fn of bankVideoListeners) fn(); }
+export function resetMobileFilterSingletons(): void {
+  currentLibraryPrefs = { gradeFilter: 'all', sortBy: 'updated_desc' }; for (const fn of libraryListeners) fn();
+  currentBankVideoFilter = 'all'; for (const fn of bankVideoListeners) fn();
+}
 export function useMobileBankVideoFilter(): [MobileBankVideoFilter, (next: MobileBankVideoFilter) => void,] {
   const [val, setVal] = useState<MobileBankVideoFilter>(currentBankVideoFilter); useEffect(() => { const sub = () => setVal(currentBankVideoFilter);
     bankVideoListeners.add(sub); return () => { bankVideoListeners.delete(sub); }; }, []); return [val, setMobileBankVideoFilter]; }

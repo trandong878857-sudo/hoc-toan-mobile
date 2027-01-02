@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'; import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator,
-  Pressable, StyleSheet, Text, TextInput, View, } from 'react-native'; import { askSolutionStepTutor, markStepTutorUnderstood, type StepTutorTargetKind,
+  Pressable, StyleSheet, Text, TextInput, View, } from 'react-native'; import { askSolutionStepTutor, markStepTutorUnderstood, MOBILE_HIDE_COMMERCE, type StepTutorTargetKind,
 } from '../lib/api'; import { useAuth } from '../lib/auth'; import { extractCasioKeysFromText } from '../lib/casioControl';
 import { openQuickAskWithContext } from '../lib/quickAskContext'; import { CasioGuideButton, CasioHeaderButton } from './CasioBottomSheet';
 import { MathContent } from './MathContent'; import { StudentFeedbackButton } from './StudentFeedbackButton';
@@ -36,8 +36,9 @@ export type SolutionStepTutorProps = { targetKind: StepTutorTargetKind; targetId
     onSuccess: (res) => { setSessionId(res.sessionId); setTurn(res.turn); setMaxTurns(res.maxTurns); setMessages((prev) => [...prev, { role: 'tutor',
           text: res.replyTex, locatedStep: res.locatedStep || undefined, checkQuestion: res.checkQuestion || undefined, onTopic: res.onTopic, },]);
       void queryClient.invalidateQueries({ queryKey: ['studentPlusStatus'] }); }, onError: (err) => { setMessages((prev) => prev.slice(0, -1));
-      const raw = errorMessage(err); if (raw.includes('NEED_PLUS_UPGRADE')) { const clean = raw.replace(/^[\s\S]*?NEED_PLUS_UPGRADE:\s*/i, '').trim() ||
-          'Hôm nay em đã dùng hết lượt hỏi sâu miễn phí. Nâng cấp Học Tốt Plus để hỏi sâu tiếp nhé!'; triggerPlusModal(clean); return; }
+      const raw = errorMessage(err); if (raw.includes('NEED_PLUS_UPGRADE')) { const clean = MOBILE_HIDE_COMMERCE
+          ? 'Hôm nay em đã dùng hết lượt hỏi sâu tiêu chuẩn. Đồng bộ tài khoản lớp học hoặc quay lại ngày mai để hỏi tiếp nhé!'
+          : (raw.replace(/^[\s\S]*?NEED_PLUS_UPGRADE:\s*/i, '').trim() || 'Hôm nay em đã dùng hết lượt hỏi sâu miễn phí.'); triggerPlusModal(clean); return; }
       setErrorText(raw); }, }); const markUnderstoodMutation = useMutation({ mutationFn: () => {
       if (!sessionId) return Promise.resolve({ ok: true, sessionId: 0 }); return markStepTutorUnderstood({ sessionToken: token ?? undefined, sessionId, }); },
     onSuccess: () => setUnderstood(true), }); if (!token || !stepTutorEnabled) return null; const submitQuestion = (text: string) => {
@@ -123,13 +124,13 @@ export type SolutionStepTutorProps = { targetKind: StepTutorTargetKind; targetId
         </View>) : null}
       {needPlusReason ? (<View style={styles.plusAlert}>
           <Text style={styles.plusAlertText}>{needPlusReason}</Text>
-          <Pressable
+          {!MOBILE_HIDE_COMMERCE ? (<Pressable
             accessibilityRole="button"
             onPress={() => triggerPlusModal(needPlusReason)}
             style={({ pressed }) => [styles.plusBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.plusBtnText}>⚡ Nâng cấp Plus</Text>
-          </Pressable>
+            <Text style={styles.plusBtnText}>⚡ Quyền lợi học tập</Text>
+          </Pressable>) : null}
         </View>) : null}
       {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
       {understood ? (<View style={styles.understoodBox}>

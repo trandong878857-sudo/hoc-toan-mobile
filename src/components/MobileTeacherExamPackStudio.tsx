@@ -1,16 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
-import { useState } from 'react'; import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react'; import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TeacherCreds } from '../lib/api'; import { bindExamQuestionVideoAdminMobile, cloneExamWithNumberSwapMobile, getCourseExamPackStudioMobile,
   getExamSlotQuestionsAdminMobile, linkExamToShowroomSlotMobile, unlinkExamFromShowroomSlotMobile, } from '../lib/todaySyncApi';
 import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export function MobileTeacherExamPackStudio({ courseId, creds, }: { courseId: number;
-  creds: TeacherCreds; }) { const queryClient = useQueryClient(); const [pickingSlot, setPickingSlot] = useState<{ slotNumber: number;
+  creds: TeacherCreds; }) { const queryClient = useQueryClient(); const insets = useSafeAreaInsets(); const scopeKey = creds.teacherToken ?? 'owner'; const [pickingSlot, setPickingSlot] = useState<{ slotNumber: number;
     variantRole: 'original' | 'twin'; } | null>(null); const [pickSource, setPickSource] = useState<'generated' | 'library'>('generated');
   const [examSearch, setExamSearch] = useState(''); const [videoDrawer, setVideoDrawer] = useState<{ slotNumber: number; sourceKind: 'generated' | 'library';
     examId: number; title: string; } | null>(null); const [onlyHard, setOnlyHard] = useState<boolean>(true);
   const [editingQPos, setEditingQPos] = useState<number | null>(null); const [customUrl, setCustomUrl] = useState<string>('');
-  const [customTitle, setCustomTitle] = useState<string>(''); const studioQuery = useQuery({ queryKey: ['mobile-exam-pack-studio', courseId],
+  const [customTitle, setCustomTitle] = useState<string>(''); const studioQuery = useQuery({ queryKey: ['mobile-exam-pack-studio', scopeKey, courseId],
     queryFn: ({ signal }) => getCourseExamPackStudioMobile(creds, courseId, signal), enabled: courseId > 0, }); const slotQsQuery = useQuery({
-    queryKey: ['mobile-slot-qs', videoDrawer?.sourceKind, videoDrawer?.examId], queryFn: () => getExamSlotQuestionsAdminMobile(creds, {
+    queryKey: ['mobile-slot-qs', scopeKey, videoDrawer?.sourceKind, videoDrawer?.examId], queryFn: () => getExamSlotQuestionsAdminMobile(creds, {
         sourceKind: videoDrawer!.sourceKind, examId: videoDrawer!.examId, }), enabled: Boolean(videoDrawer), }); const linkMut = useMutation({
     mutationFn: (examId: number) => linkExamToShowroomSlotMobile(creds, { courseId, slotNumber: pickingSlot!.slotNumber, variantRole: pickingSlot!.variantRole,
         sourceKind: pickSource, examId, durationMinutes: 90, isFreePreview: pickingSlot!.slotNumber === 1 && pickingSlot!.variantRole === 'original', }),
@@ -49,7 +49,7 @@ import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export f
             { }
             <View style={styles.block}>
               <Text style={styles.roleTitle}>
-                1. Đề chuẩn gốc: {slot.original ? slot.original.title : 'Chưa chọn'}
+                1. Đề chuẩn gốc: {slot.original ? formatInlineTexForNativeText(slot.original.title) : 'Chưa chọn'}
               </Text>
               {slot.original ? (<Text style={styles.meta}>
                   {slot.original.questionCount} câu · 🎬 {slot.original.videoBoundCount}/
@@ -78,7 +78,7 @@ import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export f
             { }
             <View style={[styles.block, styles.twinBlock]}>
               <Text style={styles.roleTitle}>
-                2. Đề đổi số 1–1: {slot.twin ? slot.twin.title : 'Chưa gắn'}
+                2. Đề đổi số 1–1: {slot.twin ? formatInlineTexForNativeText(slot.twin.title) : 'Chưa gắn'}
               </Text>
               {slot.twin ? (<Text style={styles.meta}>
                   {slot.twin.questionCount} câu · 🎬 Kế thừa {slot.twin.videoBoundCount} video
@@ -104,7 +104,7 @@ import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export f
       </View>
       { }
       <Modal visible={Boolean(pickingSlot)} animationType="slide" onRequestClose={() => setPickingSlot(null)}>
-        <View style={styles.modalWrap}>
+        <View style={[styles.modalWrap, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.modalHead}>
             <Text style={styles.title}>
               Chọn đề cho Cặp #{String(pickingSlot?.slotNumber ?? 1).padStart(2, '0')}
@@ -146,7 +146,7 @@ import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export f
       </Modal>
       { }
       <Modal visible={Boolean(videoDrawer)} animationType="slide" onRequestClose={() => setVideoDrawer(null)}>
-        <View style={styles.modalWrap}>
+        <View style={[styles.modalWrap, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.modalHead}>
             <Text style={styles.title}>🎬 Video từng câu — {typeof videoDrawer?.title === 'string' ? formatInlineTexForNativeText(videoDrawer?.title) : videoDrawer?.title}</Text>
             <Pressable onPress={() => setVideoDrawer(null)}>
@@ -168,7 +168,7 @@ import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export f
                   {q.hasSolutionVideo ? `🎬 ${q.videoTitle || 'Đã có video'}` : 'Chưa gắn video'}
                 </Text>
                 <Text style={styles.meta} numberOfLines={2}>
-                  {q.promptTex}
+                  {formatInlineTexForNativeText(q.promptTex)}
                 </Text>
                 <View style={styles.btnRow}>
                   <Chip

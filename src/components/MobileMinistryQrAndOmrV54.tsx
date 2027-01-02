@@ -185,10 +185,14 @@ const OMR_HOMOGRAPHY_WORKER_HTML = `<!DOCTYPE html><html><body><canvas id="cv"><
   };
   window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify({ready:true}));
 })();
-</script></body></html>`; export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName, defaultStudentEmail,
+</script></body></html>`; function normalizeInitialQrCodeV54(raw?: string): string {
+  const c = extractQrSheetCodeV54(raw || '');
+  return c === 'ENTER' ? '' : c;
+}
+export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName, defaultStudentEmail,
 }: { initialCode?: string; defaultStudentName?: string; defaultStudentEmail?: string }) {
-  const [codeInput, setCodeInput] = useState(() => extractQrSheetCodeV54(initialCode || ''));
-  const [activeCode, setActiveCode] = useState(() => extractQrSheetCodeV54(initialCode || '')); const [sheet, setSheet] = useState<any | null>(null);
+  const [codeInput, setCodeInput] = useState(() => normalizeInitialQrCodeV54(initialCode));
+  const [activeCode, setActiveCode] = useState(() => normalizeInitialQrCodeV54(initialCode)); const [sheet, setSheet] = useState<any | null>(null);
   const [loading, setLoading] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [studentName, setStudentName] = useState(defaultStudentName || ''); const [className, setClassName] = useState('');
   const [sbd8, setSbd8] = useState(''); const [examVersion4, setExamVersion4] = useState('0101');
@@ -384,8 +388,9 @@ const OMR_HOMOGRAPHY_WORKER_HTML = `<!DOCTYPE html><html><body><canvas id="cv"><
                       <Text style={st.qTitle}>Phần {it.part || 'I'} · Câu {it.index} · Đáp án chuẩn: {it.answerText}{picked ? ` · Em nộp: ${picked} (${isWrong ? 'Sai' : 'Đúng'})` : ''}</Text>
                       <Text style={st.subText}>{it.promptPreview}</Text>
                       {it.seoPath ? (<Pressable onPress={async () => {
-                          fetchV54Json(`/api/v54/exam-qr/${encodeURIComponent(sheet.code)}/telemetry`, { method: 'POST', body: JSON.stringify({ deviceSessionId: await getOrCreateMobileDeviceSessionV54(), action: 'watched_video', questionIndex: it.index }) }).catch(() => {});
-                          router.push(`/s/cau-hoi/${String(it.seoPath).replace(/^\/cau-hoi\//, '')}` as any);
+                          void getOrCreateMobileDeviceSessionV54().then((devId) => fetchV54Json(`/api/v54/exam-qr/${encodeURIComponent(sheet.code)}/telemetry`, { method: 'POST', body: JSON.stringify({ deviceSessionId: devId, action: 'watched_video', questionIndex: it.index }) })).catch(() => {});
+                          const cleanSlug = String(it.seoPath).replace(/^https?:\/\/[^/]+/i, '').replace(/^\/?(?:s\/)?cau-hoi\//, '').replace(/^\/+/, '');
+                          if (cleanSlug) router.push(`/s/cau-hoi/${cleanSlug}` as any);
                         }} style={st.watchBtn}><Text style={st.btnTxt}>🎬 Xem Video 1080p Chữa Bài & Luyện Câu Đổi Số →</Text></Pressable>
                       ) : MOBILE_HIDE_COMMERCE ? (<Text style={[st.subText, { marginTop: 4 }]}>Đã lưu vào danh sách câu cần ôn tập trong Balo Đề của em.</Text>
                       ) : null}

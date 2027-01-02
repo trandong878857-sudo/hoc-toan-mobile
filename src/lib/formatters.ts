@@ -5,7 +5,7 @@ export function formatTenScale(value: number | null | undefined): string { if (v
 export function formatRatio(score: number, total: number): string { return `${score}/${total}`; }
 export const PURPOSE_LABELS: Record<StudentPurpose, string> = { midterm: 'Ôn thi giữa kỳ', final: 'Ôn thi cuối kỳ', exam: 'Luyện thi tốt nghiệp / ĐGNL',
   reference: 'Học thêm & tham khảo', }; export const EXAM_INTEREST_LABELS: Record<ExamInterest, string> = { tn: 'Tốt nghiệp THPT', vact: 'ĐGNL TP.HCM (V-ACT)',
-  dgnl: 'ĐGNL Hà Nội (HSA)', hsca: 'ĐGNL chuyên biệt (H-SCA)', sat: 'Digital SAT', }; export type ExamDateItem = { id: string; label: string; dateIso: string;
+  dgnl: 'ĐGNL Hà Nội (HSA)', hsca: 'ĐGNL chuyên biệt (H-SCA)', vsat: 'Đánh giá đầu vào ĐH (V-SAT)', sat: 'Digital SAT', }; export type ExamDateItem = { id: string; label: string; dateIso: string;
   tentative?: boolean; }; export const EXAM_DATES: ExamDateItem[] = [{ id: 'vact-1', label: 'V-ACT đợt 1', dateIso: '2027-03-28' },
   { id: 'vact-2', label: 'V-ACT đợt 2', dateIso: '2027-05-23' }, { id: 'tn-2027', label: 'Tốt nghiệp THPT 2027', dateIso: '2027-06-11', tentative: true },];
 export function daysUntilExam(dateIso: string, now = new Date()): number { const target = new Date(`${dateIso}T00:00:00+07:00`).getTime();

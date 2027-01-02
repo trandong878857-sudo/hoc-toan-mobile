@@ -52,7 +52,7 @@ export function MobileCourseCommercialPanel({ courseId, activeLessonId, sessionT
         </View>
       </Card>); }
   const openExamByShareToken = (token: string) => { try { router.push(`/(app)/exam/take/${encodeURIComponent(token)}` as never); } catch {
-      void Linking.openURL(`https://hocgihocdi.online/?exam=${encodeURIComponent(token)}`);
+      void Linking.openURL(`https://hocgihocdi.online/thi/${encodeURIComponent(token)}`);
     } }; const openLinkedStudyRoom = (linkedCourseId: number) => { if (onOpenStudyRoom) { onOpenStudyRoom(linkedCourseId); return; }
     router.push(`/(app)/course/study/${linkedCourseId}` as never); };
   const tripwirePass = data.productKind === 'tripwire_pack' ? (data.tripwirePass ?? null) : null; const tripwireStatusCard = tripwirePass ? (<Card>

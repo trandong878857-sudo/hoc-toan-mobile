@@ -12,7 +12,7 @@ type QueueEntry = { card: PreExamFormulaDrillCard; isRetry: boolean; uid: string
   onComplete: () => void; onSkip?: () => void; }; export function PreExamFormulaGate({ token, cardsOverride, formulaGateMode: propGateMode, sessionToken,
   mode = 'pre-exam', embedded = false, startingExam = false, onComplete, onSkip, }: Props) { const drillQuery = useQuery({
     queryKey: ['preExamFormulaDrill', token ?? '', sessionToken ?? ''], queryFn: ({ signal }) => getPreExamFormulaDrill({ token,
-          sessionToken: sessionToken || undefined, limit: 6, }, signal,), enabled: Boolean(token) && !cardsOverride, retry: false, refetchOnWindowFocus: false,
+          sessionToken: sessionToken || undefined, limit: 3, }, signal,), enabled: Boolean(token) && !cardsOverride, retry: false, refetchOnWindowFocus: false,
   }); const [queue, setQueue] = useState<QueueEntry[]>([]); const [initialized, setInitialized] = useState(false);
   const [initialCount, setInitialCount] = useState(0); const [completedUnique, setCompletedUnique] = useState<string[]>([]);
   const [requeuedSlugs, setRequeuedSlugs] = useState<string[]>([]); const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -43,7 +43,7 @@ type QueueEntry = { card: PreExamFormulaDrillCard; isRetry: boolean; uid: string
         correctIndex, },]; }, [correctIndex, currentEntry, selectedIndex]); if (!cardsOverride && drillQuery.isPending) { return (
       <View style={styles.centerBox}>
         <ActivityIndicator color={ACCENT} size="large" />
-        <Text style={styles.loadingText}>Đang chọn 6 công thức sát đề…</Text>
+        <Text style={styles.loadingText}>Đang chọn 3 công thức SGK cốt lõi sát đề…</Text>
       </View>); }
   if (!cardsOverride && drillQuery.error) { return (<View style={styles.wrap}>
         <Card>
@@ -81,7 +81,7 @@ type QueueEntry = { card: PreExamFormulaDrillCard; isRetry: boolean; uid: string
     (mode === 'pre-exam' && effectiveGateMode === 'recommended' && Boolean(onSkip)) || (mode === 'self-practice' && Boolean(onSkip)); const innerContent = (<>
       <View style={styles.headRow}>
         <Text style={styles.progressText}>
-          Khởi động công thức · Câu {progressStep}/{initialCount}
+          Khởi động 3 công thức SGK · Câu {progressStep}/{initialCount}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <CasioHeaderButton compact />
@@ -92,7 +92,7 @@ type QueueEntry = { card: PreExamFormulaDrillCard; isRetry: boolean; uid: string
               style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.7 }]}
             >
               <Text style={styles.skipText}>
-                {mode === 'pre-exam' ? 'Bỏ qua, vào đề ngay' : 'Đóng ✕'}
+                {mode === 'pre-exam' ? 'Bỏ qua, vào làm đề ngay →' : 'Đóng ✕'}
               </Text>
             </Pressable>) : null}
         </View>
@@ -142,7 +142,7 @@ type QueueEntry = { card: PreExamFormulaDrillCard; isRetry: boolean; uid: string
 const styles = StyleSheet.create({ scrollContent: { padding: 12, paddingBottom: 28, gap: 12, }, wrap: { padding: 12, gap: 12, }, embeddedWrap: { gap: 10, },
   centerBox: { paddingVertical: 48, alignItems: 'center', gap: 12, }, loadingText: { fontSize: 15, color: '#5a665e', fontWeight: '600', }, headRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', }, progressText: { fontSize: 14.5, fontWeight: '800',
-    color: '#1c2420', }, skipBtn: { paddingVertical: 4, paddingHorizontal: 8, }, skipText: { fontSize: 13.5, fontWeight: '700', color: ACCENT, }, badgesRow: {
+    color: '#1c2420', }, skipBtn: { paddingVertical: 6, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1.5, borderColor: ACCENT, backgroundColor: '#e9f4ee' }, skipText: { fontSize: 13, fontWeight: '800', color: ACCENT, }, badgesRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', }, tierBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, },
   tierText: { fontSize: 12.5, fontWeight: '800', }, retryBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: '#fee2e2', },
   retryText: { fontSize: 12, fontWeight: '700', color: '#b91c1c', }, barTrack: { height: 6, borderRadius: 999, backgroundColor: '#e5ece8', overflow: 'hidden',

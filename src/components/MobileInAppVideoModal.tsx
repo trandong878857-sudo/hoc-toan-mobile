@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'; import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { WebView as RNWebView } from 'react-native-webview'; import { resolveMediaUrl } from '../lib/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { WebView as RNWebView } from 'react-native-webview'; import { resolveMediaUrl } from '../lib/api';
 import { MobileInlineMathTitle } from './MobileInlineMathTitle'; import { ACCENT, Chip } from './ui';
 const WebView = RNWebView as React.ComponentType<Record<string, unknown>>; export type InAppVideoPayload = { title: string; subtitle?: string;
   url: string | null; url580?: string | null; url880?: string | null; }; function extractYoutubeEmbed(url: string): string | null { const m =
-    /youtu\.be\/([A-Za-z0-9_-]{11})/.exec(url) || /youtube\.com\/(?:watch\?v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/.exec(url);
+    /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url);
   return m ? `https://www.youtube.com/embed/${m[1]}?autoplay=1&playsinline=1&rel=0` : null;
 }
 export function MobileInAppVideoModal({ item, onClose, }: { item: InAppVideoPayload | null; onClose: () => void; }) {
-  const [casioModel, setCasioModel] = useState<'580' | '880'>('580'); const activeRawUrl = useMemo(() => { if (!item) return null;
+  const insets = useSafeAreaInsets(); const [casioModel, setCasioModel] = useState<'580' | '880'>('580'); const activeRawUrl = useMemo(() => { if (!item) return null;
     if (item.url580 || item.url880) { if (casioModel === '880' && item.url880) return item.url880; return item.url580 ?? item.url880 ?? item.url; }
     return item.url; }, [item, casioModel]); const resolvedUrl = resolveMediaUrl(activeRawUrl); const playerHtml = useMemo(() => { if (!resolvedUrl) return '';
     const yt = extractYoutubeEmbed(resolvedUrl); if (yt) {
@@ -44,7 +44,7 @@ export function MobileInAppVideoModal({ item, onClose, }: { item: InAppVideoPayl
         }
       </script>
     </body></html>`; }, [resolvedUrl]); return (<Modal visible={Boolean(item)} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.wrap}>
+      <View style={[styles.wrap, { paddingTop: Math.max(insets.top, 16), paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <View style={{ flex: 1, gap: 2 }}>
             <MobileInlineMathTitle text={item?.title ?? ''} style={styles.title} numberOfLines={2} />

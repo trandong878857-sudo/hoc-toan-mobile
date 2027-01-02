@@ -118,7 +118,7 @@ export function MobileStreakOfflineA4V52({ studentName, studentGrade, weakTopicH
             {completedToday ? '✓ Đã cộng Streak' : 'Giải đúng +1 ngày'}
           </Text>
         </View>
-        <MathContent tex={drill.promptTex} autoHeight />
+        <MathContent tex={drill.promptTex} />
         <View style={styles.optGrid}>
           {drill.options.map((opt, idx) => { const picked = pickedDrillIdx === idx; const showRight = pickedDrillIdx !== null && opt.isCorrect;
             const showWrong = picked && !opt.isCorrect; return (<Pressable
@@ -126,11 +126,11 @@ export function MobileStreakOfflineA4V52({ studentName, studentGrade, weakTopicH
                 onPress={() => handlePickDrillOption(idx)}
                 style={[styles.optBtn, showRight && styles.optBtnRight, showWrong && styles.optBtnWrong,]}
               >
-                <MathContent tex={opt.label} autoHeight />
+                <MathContent tex={opt.label} />
               </Pressable>); })}
         </View>
         {pickedDrillIdx !== null ? (<View style={styles.explainWrap}>
-            <MathContent tex={drill.explainTex} autoHeight />
+            <MathContent tex={drill.explainTex} />
           </View>) : null}
       </View>
       { }
@@ -154,7 +154,7 @@ export function MobileStreakOfflineA4V52({ studentName, studentGrade, weakTopicH
             <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 10, paddingBottom: 12 }}>
               {cachedSheets.map((item, idx) => (<View key={idx} style={styles.a4Card}>
                   <Text style={styles.a4CardTitle}>{item.title}</Text>
-                  <MathContent tex={item.formulaTex} autoHeight />
+                  <MathContent tex={item.formulaTex} />
                   <Text style={styles.a4CardNote}>💡 {item.note}</Text>
                 </View>))}
             </ScrollView>

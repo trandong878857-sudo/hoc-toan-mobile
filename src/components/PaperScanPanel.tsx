@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'; import { Image } from 'expo-image';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator'; import * as ImagePicker from 'expo-image-picker'; import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native'; import { adaptiveAnalyzePaperScan, type AdaptivePaperScanResponse } from '../lib/api';
-import { useAuth } from '../lib/auth'; import { queryKeys } from '../lib/queryKeys'; import { ACCENT, Card, PrimaryButton, errorMessage } from './ui';
+import { useAuth } from '../lib/auth'; import { queryKeys } from '../lib/queryKeys'; import { MathContent } from './MathContent'; import { ACCENT, Card, PrimaryButton, errorMessage } from './ui';
 export function PaperScanPanel() { const { token, student } = useAuth(); const queryClient = useQueryClient();
   const [previewUri, setPreviewUri] = useState<string | null>(null); const [imageBase64, setImageBase64] = useState('');
   const [pickError, setPickError] = useState<string | null>(null); const [result, setResult] = useState<AdaptivePaperScanResponse | null>(null);
@@ -60,9 +60,9 @@ export function PaperScanPanel() { const { token, student } = useAuth(); const q
                 {!q.isCorrect && q.correctOption ? ` · Đáp án ${q.correctOption}` : ''}
                 {q.selectedOption ? ')' : ''}
               </Text>
-              {q.questionText ? <Text style={styles.qText}>{q.questionText}</Text> : null}
+              {q.questionText ? (/[$\\^_]/.test(q.questionText) ? <MathContent tex={q.questionText} autoHeight /> : <Text style={styles.qText}>{q.questionText}</Text>) : null}
               {q.errorType ? <Text style={styles.qErrType}>Dạng lỗi: {q.errorType}</Text> : null}
-              {q.feedback ? <Text style={styles.qFeedback}>{q.feedback}</Text> : null}
+              {q.feedback ? (/[$\\^_]/.test(q.feedback) ? <MathContent tex={q.feedback} autoHeight /> : <Text style={styles.qFeedback}>{q.feedback}</Text>) : null}
             </View>))}
         </View>) : null}
     </Card>); }
