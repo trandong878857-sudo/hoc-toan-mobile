@@ -1,7 +1,8 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle'; import { router } from 'expo-router';
-import { useMemo, useState } from 'react'; import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
-} from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context'; import { ACCENT, Chip, EmptyState, ErrorState, Field, LoadingState,
+import { useMemo, useState } from 'react'; import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, BackHandler } from "react-native"; import { SafeAreaView } from 'react-native-safe-area-context'; import { ACCENT, Chip, EmptyState, ErrorState, Field, LoadingState,
   PrimaryButton, errorMessage, } from '../../components/ui'; import { generateExamFromMatrix, listQuestionBank, type ExamMatrixSummary, type ExamQuestionType,
 } from '../../lib/api'; import { useAuth } from '../../lib/auth'; import { normalizeVietnamese } from '../../lib/formatters';
 const DEFAULT_SECTION_POINTS: Record<ExamQuestionType, number> = { multiple_choice: 3, true_false: 4, short_answer: 3, essay: 0, };
@@ -14,7 +15,9 @@ const TYPE_LABELS: Record<ExamQuestionType, string> = { multiple_choice: 'Trắc
   return { totalQuestions, totalPoints }; }
 function fmtPoints(value: number): string { return (Math.round(value * 100) / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 }); }
 function extractGradeNumber(raw: string): string { const m = /\b(10|11|12)\b/.exec(String(raw ?? '')); return m ? m[1]! : String(raw ?? '').trim(); }
-export default function TeacherMatricesScreen() { const { teacherAuth } = useAuth(); const queryClient = useQueryClient();
+export default function TeacherMatricesScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { teacherAuth } = useAuth(); const queryClient = useQueryClient();
   const creds = teacherAuth?.creds ?? {}; const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const [search, setSearch] = useState(''); const [gradeFilter, setGradeFilter] = useState<'all' | '10' | '11' | '12'>('all');
   const [detailTarget, setDetailTarget] = useState<ExamMatrixSummary | null>(null);
@@ -208,28 +211,28 @@ export default function TeacherMatricesScreen() { const { teacherAuth } = useAut
         </View>
       </Modal>
     </SafeAreaView>); }
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F3' }, center: { flex: 1, justifyContent: 'center', padding: 16 }, filterBar: {
-    backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E1E6E3', paddingHorizontal: 12, paddingVertical: 10, gap: 8, }, searchInput: {
-    height: 40, borderRadius: 10, borderWidth: 1, borderColor: '#CFD9D2', backgroundColor: '#F9FBFA', paddingHorizontal: 12, fontSize: 14, color: '#141917', },
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, center: { flex: 1, justifyContent: 'center', padding: 16 }, filterBar: {
+    backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1, borderBottomColor: '#E1E6E3', paddingHorizontal: 12, paddingVertical: 10, gap: 8, }, searchInput: {
+    height: 40, borderRadius: 10, borderWidth: 1, borderColor: '#CFD9D2', backgroundColor: themeTokensV605.bgSurface, paddingHorizontal: 12, fontSize: 14, color: '#141917', },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, listContent: { padding: 12, gap: 8, paddingBottom: 24 }, rowCard: { flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE4DF', borderRadius: 12,
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#DCE4DF', borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 10, }, rowMain: { flex: 1, minWidth: 0, gap: 2 }, rowTitle: { fontSize: 14.5, fontWeight: '800', color: '#141917' },
   rowMeta: { fontSize: 12.5, color: '#5A665E' }, rowScale: { fontSize: 12.5, fontWeight: '700', color: ACCENT },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }, btnPrimarySm: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8,
     backgroundColor: ACCENT, }, btnPrimarySmText: { fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' }, btnOutlineSm: { paddingHorizontal: 10,
-    paddingVertical: 6.5, borderRadius: 8, borderWidth: 1, borderColor: '#C5D4CB', backgroundColor: '#F7FAF8', },
-  btnOutlineSmText: { fontSize: 12.5, fontWeight: '700', color: '#2B3A32' }, pressed: { opacity: 0.78 }, modalSafe: { flex: 1, backgroundColor: '#F4F5F3' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 12,
-    backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E1E6E3', },
+    paddingVertical: 6.5, borderRadius: 8, borderWidth: 1, borderColor: '#C5D4CB', backgroundColor: themeTokensV605.bgSurface, },
+  btnOutlineSmText: { fontSize: 12.5, fontWeight: '700', color: '#2B3A32' }, pressed: { opacity: 0.78 }, modalSafe: { flex: 1, backgroundColor: themeTokensV605.bgSurface },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, paddingHorizontal: 14, paddingVertical: 12,
+    backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1, borderBottomColor: '#E1E6E3', },
   modalTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: '#141917' }, modalCloseBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
     backgroundColor: '#EEF2EF', }, modalCloseText: { fontSize: 13, fontWeight: '700', color: '#2B3A32' }, modalBody: { padding: 14, gap: 10 }, detailSummary: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE4DF', borderRadius: 12, padding: 12, gap: 4, },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#DCE4DF', borderRadius: 12, padding: 12, gap: 4, },
   detailMeta: { fontSize: 14, fontWeight: '800', color: ACCENT }, sectionLabel: { fontSize: 14, fontWeight: '800', color: '#2B3A32', marginTop: 4 }, specRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE4DF',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#DCE4DF',
     borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, }, specLesson: { fontSize: 13.5, fontWeight: '700', color: '#141917' }, qtyBadge: {
     paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: '#E5F4EC', },
   qtyBadgeText: { fontSize: 12, fontWeight: '800', color: ACCENT }, dialogBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 20, 0.5)',
-    justifyContent: 'center', padding: 16, }, dialogCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, gap: 10, }, switchRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, }, switchLabel: { flex: 1, fontSize: 13.5, color: '#1C2420' },
+    justifyContent: 'center', padding: 16, }, dialogCard: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 16, padding: 16, gap: 10, }, switchRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, }, switchLabel: { flex: 1, fontSize: 13.5, color: '#1C2420' },
   dialogBtns: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }, cancelBtn: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10,
     backgroundColor: '#EEF2EF', }, cancelBtnText: { fontSize: 14, fontWeight: '700', color: '#33413A' }, });

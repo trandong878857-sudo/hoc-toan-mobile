@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
 import { MOBILE_HIDE_COMMERCE } from '../../lib/api'; import { router } from 'expo-router'; import { Pressable, StyleSheet, Text } from 'react-native';
 import { EmptyState, Screen } from '../../components/ui'; import { useAuth } from '../../lib/auth'; export default function TeacherMoreScreen() {
   const { teacherAuth } = useAuth(); if (!teacherAuth) { return (<Screen header>
@@ -24,7 +25,7 @@ import { EmptyState, Screen } from '../../components/ui'; import { useAuth } fro
           <Text style={styles.chevron}>›</Text>
         </Pressable>))}
     </Screen>); }
-const styles = StyleSheet.create({ linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1,
+const styles = StyleSheet.create({ linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#dfe5df', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, }, pressed: { opacity: 0.85 },
   linkLabel: { fontSize: 16, fontWeight: '700', color: '#1c2420' }, hint: { flex: 1, fontSize: 13, color: '#5a665e', textAlign: 'right' },
   chevron: { fontSize: 20, color: '#9aa39c' }, });

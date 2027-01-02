@@ -1,11 +1,12 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { fetchWithTimeoutV605, scheduleManagedTimeoutV605 } from "../../../lib/runtimeSafetyV605";
 import { buildMobileGradeAwareStarters, MOBILE_QUICK_ASK_MODES, type MobileQuickAskMode } from '../../../lib/todaySyncApi';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, } from 'expo-audio'; import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker'; import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react'; import { ActivityIndicator, Alert, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react'; import { ActivityIndicator, Alert, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, BackHandler } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CasioGuideButton, CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { MathContent, normalizeFormulaSummaryTex } from '../../../components/MathContent';
@@ -55,7 +56,9 @@ function MessageBubble({ msg }: { msg: QuickAskMessage }) { const isStudent = ms
             <CasioGuideButton keys={casioKeys} guideTitle="Hướng dẫn Hỏi liền" />
           </View>); })() : null}
     </View>); }
-export default function QuickAskScreen() { const [askMode, setAskMode] = useState<MobileQuickAskMode>('step_by_step'); const { token, student } = useAuth(); const gradeStarters = buildMobileGradeAwareStarters(student?.grade); const activeModeMeta = MOBILE_QUICK_ASK_MODES.find((m) => m.key === askMode);
+export default function QuickAskScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const [askMode, setAskMode] = useState<MobileQuickAskMode>('step_by_step'); const { token, student } = useAuth(); const gradeStarters = buildMobileGradeAwareStarters(student?.grade); const activeModeMeta = MOBILE_QUICK_ASK_MODES.find((m) => m.key === askMode);
   const queryClient = useQueryClient(); const casioInset = useCasioSheetInset(); const insets = useSafeAreaInsets();
   const [selectedThreadId, setSelectedThreadId] = useState<number | undefined>(undefined); const [draftThreadActive, setDraftThreadActive] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false); const [text, setText] = useState('');
@@ -376,58 +379,58 @@ export default function QuickAskScreen() { const [askMode, setAskMode] = useStat
       />
       </KeyboardAvoidingView>
     </SafeAreaView>); }
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F3' }, topBar: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', flexWrap: 'nowrap', paddingHorizontal: 10, paddingVertical: 7, backgroundColor: '#FFFFFF', borderBottomWidth: 1,
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, topBar: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', flexWrap: 'nowrap', paddingHorizontal: 10, paddingVertical: 7, backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1,
     borderBottomColor: '#E3E8E4', gap: 6, }, topLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0 }, quotaBadge: {
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: '#E3EFE9', }, quotaBadgePlus: { backgroundColor: '#FEF3C7' },
-  quotaBadgeEmpty: { backgroundColor: '#FEE2E2' }, quotaBadgeText: { fontSize: 11.5, fontWeight: '800', color: ACCENT },
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: '#E3EFE9', }, quotaBadgePlus: { backgroundColor: themeTokensV605.bgSurface },
+  quotaBadgeEmpty: { backgroundColor: themeTokensV605.bgSurface }, quotaBadgeText: { fontSize: 11.5, fontWeight: '800', color: ACCENT },
   quotaBadgeTextPlus: { color: '#B45309' }, quotaBadgeTextEmpty: { color: '#B91C1C' }, topActions: { flexDirection: 'row', alignItems: 'center',
     flexWrap: 'nowrap', flexShrink: 0, gap: 5, }, topBtnSecondary: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 999, borderWidth: 1,
-    borderColor: '#CBD6CF', backgroundColor: '#F7FAF8', }, topBtnSecondaryText: { fontSize: 11.5, fontWeight: '700', color: '#2B3A32' }, topBtnPrimary: {
+    borderColor: '#CBD6CF', backgroundColor: themeTokensV605.bgSurface, }, topBtnSecondaryText: { fontSize: 11.5, fontWeight: '700', color: '#2B3A32' }, topBtnPrimary: {
     paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: ACCENT, },
-  topBtnPrimaryText: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }, historyStrip: { flexGrow: 0, backgroundColor: '#FFFFFF', borderBottomWidth: 1,
+  topBtnPrimaryText: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }, historyStrip: { flexGrow: 0, backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1,
     borderBottomColor: '#E3E8E4', }, historyStripContent: { paddingHorizontal: 12, paddingVertical: 8, gap: 8 }, threadChip: { flexDirection: 'row',
-    alignItems: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#D4DDD7', backgroundColor: '#F7FAF8', maxWidth: 210, },
+    alignItems: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#D4DDD7', backgroundColor: themeTokensV605.bgSurface, maxWidth: 210, },
   threadChipActive: { borderColor: ACCENT, backgroundColor: '#E7F3EC' }, threadChipBtn: { paddingLeft: 10, paddingVertical: 6, flexShrink: 1 },
   threadChipTitle: { fontSize: 12.5, fontWeight: '700', color: '#1C2420' }, threadChipDel: { paddingHorizontal: 8, paddingVertical: 6 },
   threadChipDelText: { fontSize: 15, fontWeight: '700', color: '#6A7870' }, warnBanner: { marginHorizontal: 12, marginTop: 8, padding: 10, borderRadius: 12,
-    backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', gap: 2, }, warnTitle: { fontSize: 13, fontWeight: '800', color: '#B91C1C' },
+    backgroundColor: themeTokensV605.bgRedSoft, borderWidth: 1, borderColor: '#FCA5A5', gap: 2, }, warnTitle: { fontSize: 13, fontWeight: '800', color: '#B91C1C' },
   warnText: { fontSize: 12.5, color: '#7F1D1D', lineHeight: 18 }, plusBanner: { marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: 12,
-    backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FCD34D', gap: 6, }, plusBannerTitle: { fontSize: 13.5, fontWeight: '800', color: '#92400E' },
+    backgroundColor: themeTokensV605.bgAmberSoft, borderWidth: 1, borderColor: '#FCD34D', gap: 6, }, plusBannerTitle: { fontSize: 13.5, fontWeight: '800', color: '#92400E' },
   plusBannerText: { fontSize: 12.5, color: '#78350F', lineHeight: 18 }, plusBannerBtn: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7,
     borderRadius: 9, backgroundColor: '#D97706', }, plusBannerBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
   centerState: { flex: 1, justifyContent: 'center', padding: 14 }, feed: { flex: 1 }, feedContent: { padding: 10, gap: 8, paddingBottom: 12 }, emptyCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: CARD_BORDER, padding: 12, gap: 6, alignItems: 'center', },
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 14, borderWidth: 1, borderColor: CARD_BORDER, padding: 12, gap: 6, alignItems: 'center', },
   emptyTitle: { fontSize: 15.5, fontWeight: '800', color: '#141917', textAlign: 'center' },
   emptyDesc: { fontSize: 12.5, color: '#56645C', textAlign: 'center', lineHeight: 18 }, starters: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }, starterChip: {
-    flexGrow: 1, flexBasis: '47%', minWidth: 142, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: '#F5F8F6', borderWidth: 1, borderColor: '#D6E0D9', },
+    flexGrow: 1, flexBasis: '47%', minWidth: 142, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6E0D9', },
   modeChipsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, modeChipItem: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   starterText: { fontSize: 12.5, color: '#1F2D26', lineHeight: 17.5 }, bubble: { width: '94%', borderRadius: 14, padding: 11, gap: 6, overflow: 'hidden', },
   bubbleStudent: { alignSelf: 'flex-end', backgroundColor: '#E7F3EC', borderWidth: 1, borderColor: '#C5DFD0', }, bubbleTutor: { alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: CARD_BORDER, }, bubbleOffTopic: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D', },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: CARD_BORDER, }, bubbleOffTopic: { backgroundColor: themeTokensV605.bgAmberSoft, borderColor: '#FCD34D', },
   bubbleHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }, bubbleAuthor: { fontSize: 12, fontWeight: '800', color: '#45544B' },
   miniBadgeBlue: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: '#E0F2FE', },
   miniBadgeBlueText: { fontSize: 11, fontWeight: '700', color: '#0369A1' }, miniBadgeAmber: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999,
-    backgroundColor: '#FEF3C7', }, miniBadgeAmberText: { fontSize: 11, fontWeight: '700', color: '#B45309' }, msgImage: { width: '100%', height: 180,
+    backgroundColor: themeTokensV605.bgSurface, }, miniBadgeAmberText: { fontSize: 11, fontWeight: '700', color: '#B45309' }, msgImage: { width: '100%', height: 180,
     borderRadius: 10, backgroundColor: '#EEF2EF', }, studentPlainText: { fontSize: 15, color: '#141917', lineHeight: 22 },
   thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, thinkingText: { fontSize: 13.5, color: '#56645C', fontStyle: 'italic' }, composer: {
-    backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#DDE4DF', paddingHorizontal: 10, paddingVertical: 8, gap: 8, }, contextStrip: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#E7F3EC', paddingHorizontal: 10, paddingVertical: 5,
+    backgroundColor: themeTokensV605.bgSurface, borderTopWidth: 1, borderTopColor: '#DDE4DF', paddingHorizontal: 10, paddingVertical: 8, gap: 8, }, contextStrip: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, backgroundColor: '#E7F3EC', paddingHorizontal: 10, paddingVertical: 5,
     borderRadius: 8, gap: 8, }, contextStripText: { fontSize: 12.5, fontWeight: '700', color: ACCENT, flex: 1 },
   contextClose: { fontSize: 17, fontWeight: '800', color: ACCENT }, attachRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   attachImgWrap: { width: 68, height: 68, borderRadius: 10, overflow: 'hidden', position: 'relative', borderWidth: 1, borderColor: '#C8D4CC', },
-  attachImg: { width: '100%', height: '100%' }, attachImgRemove: { position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: 10,
+  attachImg: { width: '100%', height: '100%' }, attachImgRemove: { position: 'absolute', top: 2, right: 2, width: 20, height: 44, borderRadius: 10,
     backgroundColor: 'rgba(15,23,42,0.78)', alignItems: 'center', justifyContent: 'center', },
   attachImgRemoveText: { color: '#fff', fontSize: 13, fontWeight: '800' }, recordingBar: { flex: 1, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: '#FEF2F2', borderWidth: 1,
+    justifyContent: 'space-between', flexWrap: "wrap" as const, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: themeTokensV605.bgRedSoft, borderWidth: 1,
     borderColor: '#FCA5A5', gap: 8, }, recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#DC2626' },
   recordingText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#B91C1C' }, stopRecBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
     backgroundColor: '#DC2626', }, stopRecBtnText: { fontSize: 12.5, fontWeight: '800', color: '#fff' }, audioPreviewChip: { flexDirection: 'row',
-    alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: '#F0F7F3', borderWidth: 1,
-    borderColor: '#C5DDD1', }, audioPlayBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
+    borderColor: '#C5DDD1', }, audioPlayBtn: { width: 28, height: 44, borderRadius: 14, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center',
   }, audioPreviewText: { fontSize: 13, fontWeight: '700', color: '#1C2420' }, audioClearText: { fontSize: 12.5, fontWeight: '700', color: '#C0392B' },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 }, iconToolBtn: { width: 40, height: 40, borderRadius: 10, borderWidth: 1,
-    borderColor: '#CFD9D2', backgroundColor: '#F6FAF7', alignItems: 'center', justifyContent: 'center', }, iconToolBtnRecording: { backgroundColor: '#DC2626',
+    borderColor: '#CFD9D2', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center', }, iconToolBtnRecording: { backgroundColor: '#DC2626',
     borderColor: '#DC2626', }, textInput: { flex: 1, minHeight: 40, maxHeight: 110, borderRadius: 11, borderWidth: 1, borderColor: '#CFD9D2',
-    backgroundColor: '#F9FBFA', paddingHorizontal: 11, paddingVertical: 9, fontSize: 15, color: '#141917', }, sendBtn: { width: 42, height: 40,
+    backgroundColor: themeTokensV605.bgSurface, paddingHorizontal: 11, paddingVertical: 9, fontSize: 15, color: '#141917', }, sendBtn: { width: 42, height: 40,
     borderRadius: 10, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center', }, disabled: { opacity: 0.45 }, });

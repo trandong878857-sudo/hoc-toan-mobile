@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useEffect, useMemo, useRef, useState } from 'react'; import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getPreExamFormulaDrill, submitFormulaDrillAnswer, type ExamFormulaGateMode, type FormulaCardTier, type PreExamFormulaDrillCard,
@@ -144,12 +145,12 @@ const styles = StyleSheet.create({ scrollContent: { padding: 12, paddingBottom: 
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', }, progressText: { fontSize: 14.5, fontWeight: '800',
     color: '#1c2420', }, skipBtn: { paddingVertical: 6, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1.5, borderColor: ACCENT, backgroundColor: '#e9f4ee' }, skipText: { fontSize: 13, fontWeight: '800', color: ACCENT, }, badgesRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', }, tierBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, },
-  tierText: { fontSize: 12.5, fontWeight: '800', }, retryBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: '#fee2e2', },
+  tierText: { fontSize: 12.5, fontWeight: '800', }, retryBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: themeTokensV605.bgSurface, },
   retryText: { fontSize: 12, fontWeight: '700', color: '#b91c1c', }, barTrack: { height: 6, borderRadius: 999, backgroundColor: '#e5ece8', overflow: 'hidden',
   }, barFill: { height: '100%', borderRadius: 999, backgroundColor: ACCENT, }, correctBanner: { backgroundColor: '#dcfce7', borderRadius: 10,
     paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', }, correctBannerText: { color: '#15803d', fontWeight: '800', fontSize: 14.5, },
-  rescueBox: { backgroundColor: '#f7faf8', borderWidth: 1, borderColor: '#cfe0d6', borderRadius: 12, padding: 12, gap: 10, }, rescueTitle: { fontSize: 14,
-    fontWeight: '800', color: ACCENT, }, tipBox: { backgroundColor: '#fef9c3', borderWidth: 1, borderColor: '#fde047', borderRadius: 10, padding: 10, gap: 4, },
+  rescueBox: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#cfe0d6', borderRadius: 12, padding: 12, gap: 10, }, rescueTitle: { fontSize: 14,
+    fontWeight: '800', color: ACCENT, }, tipBox: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#fde047', borderRadius: 10, padding: 10, gap: 4, },
   tipTitle: { fontSize: 13.5, fontWeight: '800', color: '#713f12', }, title: { fontSize: 18, fontWeight: '800', color: '#1c2420', }, errorText: { fontSize: 14,
     color: '#b00020', }, doneCenter: { alignItems: 'center', gap: 8, paddingVertical: 8, }, doneCircle: { width: 54, height: 54, borderRadius: 27,
     backgroundColor: '#dcfce7', alignItems: 'center', justifyContent: 'center', }, doneTick: { fontSize: 26, fontWeight: '800', color: '#15803d', },

@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { MobileDiscoverCoursesZone2V4 } from '../../../components/ClassroomV4MobileWidgets';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useState } from 'react';
@@ -244,7 +245,7 @@ export default function ClassroomTabScreen() { const { token, student } = useAut
             : null}
         </>) : null}
     </Screen>); }
-const styles = StyleSheet.create({ topHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, },
+const styles = StyleSheet.create({ topHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, },
   topTitle: { fontSize: 18, fontWeight: '800', color: '#141917' }, addCodePill: { backgroundColor: '#E3EFE9', borderWidth: 1, borderColor: '#C5DDD1',
     borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, }, addCodePillText: { fontSize: 13, fontWeight: '800', color: ACCENT },
   cardTitle: { fontSize: 16, fontWeight: '800', color: '#141917' }, itemTitle: { fontSize: 15, fontWeight: '700', color: '#141917', lineHeight: 20 },
@@ -254,11 +255,11 @@ const styles = StyleSheet.create({ topHeaderRow: { flexDirection: 'row', alignIt
   lookupTitle: { fontSize: 15, fontWeight: '800', color: '#141917' }, toggleActivationBtn: { paddingTop: 6 },
   toggleActivationText: { fontSize: 13, fontWeight: '700', color: ACCENT }, activationInner: { gap: 10, paddingTop: 8, borderTopWidth: 1,
     borderTopColor: '#E6ECE9', }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  annCourse: { fontSize: 12, fontWeight: '800', color: ACCENT }, dueBadge: { backgroundColor: '#FFF7ED', borderRadius: 999, paddingHorizontal: 9,
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 },
+  annCourse: { fontSize: 12, fontWeight: '800', color: ACCENT }, dueBadge: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 999, paddingHorizontal: 9,
     paddingVertical: 3, }, dueBadgeText: { fontSize: 11.5, fontWeight: '700', color: '#C2410C' },
   taskFooter: { flexDirection: 'row', justifyContent: 'flex-start', marginTop: 2 }, taskActionBtn: { backgroundColor: ACCENT, borderRadius: 999,
     paddingHorizontal: 14, paddingVertical: 8, }, taskActionText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   courseRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, scoreBadge: { backgroundColor: '#E3EFE9', borderRadius: 999, paddingHorizontal: 10,
     paddingVertical: 4, }, scoreBadgeText: { fontSize: 13, fontWeight: '800', color: ACCENT }, commentBox: { fontSize: 13, color: '#394740',
-    backgroundColor: '#F7FAF8', borderRadius: 8, padding: 8, }, });
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 8, padding: 8, }, });

@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ACCENT } from './PrimaryButton';
@@ -134,13 +135,13 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     borderWidth: 1.5,
     borderColor: '#cfd8d1',
-    backgroundColor: '#ffffff',
+    backgroundColor: themeTokensV605.bgSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   digitText: { color: '#1c2420', fontSize: 21, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
-  boxFilled: { backgroundColor: '#f1f8f4', borderColor: '#5da68a' },
+  boxFilled: { backgroundColor: themeTokensV605.bgSurface, borderColor: '#5da68a' },
   boxFocused: { borderColor: ACCENT, borderWidth: 2, transform: [{ translateY: -1 }] },
-  boxError: { borderColor: '#c0392b', backgroundColor: '#fdf3f2' },
+  boxError: { borderColor: '#c0392b', backgroundColor: themeTokensV605.bgSurface },
   hiddenOverlayInput: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0.02, color: 'transparent', backgroundColor: 'transparent' },
 });

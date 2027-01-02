@@ -1,3 +1,5 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
+import { FOCUS_TOUCH_HIT_SLOP_V605 } from "../lib/mobileNavigationGuardV605";
 import { fetchWithTimeoutV605, recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import { MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5"; import React, { useEffect, useState } from "react"; import { ActivityIndicator,
   Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, } from "react-native";
@@ -33,9 +35,17 @@ export function MobileFocusModeTopBarV4({ lessonTitle, activeStep, nextActionLab
       onChuyenDeToggled?.(next); } catch (_errV605) { recordHandledCatchV605(_errV605); } finally { setToggling(false); } }; void toggling; void handleToggleCd; void nextActionLabel;
   void onTriggerNextAction; void onOpenFormulaModal; return (<View style={styles.focusBar}>
       <View style={styles.focusLeft}>
-        {onBack ? (<Pressable style={styles.focusGhostBtn} onPress={onBack}>
+        {onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay về sảnh khóa học"
+            hitSlop={FOCUS_TOUCH_HIT_SLOP_V605}
+            style={[styles.focusGhostBtn, { minHeight: 44, minWidth: 74, justifyContent: "center", alignItems: "center" }]}
+            onPress={onBack}
+          >
             <Text style={styles.focusGhostText}>← Sảnh</Text>
-          </Pressable>) : null}
+          </Pressable>
+        ) : null}
         <Pressable style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }} onPress={onOpenSyllabus}>
           <View style={{ backgroundColor: "rgba(16,185,129,0.22)", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
             <Text style={{ color: "#a7f3d0", fontSize: 11, fontWeight: "800" }}>B{activeStep}/4</Text>
@@ -50,11 +60,12 @@ export function MobileFocusModeTopBarV4({ lessonTitle, activeStep, nextActionLab
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Mở menu điều khiển và mục lục bài học"
-          style={[styles.focusGhostBtn, { width: 38, height: 34, paddingHorizontal: 0, alignItems: "center", justifyContent: "center", gap: 5 }]}
+          hitSlop={FOCUS_TOUCH_HIT_SLOP_V605}
+          style={[styles.focusGhostBtn, { width: 44, height: 44, minHeight: 44, paddingHorizontal: 0, alignItems: "center", justifyContent: "center", gap: 5 }]}
           onPress={onOpenSyllabus}
         >
-          <View style={{ width: 16, height: 2, borderRadius: 2, backgroundColor: "#ffffff" }} />
-          <View style={{ width: 16, height: 2, borderRadius: 2, backgroundColor: "#ffffff" }} />
+          <View style={{ width: 16, height: 2, borderRadius: 2, backgroundColor: themeTokensV605.bgSurface }} />
+          <View style={{ width: 16, height: 2, borderRadius: 2, backgroundColor: themeTokensV605.bgSurface }} />
         </Pressable>
       </View>
     </View>); }
@@ -153,7 +164,7 @@ export function MobileScaffoldedEssayCardV4({ initialTwin, courseId, lessonId, s
       {(twin.steps ?? []).map((st: any) => { const idx = st.stepIndex as 1 | 2 | 3; const isDone = Boolean(passed[idx]);
         const isLocked = idx > 1 && !passed[idx - 1]; return (<View
             key={idx}
-            style={[styles.stepBox, isDone && { borderColor: "#10b981", backgroundColor: "#ecfdf5" }, isLocked && { opacity: 0.6 },]}
+            style={[styles.stepBox, isDone && { borderColor: "#10b981", backgroundColor: themeTokensV605.bgEmeraldSoft }, isLocked && { opacity: 0.6 },]}
           >
             <View style={{ gap: 2 }}>
               {String(st.promptLabel ?? "").includes("$") && renderMath ? (MathBlock(`${isDone ? "✅ " : "⬜ "}${String(st.promptLabel ?? "")}`)) : (
@@ -283,7 +294,7 @@ export function MobileDiscoverCoursesZone2V4({ sessionToken, studentGrade, enrol
           </View>
           {zone1.map((c: any) => (<View
               key={`z1-${c.courseId}`}
-              style={[styles.discoverCard, { borderColor: "#86EFAC", backgroundColor: "#F0FDF4" }]}
+              style={[styles.discoverCard, { borderColor: "#86EFAC", backgroundColor: themeTokensV605.bgGreenSoft }]}
             >
               <View style={styles.rowBetween}>
                 <Text style={styles.formulaScopeBadge}>{c.grade} · Đã mở</Text>
@@ -370,7 +381,7 @@ export function MobileDiscoverCoursesZone2V4({ sessionToken, studentGrade, enrol
           </View>
         </View>))}
       {sessionToken ? (<View style={styles.backupBox}>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: "#1e293b" }}>
+          <Text style={{ fontSize: 13, fontWeight: "700", color: themeTokensV605.textPrimary }}>
             🔑 Đồng bộ khóa học bằng Mã đơn dự phòng (khi phụ huynh đăng ký nhầm Email khác):
           </Text>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
@@ -408,42 +419,42 @@ export function MobileDiscoverCoursesZone2V4({ sessionToken, studentGrade, enrol
         />) : null}
     </View>); }
 const styles = StyleSheet.create({ focusBar: { minHeight: 48, backgroundColor: "#0F241D", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7,
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, },
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" as const, gap: 8, },
   focusLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7 }, focusRight: { flexDirection: "row", alignItems: "center", gap: 6 },
   focusGhostBtn: { backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, },
   focusGhostText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" }, focusTitle: { color: "#FFFFFF", fontSize: 13.5, fontWeight: "800" },
-  focusSub: { color: "#A7F3D0", fontSize: 11 }, formulaBtn: { backgroundColor: "#ECFDF5", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, },
+  focusSub: { color: "#A7F3D0", fontSize: 11 }, formulaBtn: { backgroundColor: themeTokensV605.bgEmeraldSoft, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, },
   formulaBtnText: { color: "#065F46", fontSize: 12, fontWeight: "800" }, nextActionBanner: { backgroundColor: ACCENT, borderRadius: 10, paddingVertical: 9,
     paddingHorizontal: 12, alignItems: "center", }, nextActionText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" }, chuyenDeBar: { flexDirection: "row",
-    alignItems: "center", justifyContent: "space-between", gap: 10, backgroundColor: "#F0FDF4", borderWidth: 1, borderColor: "#BBF7D0", borderRadius: 11,
+    alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" as const, gap: 10, backgroundColor: themeTokensV605.bgGreenSoft, borderWidth: 1, borderColor: "#BBF7D0", borderRadius: 11,
     paddingHorizontal: 12, paddingVertical: 8, }, chuyenDeTitle: { fontSize: 13, fontWeight: "800", color: "#065F46" },
-  chuyenDeSub: { fontSize: 12, color: "#334155", lineHeight: 17 }, lateBanner: { backgroundColor: "#FFFBEB", borderWidth: 1, borderColor: "#FCD34D",
+  chuyenDeSub: { fontSize: 12, color: themeTokensV605.textSecondary, lineHeight: 17 }, lateBanner: { backgroundColor: themeTokensV605.bgAmberSoft, borderWidth: 1, borderColor: "#FCD34D",
     borderRadius: 10, padding: 9, }, lateBannerText: { fontSize: 12.5, fontWeight: "700", color: "#92400E" },   rowBetween: { flexDirection: "row", flexWrap: "wrap",
-    alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, }, sheetHeading: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
-  sheetSub: { fontSize: 12.5, color: "#64748B", lineHeight: 18 }, closeBtn: { backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#CBD5E1",
-    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, }, closeBtnText: { fontSize: 13, fontWeight: "700", color: "#0F172A" }, tabPill: {
-    borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: "#FFFFFF", },
-  tabPillActive: { backgroundColor: ACCENT, borderColor: ACCENT }, tabPillText: { fontSize: 12.5, fontWeight: "700", color: "#334155" },
-  tabPillTextActive: { color: "#FFFFFF" }, input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 10, paddingHorizontal: 12,
-    paddingVertical: 10, fontSize: 16, color: "#0F172A", }, formulaCard: { borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 14, padding: 12,
-    backgroundColor: "#FFFFFF", gap: 8, }, formulaScopeBadge: { alignSelf: "flex-start", backgroundColor: "#DCFCE7", color: "#166534", fontSize: 11,
+    alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, }, sheetHeading: { fontSize: 16, fontWeight: "800", color: themeTokensV605.textPrimary },
+  sheetSub: { fontSize: 12.5, color: "#64748B", lineHeight: 18 }, closeBtn: { backgroundColor: themeTokensV605.bgMuted, borderWidth: 1, borderColor: "#CBD5E1",
+    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, }, closeBtnText: { fontSize: 13, fontWeight: "700", color: themeTokensV605.textPrimary }, tabPill: {
+    borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: themeTokensV605.bgSurface, },
+  tabPillActive: { backgroundColor: ACCENT, borderColor: ACCENT }, tabPillText: { fontSize: 12.5, fontWeight: "700", color: themeTokensV605.textSecondary },
+  tabPillTextActive: { color: "#FFFFFF" }, input: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 10, paddingHorizontal: 12,
+    paddingVertical: 10, fontSize: 16, color: themeTokensV605.textPrimary, }, formulaCard: { borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 14, padding: 12,
+    backgroundColor: themeTokensV605.bgSurface, gap: 8, }, formulaScopeBadge: { alignSelf: "flex-start", backgroundColor: "#DCFCE7", color: "#166534", fontSize: 11,
     fontWeight: "800", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, },
-  formulaCardTitle: { fontSize: 14.5, fontWeight: "800", color: "#0F172A", lineHeight: 20 }, formulaBox: { backgroundColor: "#F8FAFC", borderWidth: 1,
-    borderColor: "#E2E8F0", borderRadius: 10, padding: 9, gap: 4, }, formulaLabel: { fontSize: 12, fontWeight: "700", color: "#334155" },
-  formulaMathFallback: { fontSize: 13.5, fontWeight: "700", color: "#0F172A" }, formulaNote: { fontSize: 11.5, color: "#047857" }, casioBox: {
-    backgroundColor: "#EFF6FF", borderRadius: 9, padding: 8, }, casioText: { fontSize: 12, color: "#1E3A8A", lineHeight: 17 }, trickBox: {
-    backgroundColor: "#FFFBEB", borderWidth: 1, borderColor: "#FDE68A", borderRadius: 9, padding: 8, gap: 3, },
+  formulaCardTitle: { fontSize: 14.5, fontWeight: "800", color: themeTokensV605.textPrimary, lineHeight: 20 }, formulaBox: { backgroundColor: themeTokensV605.bgSubtle, borderWidth: 1,
+    borderColor: "#E2E8F0", borderRadius: 10, padding: 9, gap: 4, }, formulaLabel: { fontSize: 12, fontWeight: "700", color: themeTokensV605.textSecondary },
+  formulaMathFallback: { fontSize: 13.5, fontWeight: "700", color: themeTokensV605.textPrimary }, formulaNote: { fontSize: 11.5, color: "#047857" }, casioBox: {
+    backgroundColor: themeTokensV605.bgBlueSoft, borderRadius: 9, padding: 8, }, casioText: { fontSize: 12, color: "#1E3A8A", lineHeight: 17 }, trickBox: {
+    backgroundColor: themeTokensV605.bgAmberSoft, borderWidth: 1, borderColor: "#FDE68A", borderRadius: 9, padding: 8, gap: 3, },
   trickText: { fontSize: 12, color: "#92400E", lineHeight: 17 }, essayCard: { borderWidth: 2, borderColor: ACCENT, borderRadius: 16, padding: 14,
-    backgroundColor: "#F0FDF4", gap: 10, }, essayKicker: { fontSize: 11.5, fontWeight: "800", color: ACCENT }, swapTwinBtn: { backgroundColor: "#FFFFFF",
+    backgroundColor: themeTokensV605.bgGreenSoft, gap: 10, }, essayKicker: { fontSize: 11.5, fontWeight: "800", color: ACCENT }, swapTwinBtn: { backgroundColor: themeTokensV605.bgSurface,
     borderWidth: 1, borderColor: "#86EFAC", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, },
-  swapTwinText: { fontSize: 12, fontWeight: "800", color: ACCENT }, promptBox: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#BBF7D0",
-    borderRadius: 11, padding: 10, }, stepBox: { backgroundColor: "#FFFFFF", borderWidth: 1.5, borderColor: "#CBD5E1", borderRadius: 12, padding: 10, gap: 6, },
-  stepTitle: { fontSize: 13, fontWeight: "700", color: "#0F172A" }, primaryBtn: { backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 13,
+  swapTwinText: { fontSize: 12, fontWeight: "800", color: ACCENT }, promptBox: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: "#BBF7D0",
+    borderRadius: 11, padding: 10, }, stepBox: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: "#CBD5E1", borderRadius: 12, padding: 10, gap: 6, },
+  stepTitle: { fontSize: 13, fontWeight: "700", color: themeTokensV605.textPrimary }, primaryBtn: { backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 13,
     paddingVertical: 10, }, primaryBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
-  bodyText: { fontSize: 13.5, color: "#0F172A", lineHeight: 19 }, modelSolutionBox: { backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#10B981",
+  bodyText: { fontSize: 13.5, color: themeTokensV605.textPrimary, lineHeight: 19 }, modelSolutionBox: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 2, borderColor: "#10B981",
     borderRadius: 12, padding: 12, gap: 6, }, modelSolutionTitle: { fontSize: 13.5, fontWeight: "800", color: "#047857" },
   warningItem: { fontSize: 12, color: "#991B1B", lineHeight: 17 }, reportPill: { borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 999,
-    paddingHorizontal: 8, paddingVertical: 3, backgroundColor: "#FFFFFF", }, reportPillText: { fontSize: 11.5, fontWeight: "700", color: "#64748B" },
-  zone2Heading: { fontSize: 16, fontWeight: "800", color: ACCENT }, discoverCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE5DF",
-    borderRadius: 14, padding: 14, gap: 7, width: "100%", overflow: "hidden", }, bulletLine: { fontSize: 12.5, color: "#475569", lineHeight: 18, flexShrink: 1 }, backupBox: { backgroundColor: "#FFFFFF",
+    paddingHorizontal: 8, paddingVertical: 3, backgroundColor: themeTokensV605.bgSurface, }, reportPillText: { fontSize: 11.5, fontWeight: "700", color: "#64748B" },
+  zone2Heading: { fontSize: 16, fontWeight: "800", color: ACCENT }, discoverCard: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: "#DFE5DF",
+    borderRadius: 14, padding: 14, gap: 7, width: "100%", overflow: "hidden", }, bulletLine: { fontSize: 12.5, color: "#475569", lineHeight: 18, flexShrink: 1 }, backupBox: { backgroundColor: themeTokensV605.bgSurface,
     borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 12, padding: 12, gap: 8, }, });

@@ -1,10 +1,14 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native'; import { ACCENT, Card, Chip, EmptyState,
+import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View, BackHandler } from "react-native"; import { ACCENT, Card, Chip, EmptyState,
   ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import {
   appendEssayQuestionToGeneratedExam, createExamShareLink, deleteExamShareLink, deleteGeneratedExam, getExamAnswerKey, listExamShareLinks, listQuestionBank,
   setExamPublished, setExamShareLinkEnabled, updateExamShareLink, type ExamShareLink, type ExamShareLinkConfig, type TeacherCreds, } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth'; const QUESTION_TYPE_LABELS: Record<string, string> = { multiple_choice: 'Trắc nghiệm', true_false: 'Đúng/Sai',
   short_answer: 'Trả lời ngắn', essay: 'Tự luận', }; export default function TeacherExamScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605();
   const { id: idParam } = useLocalSearchParams<{ id: string }>(); const examId = Number(idParam); const { teacherAuth } = useAuth();
   const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const bank = useQuery({
@@ -222,5 +226,5 @@ const styles = StyleSheet.create({ title: { fontSize: 20, fontWeight: '800', col
     borderColor: ACCENT, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, }, smallBtnDanger: { borderColor: '#c0392b' },
   smallBtnText: { color: ACCENT, fontSize: 14, fontWeight: '700' }, smallBtnTextDanger: { color: '#c0392b' }, disabled: { opacity: 0.45 },
   pressed: { opacity: 0.85 }, cancelBtn: { alignItems: 'center', paddingVertical: 8 }, cancelText: { color: '#5a665e', fontSize: 15, fontWeight: '600' },
-  dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10, paddingVertical: 12, alignItems: 'center', backgroundColor: '#fff', },
+  dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10, paddingVertical: 12, alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, },
   dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' }, });

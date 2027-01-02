@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useQuery } from '@tanstack/react-query'; import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'; import { getStudentPlusStatus,
   MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE, type StudentPlusStatus, } from '../lib/api'; import { useAuth } from '../lib/auth';
 import { ACCENT, PrimaryButton } from './ui'; export function useStudentPlusStatus(enabled = true) { const { token, student } = useAuth(); return useQuery({
@@ -40,8 +41,8 @@ export function StudentPlusModal({ visible, reason, onClose, }: { visible: boole
       </View>
     </Modal>); }
 const styles = StyleSheet.create({ backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'center', padding: 18, }, card: {
-    backgroundColor: '#ffffff', borderRadius: 18, padding: 18, gap: 12, }, header: { flexDirection: 'row', justifyContent: 'space-between',
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 18, padding: 18, gap: 12, }, header: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const,
     alignItems: 'center', }, title: { fontSize: 17, fontWeight: '800', color: '#1c2420', }, closeText: { fontSize: 14, fontWeight: '700', color: ACCENT, },
-  reasonText: { fontSize: 13.5, color: '#374151', lineHeight: 19, }, noticeBox: { backgroundColor: '#f4f8f5', borderRadius: 12, borderWidth: 1,
+  reasonText: { fontSize: 13.5, color: '#374151', lineHeight: 19, }, noticeBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1,
     borderColor: '#d5e4da', padding: 13, gap: 6, }, noticeTitle: { fontSize: 14, fontWeight: '800', color: ACCENT, }, noticeBody: { fontSize: 13,
     color: '#4b5563', lineHeight: 19, }, });

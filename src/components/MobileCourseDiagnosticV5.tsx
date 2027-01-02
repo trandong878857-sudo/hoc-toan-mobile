@@ -1,3 +1,7 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
+import { FOCUS_TOUCH_HIT_SLOP_V605 } from "../lib/mobileNavigationGuardV605";
+import { pauseAllMobileMediaV605, setMobileOverlayMediaLockV605 } from "../lib/mobileMediaMutexV605";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchWithTimeoutV605, recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useEffect, useMemo, useRef, useState } from 'react'; import { ActivityIndicator,
   Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, } from 'react-native';
@@ -34,7 +38,13 @@ function bandPalette(band: string) { if (band === 'red') { return { bg: '#FEF2F2
 export function MobileCourseDiagnosticModalV5({ visible, courseId, courseTitle, mode = 'full', sessionToken, accessCode, defaultEmail = '', apiBaseUrl, onClose,
   onCompletedAndSelectTopic, }: { visible: boolean; courseId: number; courseTitle?: string; mode?: 'full' | 'mini6'; sessionToken?: string | null;
   accessCode?: string | null; defaultEmail?: string; apiBaseUrl?: string; onClose: () => void;
-  onCompletedAndSelectTopic?: (res: { lessonId?: number; lessonCode?: string; summary?: any }) => void; }) { const [loading, setLoading] = useState(false);
+  onCompletedAndSelectTopic?: (res: { lessonId?: number; lessonCode?: string; summary?: any }) => void; }) { const insets = useSafeAreaInsets();
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    setMobileOverlayMediaLockV605(`mobile-diag-${courseId}`, Boolean(visible));
+    if (visible) pauseAllMobileMediaV605(null);
+    return () => setMobileOverlayMediaLockV605(`mobile-diag-${courseId}`, false);
+  }, [visible, courseId]);
   const [submitting, setSubmitting] = useState(false); const [attempt, setAttempt] = useState<any | null>(null);
   const [answers, setAnswers] = useState<Record<string, any>>({}); const [activeIdx, setActiveIdx] = useState(0);
   const [syncEmail, setSyncEmail] = useState(defaultEmail); const [resultData, setResultData] = useState<any | null>(null);
@@ -72,7 +82,7 @@ export function MobileCourseDiagnosticModalV5({ visible, courseId, courseTitle, 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         { }
-        <View style={styles.headerBar}>
+        <View style={[styles.headerBar, { paddingTop: Math.max(insets.top + 8, 14) }]}>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerKicker}>
               {mode === 'mini6' ? '🎯 MINI-TEST CHẨN ĐOÁN MIỄN PHÍ (6 CÂU)'
@@ -87,8 +97,14 @@ export function MobileCourseDiagnosticModalV5({ visible, courseId, courseTitle, 
                 ⏱ {fmtClockSec(remainingSec)} · {answeredCount}/{questions.length}
               </Text>
             </View>) : null}
-          <Pressable style={styles.closeBtn} onPress={onClose}>
-            <Text style={styles.closeBtnText}>Đóng</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tạm đóng bài đánh giá đầu vào và quay lại"
+            hitSlop={FOCUS_TOUCH_HIT_SLOP_V605}
+            style={[styles.closeBtn, { minHeight: 44, minWidth: 72, justifyContent: "center", alignItems: "center" }]}
+            onPress={onClose}
+          >
+            <Text style={styles.closeBtnText}>← Quay lại</Text>
           </Pressable>
         </View>
         <ScrollView
@@ -323,7 +339,7 @@ export function MobileAdaptiveGrowthBannerV5({ courseId, v5Data, sessionToken, a
                 </Pressable>) : null}
             </View>
           </View>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155' }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: themeTokensV605.textSecondary }}>
             🔴 {v5Data.redCount} Đỏ · 🟡 {v5Data.amberCount} Vàng · 🟢 {v5Data.greenCount} Xanh
           </Text>
           {activeTp ? (<View
@@ -354,7 +370,7 @@ export function MobileTodayTop3RadarV5({ sessionToken, onOpenCourseStudy, }: { s
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#047857' }}>
               ƯU TIÊN #{idx + 1} · ~{t.estimatedMinutes ?? 15} phút
             </Text>
-            <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0F172A' }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: themeTokensV605.textPrimary }}>
               {formatInlineTexForNativeText(String(t.title ?? ''))}
             </Text>
             <Text style={{ fontSize: 12, color: '#475569' }}>{t.subtitle}</Text>
@@ -372,7 +388,7 @@ export function MobileUnifiedMistakeNotebookV5({ sessionToken, }: { sessionToken
       sessionToken, }) .then((res) => { if (alive && Array.isArray(res?.mistakes)) setItems(res.mistakes); }) .catch(() => {}); return () => { alive = false; };
   }, [sessionToken]); const resolveItem = async (id: number) => { try { await callMobileClassroomV5Api('mistakes/resolve', { method: 'POST', sessionToken,
         body: { mistakeId: id }, }); setItems((prev) => prev.filter((x) => x.id !== id)); } catch (_errV605) { recordHandledCatchV605(_errV605); } }; if (!sessionToken) return null; return (<View
-      style={[styles.mistakeWrap, items.length > 0 && { borderColor: '#FCA5A5', backgroundColor: '#FFF5F5' },]}
+      style={[styles.mistakeWrap, items.length > 0 && { borderColor: '#FCA5A5', backgroundColor: themeTokensV605.bgSurface },]}
     >
       <Pressable style={styles.rowBetween} onPress={() => setOpen((v) => !v)}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -400,7 +416,7 @@ export function MobileUnifiedMistakeNotebookV5({ sessionToken, }: { sessionToken
                     <Text style={styles.ghostPillText}>✓ Đã hiểu</Text>
                   </Pressable>
                 </View>
-                <Text style={{ fontSize: 13, color: '#0F172A', lineHeight: 19 }}>
+                <Text style={{ fontSize: 13, color: themeTokensV605.textPrimary, lineHeight: 19 }}>
                   {formatInlineTexForNativeText(String(m.promptTex ?? ''))}
                 </Text>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#059669' }}>
@@ -409,43 +425,43 @@ export function MobileUnifiedMistakeNotebookV5({ sessionToken, }: { sessionToken
               </View>)))}
         </View>) : null}
     </View>); }
-const styles = StyleSheet.create({ modalRoot: { flex: 1, backgroundColor: '#F8FAFC' }, headerBar: { backgroundColor: '#064E3B',
+const styles = StyleSheet.create({ modalRoot: { flex: 1, backgroundColor: themeTokensV605.bgSubtle }, headerBar: { backgroundColor: '#064E3B',
     paddingTop: Platform.OS === 'ios' ? 50 : 18, paddingBottom: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, },
   headerKicker: { color: '#A7F3D0', fontSize: 10.5, fontWeight: '800' }, headerTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
   timerPill: { backgroundColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, },
   timerText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' }, closeBtn: { backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 11,
     paddingVertical: 6, borderRadius: 9, }, closeBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
   scrollBody: { padding: 14, gap: 12, paddingBottom: 32 }, centerBox: { padding: 32, alignItems: 'center', gap: 10 },
-  subText: { fontSize: 12.5, color: '#475569', lineHeight: 18 }, scoreSummaryBox: { backgroundColor: '#ECFDF5', borderWidth: 1.5, borderColor: '#6EE7B7',
+  subText: { fontSize: 12.5, color: '#475569', lineHeight: 18 }, scoreSummaryBox: { backgroundColor: themeTokensV605.bgEmeraldSoft, borderWidth: 1.5, borderColor: '#6EE7B7',
     borderRadius: 14, padding: 14, gap: 4, }, scoreKicker: { fontSize: 11, fontWeight: '800', color: '#047857' },
-  scoreBig: { fontSize: 26, fontWeight: '900', color: '#064E3B' }, sectionHeading: { fontSize: 14.5, fontWeight: '800', color: '#0F172A', marginTop: 4 },
-  topicCard: { borderWidth: 1.5, borderRadius: 12, padding: 11, gap: 5 }, topicTitle: { fontSize: 13.5, fontWeight: '800', color: '#0F172A' }, bandTag: {
+  scoreBig: { fontSize: 26, fontWeight: '900', color: '#064E3B' }, sectionHeading: { fontSize: 14.5, fontWeight: '800', color: themeTokensV605.textPrimary, marginTop: 4 },
+  topicCard: { borderWidth: 1.5, borderRadius: 12, padding: 11, gap: 5 }, topicTitle: { fontSize: 13.5, fontWeight: '800', color: themeTokensV605.textPrimary }, bandTag: {
     fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', }, emailSyncBox: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 11, gap: 6, },
-  emailSyncLabel: { fontSize: 12, color: '#334155', fontWeight: '600' }, input: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#94A3B8',
-    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15, color: '#0F172A', }, qNumChip: { width: 34, height: 34, borderRadius: 17,
-    borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 11, gap: 6, },
+  emailSyncLabel: { fontSize: 12, color: themeTokensV605.textSecondary, fontWeight: '600' }, input: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#94A3B8',
+    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15, color: themeTokensV605.textPrimary, }, qNumChip: { width: 34, height: 44, borderRadius: 17,
+    borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center', },
   qNumChipDone: { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }, qNumChipActive: { backgroundColor: ACCENT, borderColor: ACCENT },
-  qNumText: { fontSize: 12.5, fontWeight: '800', color: '#334155' }, qCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1',
+  qNumText: { fontSize: 12.5, fontWeight: '800', color: themeTokensV605.textSecondary }, qCard: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#CBD5E1',
     borderRadius: 14, padding: 13, gap: 10, }, qMetaBadge: { fontSize: 12, fontWeight: '800', color: ACCENT }, optBtn: { flexDirection: 'row',
-    alignItems: 'center', gap: 10, padding: 10, borderRadius: 11, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', },
-  optBtnActive: { borderColor: ACCENT, borderWidth: 2, backgroundColor: '#ECFDF5' }, optLetter: { width: 26, height: 26, borderRadius: 13,
+    alignItems: 'center', gap: 10, padding: 10, borderRadius: 11, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: themeTokensV605.bgSubtle, },
+  optBtnActive: { borderColor: ACCENT, borderWidth: 2, backgroundColor: themeTokensV605.bgEmeraldSoft }, optLetter: { width: 26, height: 44, borderRadius: 13,
     backgroundColor: ACCENT, color: '#FFFFFF', textAlign: 'center', lineHeight: 26, fontWeight: '800', fontSize: 13, overflow: 'hidden', },
-  optText: { flex: 1, fontSize: 13.5, color: '#0F172A', lineHeight: 19 }, tfRow: { padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC', }, tfToggle: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF', }, tfToggleActive: { backgroundColor: ACCENT, borderColor: ACCENT },
-  tfToggleText: { fontSize: 12.5, fontWeight: '800', color: '#334155' }, navRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  footerBar: { paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: '#FFFFFF', flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', gap: 8, }, footerMeta: { fontSize: 12, color: '#475569', fontWeight: '700' }, primaryBtn: {
+  optText: { flex: 1, fontSize: 13.5, color: themeTokensV605.textPrimary, lineHeight: 19 }, tfRow: { padding: 10, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0',
+    backgroundColor: themeTokensV605.bgSubtle, }, tfToggle: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1',
+    backgroundColor: themeTokensV605.bgSurface, }, tfToggleActive: { backgroundColor: ACCENT, borderColor: ACCENT },
+  tfToggleText: { fontSize: 12.5, fontWeight: '800', color: themeTokensV605.textSecondary }, navRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, marginTop: 4 },
+  footerBar: { paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: themeTokensV605.bgSurface, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, }, footerMeta: { fontSize: 12, color: '#475569', fontWeight: '700' }, primaryBtn: {
     backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 9, alignItems: 'center', },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }, ghostPill: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1',
-    borderRadius: 9, paddingHorizontal: 10, paddingVertical: 6, }, ghostPillText: { fontSize: 12, fontWeight: '800', color: '#0F172A' }, rowBetween: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, }, bannerWrap: { borderWidth: 1.5, borderRadius: 12, padding: 10,
-    gap: 6, }, pausedBar: { backgroundColor: '#EFF6FF', borderRadius: 9, padding: 8, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', gap: 8, }, pausedText: { flex: 1, fontSize: 12, fontWeight: '700', color: '#1E3A8A' }, growthPill: { fontSize: 12,
+  primaryBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }, ghostPill: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#CBD5E1',
+    borderRadius: 9, paddingHorizontal: 10, paddingVertical: 6, }, ghostPillText: { fontSize: 12, fontWeight: '800', color: themeTokensV605.textPrimary }, rowBetween: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, }, bannerWrap: { borderWidth: 1.5, borderRadius: 12, padding: 10,
+    gap: 6, }, pausedBar: { backgroundColor: themeTokensV605.bgBlueSoft, borderRadius: 9, padding: 8, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, }, pausedText: { flex: 1, fontSize: 12, fontWeight: '700', color: '#1E3A8A' }, growthPill: { fontSize: 12,
     fontWeight: '800', color: '#065F46', flex: 1, }, activeTopicPrescription: { borderWidth: 1, borderRadius: 9, padding: 8, flexDirection: 'row',
-    alignItems: 'center', gap: 8, }, radarCard: { backgroundColor: '#F0FDF4', borderWidth: 1.5, borderColor: '#86EFAC', borderRadius: 14, padding: 12, gap: 8,
-  }, radarKicker: { fontSize: 11, fontWeight: '800', color: '#065F46' }, radarItem: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#BBF7D0',
-    borderRadius: 11, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8, }, mistakeWrap: { backgroundColor: '#FFFFFF', borderWidth: 1,
-    borderColor: '#DFE5DF', borderRadius: 14, padding: 13, }, mistakeCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#FECACA',
+    alignItems: 'center', gap: 8, }, radarCard: { backgroundColor: themeTokensV605.bgGreenSoft, borderWidth: 1.5, borderColor: '#86EFAC', borderRadius: 14, padding: 12, gap: 8,
+  }, radarKicker: { fontSize: 11, fontWeight: '800', color: '#065F46' }, radarItem: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#BBF7D0',
+    borderRadius: 11, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8, }, mistakeWrap: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
+    borderColor: '#DFE5DF', borderRadius: 14, padding: 13, }, mistakeCard: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#FECACA',
     borderRadius: 10, padding: 10, gap: 5, }, });

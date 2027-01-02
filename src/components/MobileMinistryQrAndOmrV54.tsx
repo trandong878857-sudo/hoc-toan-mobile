@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { fetchWithTimeoutV605, recordHandledCatchV605, safeParseJsonV605, scheduleManagedTimeoutV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker'; import * as Linking from 'expo-linking'; import { router } from 'expo-router';
@@ -224,7 +225,7 @@ export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName,
       const picked = source === 'camera' ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.88 })
         : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.88 }); if (picked.canceled || !picked.assets?.[0]) return;
       setScanningOmr(true); const asset = picked.assets[0]; const longest = Math.max(asset.width ?? 0, asset.height ?? 0);
-      const actions = longest > 1080 ? [asset.width >= asset.height ? { resize: { width: 1080 } } : { resize: { height: 1080 } }] : [];
+      const actions = longest > 1080 ? [asset.width >= asset.height ? { resize: { width: 1080, maxWidth: "100%" as const } } : { resize: { height: 1080 } }] : [];
       const manip = await manipulateAsync(asset.uri, actions, { compress: 0.84, format: SaveFormat.JPEG, base64: true });
       if (!manip.base64) throw new Error('Không đọc được ảnh vừa chụp.'); const reqId = `OMR_${Date.now()}`; const omrPromise = new Promise<any>((resolve) => {
         pendingOmrResolver.current = resolve;
@@ -367,7 +368,7 @@ export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName,
                               <Text style={{ fontWeight: '800', fontSize: 12 }}>{lbl})</Text>
                               {(['Đ', 'S'] as const).map((ds) => { const on = curP2[sIdx] === ds; return (
                                   <Pressable key={ds} onPress={() => togglePart2Sub(qKey, sIdx, ds)} style={[st.miniBub, on && st.bubOn]}>
-                                    <Text style={[{ fontSize: 11, fontWeight: '800', color: '#1e293b' }, on && st.bubTxtOn]}>{ds}</Text>
+                                    <Text style={[{ fontSize: 11, fontWeight: '800', color: themeTokensV605.textPrimary }, on && st.bubTxtOn]}>{ds}</Text>
                                   </Pressable>); })}
                             </View>))}
                         </View>) : pt === 'III' ? (
@@ -411,7 +412,7 @@ export function MobileClassroomQrSheetViewV54({ initialCode, defaultStudentName,
 export function MobileStudentQrAndBackpackCardV54({ studentName, studentEmail }: { studentName?: string; studentEmail?: string }) {
   const [quickCode, setQuickCode] = useState(''); return (<Card>
       <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center' }}>
           <Text style={st.secTitle}>📷 Quét Phiếu QR Bộ GD&ĐT & Balo Đề Trên Lớp</Text>
           <View style={{ backgroundColor: '#dcfce7', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ fontSize: 10.5, fontWeight: '900', color: '#166534' }}>2 MẶT CHUẨN BỘ</Text></View>
         </View>
@@ -442,7 +443,7 @@ export function MobileTeacherQrMinistryStudioCardV54({ teacherName }: { teacherN
         </View>
         <PrimaryButton title={busy ? 'Đang sinh phiếu Bộ GD&ĐT...' : '✨ Tạo Mã QR & Phôi Phiếu 2 Mặt Bộ GD&ĐT'} disabled={busy} onPress={() => void handleCreate()} />
         {created && (<View style={[st.bpRow, { flexDirection: 'column', alignItems: 'flex-start', marginTop: 4 }]}>
-            <Text style={{ fontWeight: '800', color: '#0f172a', fontSize: 13.5 }}>✓ Mã phiếu QR: {created.code} · Mã quản trị GV: {created.teacherManageToken}</Text>
+            <Text style={{ fontWeight: '800', color: themeTokensV605.textPrimary, fontSize: 13.5 }}>✓ Mã phiếu QR: {created.code} · Mã quản trị GV: {created.teacherManageToken}</Text>
             <View style={st.rowWrap}>
               <Pressable onPress={() => void Linking.openURL(`${PROD_ORIGIN_V54}/api/v54/ministry-sheet/${encodeURIComponent(created.code)}`)} style={st.printBtn}><Text style={st.btnTxt}>🖨️ Mở PDF In 2 Mặt Chuẩn Bộ</Text></Pressable>
               <Pressable onPress={() => router.push(`/s/${created.code}` as any)} style={st.goBtn}><Text style={st.btnTxt}>Xem trang HS & Hậu kiểm</Text></Pressable>
@@ -451,15 +452,15 @@ export function MobileTeacherQrMinistryStudioCardV54({ teacherName }: { teacherN
       </View>
     </Card>); }
 const st = StyleSheet.create({ container: { padding: 14, gap: 12, paddingBottom: 36 },
-  hiddenWorker: { width: 1, height: 1, opacity: 0, position: 'absolute', left: -9999 }, secTitle: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
+  hiddenWorker: { width: 1, height: 1, opacity: 0, position: 'absolute', left: -9999 }, secTitle: { fontSize: 15, fontWeight: '800', color: themeTokensV605.textPrimary },
   subText: { fontSize: 12.5, color: '#475569', lineHeight: 18 }, lookupRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  inputFlex: { flex: 1, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: '#fff', fontSize: 13.5 },
-  inputFull: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: '#fff', fontSize: 13.5 },
+  inputFlex: { flex: 1, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: themeTokensV605.bgSurface, fontSize: 13.5 },
+  inputFull: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: themeTokensV605.bgSurface, fontSize: 13.5 },
   goBtn: { backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 10 },
   bpBtn: { backgroundColor: '#0284c7', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 10 },
   btnTxt: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  bpRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#86efac' },
+  bpRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, backgroundColor: themeTokensV605.bgGreenSoft, borderWidth: 1, borderColor: '#86efac' },
   bpTitle: { fontSize: 13.5, fontWeight: '800', color: '#065f46' }, bpScore: { fontSize: 12.5, fontWeight: '900', color: '#047857' },
   hero: { backgroundColor: '#0f172a', borderRadius: 16, padding: 16, gap: 6 }, heroTag: { fontSize: 11.5, fontWeight: '800', color: '#6ee7b7' },
   heroTitle: { fontSize: 18, fontWeight: '900', color: '#fff' }, heroSub: { fontSize: 12.5, color: '#cbd5e1', lineHeight: 18 },
@@ -469,15 +470,15 @@ const st = StyleSheet.create({ container: { padding: 14, gap: 12, paddingBottom:
   xlsxBtn: { backgroundColor: '#15803d', borderRadius: 9, paddingVertical: 9, alignItems: 'center' },
   scoreCard: { backgroundColor: '#1e3a8a', borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   rescanBtn: { backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8 },
-  camBox: { marginTop: 8, padding: 11, borderRadius: 12, backgroundColor: '#f0f9ff', borderWidth: 1, borderColor: '#7dd3fc', gap: 6 },
-  secBtn: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#64748b', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9 },
-  secBtnTxt: { color: '#1e293b', fontWeight: '800', fontSize: 12 },
-  qCard: { borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#f8fafc', borderRadius: 11, padding: 11, gap: 4 },
-  qTitle: { fontSize: 12.5, fontWeight: '800', color: '#0f172a' },
-  bub: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: '#334155', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  bubOn: { backgroundColor: '#0f172a', borderColor: '#0f172a' }, bubTxt: { fontWeight: '800', color: '#0f172a', fontSize: 13 }, bubTxtOn: { color: '#fff' },
-  p2Chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
-  miniBub: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: '#64748b', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  ansRow: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 11, padding: 11, gap: 4, backgroundColor: '#fff' },
-  ansOk: { backgroundColor: '#f0fdf4', borderColor: '#86efac' }, ansWrong: { backgroundColor: '#fff1f2', borderColor: '#fca5a5' },
+  camBox: { marginTop: 8, padding: 11, borderRadius: 12, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#7dd3fc', gap: 6 },
+  secBtn: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#64748b', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9 },
+  secBtnTxt: { color: themeTokensV605.textPrimary, fontWeight: '800', fontSize: 12 },
+  qCard: { borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: themeTokensV605.bgSubtle, borderRadius: 11, padding: 11, gap: 4 },
+  qTitle: { fontSize: 12.5, fontWeight: '800', color: themeTokensV605.textPrimary },
+  bub: { width: 36, height: 44, borderRadius: 18, borderWidth: 1.5, borderColor: '#334155', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center' },
+  bubOn: { backgroundColor: '#0f172a', borderColor: '#0f172a' }, bubTxt: { fontWeight: '800', color: themeTokensV605.textPrimary, fontSize: 13 }, bubTxtOn: { color: '#fff' },
+  p2Chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
+  miniBub: { width: 26, height: 44, borderRadius: 13, borderWidth: 1, borderColor: '#64748b', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center' },
+  ansRow: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 11, padding: 11, gap: 4, backgroundColor: themeTokensV605.bgSurface },
+  ansOk: { backgroundColor: themeTokensV605.bgGreenSoft, borderColor: '#86efac' }, ansWrong: { backgroundColor: themeTokensV605.bgSurface, borderColor: '#fca5a5' },
   watchBtn: { marginTop: 6, backgroundColor: '#059669', borderRadius: 9, paddingVertical: 8, paddingHorizontal: 11, alignSelf: 'flex-start' }, });

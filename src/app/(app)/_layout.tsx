@@ -1,6 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons'; import { Stack, router } from 'expo-router'; import { Pressable } from 'react-native';
-import { ACCENT } from '../../components/PrimaryButton'; export default function AppGroupLayout() { return (<Stack
-      screenOptions={{ headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' }, headerTitleStyle: { fontWeight: '700' },
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
+import Ionicons from '@expo/vector-icons/Ionicons'; import { Stack, router } from 'expo-router'; import { Pressable, BackHandler } from "react-native";
+import { ACCENT } from '../../components/PrimaryButton'; export default function AppGroupLayout() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); return (<Stack
+      screenOptions={{ headerTintColor: ACCENT, headerStyle: { backgroundColor: themeTokensV605.bgSurface }, headerTitleStyle: { fontWeight: '700' },
         orientation: 'portrait_up', }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

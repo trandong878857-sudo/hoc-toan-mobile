@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQueryClient } from '@tanstack/react-query'; import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'; import { adaptiveSocraticTurn, adaptiveSubmitDrill,
   getSelfPracticeSimilarQuestions, type AdaptiveDrillResult, type AdaptiveResultInfo, } from '../lib/api'; import { useAuth } from '../lib/auth';
@@ -189,28 +190,28 @@ export function AdaptiveWrongHelp({ questionId, questionLabel, questionPromptTex
         selectedOption={adaptive.selectedOption}
       />
     </View>); }
-const styles = StyleSheet.create({ container: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#d7e6de', padding: 12, gap: 10, },
-  qLabel: { fontSize: 13, fontWeight: '800', color: ACCENT }, rapidCard: { backgroundColor: '#fff8e6', borderRadius: 12, borderWidth: 1, borderColor: '#f0d58c',
+const styles = StyleSheet.create({ container: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1, borderColor: '#d7e6de', padding: 12, gap: 10, },
+  qLabel: { fontSize: 13, fontWeight: '800', color: ACCENT }, rapidCard: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1, borderColor: '#f0d58c',
     padding: 12, gap: 4, }, rapidTitle: { fontSize: 14, fontWeight: '800', color: '#8a5a00' }, rapidText: { fontSize: 13, color: '#6b4700', lineHeight: 19 },
-  rapidNote: { fontSize: 12, color: '#8a5a00' }, reasonBox: { backgroundColor: '#fdf2f2', borderRadius: 10, padding: 10, gap: 4 },
+  rapidNote: { fontSize: 12, color: '#8a5a00' }, reasonBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, padding: 10, gap: 4 },
   reasonTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' }, reasonText: { fontSize: 13, color: '#333', lineHeight: 19 },
-  misconception: { fontSize: 12, color: '#7a2e2e', fontStyle: 'italic' }, formulaTipBox: { marginTop: 6, backgroundColor: '#fef9c3', borderWidth: 1,
+  misconception: { fontSize: 12, color: '#7a2e2e', fontStyle: 'italic' }, formulaTipBox: { marginTop: 6, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#fde047', borderRadius: 8, padding: 8, gap: 2, }, formulaTipTitle: { fontSize: 12.5, fontWeight: '800', color: '#713f12' },
   wrongStatement: { gap: 2, paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: '#e2a4a4' },
-  wrongStatementTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' }, formulaBox: { backgroundColor: '#f3f8f5', borderRadius: 10, padding: 10, gap: 4 },
+  wrongStatementTitle: { fontSize: 13, fontWeight: '700', color: '#9b1c1c' }, formulaBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, padding: 10, gap: 4 },
   formulaTitle: { fontSize: 13, fontWeight: '700', color: ACCENT }, actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, outlineBtn: {
     borderWidth: 1, borderColor: ACCENT, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, alignSelf: 'flex-start', },
   outlineBtnText: { color: ACCENT, fontSize: 13, fontWeight: '700' }, quickAskBtn: { backgroundColor: '#E8F4EE', borderWidth: 1, borderColor: '#9DD0B7',
     borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, alignSelf: 'flex-start', },
   quickAskBtnText: { color: '#085A42', fontSize: 13, fontWeight: '800' }, smallBtn: { backgroundColor: ACCENT, borderRadius: 9, paddingHorizontal: 12,
     paddingVertical: 8, alignSelf: 'flex-start', }, smallBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' }, btnDisabled: { opacity: 0.45 },
-  drillList: { gap: 10 }, drillCard: { borderWidth: 1, borderColor: CARD_BORDER, borderRadius: 10, padding: 10, gap: 8, backgroundColor: '#fafcfa', },
-  drillCorrect: { borderColor: '#66b88e', backgroundColor: '#f1faf5' }, drillWrong: { borderColor: '#e2a4a4', backgroundColor: '#fff6f6' },
+  drillList: { gap: 10 }, drillCard: { borderWidth: 1, borderColor: CARD_BORDER, borderRadius: 10, padding: 10, gap: 8, backgroundColor: themeTokensV605.bgSurface, },
+  drillCorrect: { borderColor: '#66b88e', backgroundColor: themeTokensV605.bgSurface }, drillWrong: { borderColor: '#e2a4a4', backgroundColor: themeTokensV605.bgSurface },
   drillBadge: { fontSize: 12, fontWeight: '700', color: '#4d5c54' }, drillResultBox: { gap: 4 }, drillVerdict: { fontSize: 13, fontWeight: '800' },
   textOk: { color: '#0B6B4F' }, textErr: { color: '#b00020' }, socraticBox: { borderWidth: 1, borderColor: '#dbe6e0', borderRadius: 10, padding: 10, gap: 8,
-    backgroundColor: '#f8fbf9', }, socraticTitle: { fontSize: 13, fontWeight: '800', color: ACCENT }, tutorBubble: { backgroundColor: '#fff', borderRadius: 9,
+    backgroundColor: themeTokensV605.bgSurface, }, socraticTitle: { fontSize: 13, fontWeight: '800', color: ACCENT }, tutorBubble: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 9,
     padding: 8, borderWidth: 1, borderColor: '#e1ebe5', gap: 2, }, studentBubble: { backgroundColor: '#e7f3ec', borderRadius: 9, padding: 8, gap: 2,
     alignSelf: 'flex-end', maxWidth: '90%', }, bubbleRole: { fontSize: 11, fontWeight: '700', color: '#4d5c54' },
   studentText: { fontSize: 13, color: '#1a1a1a' }, replyRow: { flexDirection: 'row', gap: 8, alignItems: 'center' }, replyInput: { flex: 1, borderWidth: 1,
-    borderColor: CARD_BORDER, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, backgroundColor: '#fff', color: '#1a1a1a', },
+    borderColor: CARD_BORDER, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, backgroundColor: themeTokensV605.bgSurface, color: '#1a1a1a', },
   meta: { fontSize: 12, color: '#5a665e' }, error: { fontSize: 12, color: '#c0392b' }, });

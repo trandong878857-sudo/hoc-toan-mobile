@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import { MobileCourseCommercialPanel } from '../../../components/MobileCourseCommercialPanel';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router, useLocalSearchParams } from 'expo-router';
@@ -165,10 +166,10 @@ const styles = StyleSheet.create({ root: { flex: 1 }, scrollTopOverlay: { positi
   meta: { fontSize: 14, color: '#5a665e' }, description: { fontSize: 15, color: '#33413a', lineHeight: 22 }, lockedText: { fontSize: 15, color: '#33413a' },
   doneText: { fontSize: 15, fontWeight: '700', color: '#0B6B4F' }, progressText: { fontSize: 14, fontWeight: '700', color: '#5a665e' },
   treeRow: { flexDirection: 'row', gap: 10, paddingVertical: 5 }, treeLine: { position: 'absolute', left: 17, width: 2, backgroundColor: '#cfd8cf', },
-  treeLineDone: { backgroundColor: ACCENT }, node: { width: 36, height: 36, borderRadius: 18, marginTop: 6, alignItems: 'center', justifyContent: 'center',
+  treeLineDone: { backgroundColor: ACCENT }, node: { width: 36, height: 44, borderRadius: 18, marginTop: 6, alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#e6ebe6', borderWidth: 1.5, borderColor: '#cfd8cf', zIndex: 1, }, nodeDone: { backgroundColor: ACCENT, borderColor: ACCENT },
   nodeCurrent: { backgroundColor: ACCENT, borderColor: '#9fd3bc', borderWidth: 3, }, nodeLocked: { backgroundColor: '#eef1ee' },
-  nodeNumber: { fontSize: 15, fontWeight: '800', color: '#7a877d' }, nodeNumberCurrent: { color: '#fff' }, lessonCard: { flex: 1, backgroundColor: '#fff',
+  nodeNumber: { fontSize: 15, fontWeight: '800', color: '#7a877d' }, nodeNumberCurrent: { color: '#fff' }, lessonCard: { flex: 1, backgroundColor: themeTokensV605.bgSurface,
     borderWidth: 1, borderColor: '#dfe5df', borderRadius: 12, padding: 12, gap: 4, },
   lessonCardCurrent: { borderColor: ACCENT, borderWidth: 1.5, backgroundColor: '#eef6f1' }, lessonCardDone: { borderColor: '#cfe3d8' },
   lessonCardLocked: { opacity: 0.55 }, pressed: { opacity: 0.85 }, lessonTitleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

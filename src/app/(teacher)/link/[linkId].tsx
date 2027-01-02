@@ -1,6 +1,8 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react'; import { Alert, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View,
-} from 'react-native'; import { MathContent } from '../../../components/MathContent'; import { ACCENT, Card, Chip, EmptyState, ErrorState, LoadingState,
+import { useEffect, useMemo, useState } from 'react'; import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, BackHandler } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context"; import { MathContent } from '../../../components/MathContent'; import { ACCENT, Card, Chip, EmptyState, ErrorState, LoadingState,
   PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { aiGradeEssayAnswer, getExamAttemptEssayDetail,
   getExamLinkResults, resolveMediaUrl, saveTeacherEssayGrades, type TeacherCreds, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth';
 import { formatHundredths } from '../../../lib/formatters'; const STATUS_LABELS: Record<string, string> = { in_progress: 'Đang làm', submitted: 'Đã nộp',
@@ -158,7 +160,9 @@ import { formatHundredths } from '../../../lib/formatters'; const STATUS_LABELS:
         </ScrollView>
       </SafeAreaView>
     </Modal>); }
-export default function TeacherLinkResultsScreen() { const { linkId: linkIdParam } = useLocalSearchParams<{ linkId: string }>();
+export default function TeacherLinkResultsScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { linkId: linkIdParam } = useLocalSearchParams<{ linkId: string }>();
   const linkId = Number(linkIdParam); const { teacherAuth } = useAuth(); const creds = teacherAuth?.creds ?? {};
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const [gradingAttemptId, setGradingAttemptId] = useState<number | null>(null); const results = useQuery({ queryKey: ['teacherLinkResults', scope, linkId],
@@ -240,26 +244,26 @@ export default function TeacherLinkResultsScreen() { const { linkId: linkIdParam
           onClose={() => setGradingAttemptId(null)}
         />) : null}
     </Screen>); }
-const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: 8 }, statCard: { flex: 1, backgroundColor: '#fff', borderWidth: 1, borderColor: '#dfe5df',
+const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: 8 }, statCard: { flex: 1, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#dfe5df',
     borderRadius: 12, paddingVertical: 12, alignItems: 'center', gap: 2, }, statValue: { fontSize: 20, fontWeight: '800', color: ACCENT },
   statLabel: { fontSize: 11, color: '#5a665e', textAlign: 'center' }, cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420', flex: 1 },
-  muted: { fontSize: 13.5, color: '#5a665e' }, rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  muted: { fontSize: 13.5, color: '#5a665e' }, rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 },
   scoreValue: { fontSize: 15.5, fontWeight: '800', color: ACCENT }, pendingTlBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999,
-    backgroundColor: '#ffedd5', borderWidth: 1, borderColor: '#fb923c', }, pendingTlText: { fontSize: 12, fontWeight: '800', color: '#c2410c' },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#fb923c', }, pendingTlText: { fontSize: 12, fontWeight: '800', color: '#c2410c' },
   gradedTlBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: '#e3efe9', borderWidth: 1, borderColor: '#86c5ab', },
-  gradedTlText: { fontSize: 12, fontWeight: '800', color: ACCENT }, modalSafe: { flex: 1, backgroundColor: '#f7f5f0' }, modalHeader: { flexDirection: 'row',
-    alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#dce3de', },
+  gradedTlText: { fontSize: 12, fontWeight: '800', color: ACCENT }, modalSafe: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, modalHeader: { flexDirection: 'row',
+    alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1, borderBottomColor: '#dce3de', },
   modalTitle: { fontSize: 16, fontWeight: '800', color: '#1c2420' }, modalSub: { fontSize: 12.5, color: '#5a665e', marginTop: 2 },
   closeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: '#eef3ef' },
   closeBtnText: { fontSize: 13.5, fontWeight: '700', color: '#1c2420' }, modalBody: { padding: 14, gap: 12 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, sectionLabel: { fontSize: 13.5, fontWeight: '700', color: '#1c2420' },
   toolBtns: { flexDirection: 'row', gap: 6 }, miniToolBtn: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: '#cbd6cf',
-    backgroundColor: '#f5f8f6', }, miniToolText: { fontSize: 12, fontWeight: '700', color: '#1c2420' }, photoStageWrap: { backgroundColor: '#eef3ef',
-    borderRadius: 10, minHeight: 240, }, photoStageImg: { width: '100%', height: 300, borderRadius: 8 }, photoStageImgZoomed: { width: 620, height: 520 },
-  studentTextBox: { backgroundColor: '#f7faf8', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: '#dce4df', gap: 4, },
+    backgroundColor: themeTokensV605.bgSurface, }, miniToolText: { fontSize: 12, fontWeight: '700', color: '#1c2420' }, photoStageWrap: { backgroundColor: '#eef3ef',
+    borderRadius: 10, minHeight: 240, }, photoStageImg: { width: '100%', height: 300, borderRadius: 8 }, photoStageImgZoomed: { width: 620, maxWidth: "100%" as const, height: 520 },
+  studentTextBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 8, padding: 10, borderWidth: 1, borderColor: '#dce4df', gap: 4, },
   bodyText: { fontSize: 14, color: '#1c2420', lineHeight: 20 }, scoreInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, scoreInput: { width: 100,
     borderWidth: 1.5, borderColor: ACCENT, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 17, fontWeight: '800', textAlign: 'center',
-    backgroundColor: '#fff', color: '#1c2420', }, scoreCapText: { fontSize: 15, fontWeight: '700', color: '#5a665e' }, commentInput: { borderWidth: 1,
-    borderColor: '#cfd8d1', borderRadius: 10, padding: 10, minHeight: 62, textAlignVertical: 'top', fontSize: 14, color: '#1c2420', backgroundColor: '#fff', },
-  aiBtn: { paddingVertical: 11, borderRadius: 11, borderWidth: 1.5, borderColor: '#ea580c', backgroundColor: '#fff7ed', alignItems: 'center', },
+    backgroundColor: themeTokensV605.bgSurface, color: '#1c2420', }, scoreCapText: { fontSize: 15, fontWeight: '700', color: '#5a665e' }, commentInput: { borderWidth: 1,
+    borderColor: '#cfd8d1', borderRadius: 10, padding: 10, minHeight: 62, textAlignVertical: 'top', fontSize: 14, color: '#1c2420', backgroundColor: themeTokensV605.bgSurface, },
+  aiBtn: { paddingVertical: 11, borderRadius: 11, borderWidth: 1.5, borderColor: '#ea580c', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', },
   aiBtnText: { fontSize: 14.5, fontWeight: '800', color: '#c2410c' }, });

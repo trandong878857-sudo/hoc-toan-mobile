@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native'; import { ACCENT, Card, EmptyState,
@@ -129,7 +130,7 @@ function SmallButton({ label, onPress, danger, disabled, }: { label: string; onP
 const styles = StyleSheet.create({ title: { fontSize: 20, fontWeight: '800', color: '#1c2420' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420', flex: 1 }, muted: { fontSize: 14, color: '#5a665e' },
   code: { fontSize: 18, fontWeight: '800', color: ACCENT }, rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowLabel: { flex: 1, fontSize: 15, color: '#1c2420' }, pendingBadge: { backgroundColor: '#fff4e0', color: '#9a6a00', fontSize: 12, fontWeight: '800',
+  rowLabel: { flex: 1, fontSize: 15, color: '#1c2420' }, pendingBadge: { backgroundColor: themeTokensV605.bgSurface, color: '#9a6a00', fontSize: 12, fontWeight: '800',
     borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden', }, btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, smallBtn: {
     borderWidth: 1.5, borderColor: ACCENT, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, }, smallBtnDanger: { borderColor: '#c0392b' },
   smallBtnText: { color: ACCENT, fontSize: 14, fontWeight: '700' }, smallBtnTextDanger: { color: '#c0392b' }, disabled: { opacity: 0.45 },

@@ -1,11 +1,15 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useMemo, useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View, BackHandler } from "react-native";
 import { MathContent, type MathSection } from '../../../components/MathContent'; import { ACCENT, Card, Chip, EmptyState, ErrorState, Field, LoadingState,
   PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { bulkUpdateLibraryExams, deleteExamLibraryItem,
   getExamLibraryItemTeacher, saveExamLibraryQuestion, setExamLibraryPublished, updateExamLibraryMeta, type LibraryBulkStatusAction, } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth'; import { ShareLinksSection } from '../exam/[id]'; const PREVIEW_LIMIT = 20;
-export default function TeacherLibraryExamScreen() { const { id: idParam } = useLocalSearchParams<{ id: string }>(); const examId = Number(idParam);
+export default function TeacherLibraryExamScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { id: idParam } = useLocalSearchParams<{ id: string }>(); const examId = Number(idParam);
   const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const item = useQuery({
@@ -194,7 +198,7 @@ const styles = StyleSheet.create({ title: { fontSize: 20, fontWeight: '800', col
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 10 }, rowLabel: { flex: 1, fontSize: 15, color: '#1c2420' }, visibilityBox: { marginTop: 6,
     paddingTop: 10, borderTopWidth: 1, borderTopColor: '#e4ebe6', gap: 8, }, visibilityTitle: { fontSize: 13, fontWeight: '700', color: '#5a665e' },
   visibilityBadge: { fontSize: 14.5, fontWeight: '800', color: '#0B533D' }, secondaryActionBtn: { borderWidth: 1, borderColor: '#cfd8d3', borderRadius: 10,
-    paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', backgroundColor: '#f7faf8', },
+    paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, },
   secondaryActionText: { fontSize: 14, fontWeight: '700', color: '#33413a' }, dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10,
-    paddingVertical: 12, alignItems: 'center', backgroundColor: '#fff', }, dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' },
+    paddingVertical: 12, alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, }, dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.85 }, });

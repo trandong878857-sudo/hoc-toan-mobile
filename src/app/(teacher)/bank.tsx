@@ -1,12 +1,16 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
 import { MobileBankVideoFilterBar } from '../../components/MobileBankVideoFilterBar';
 import { useMobileBankVideoFilter } from '../../lib/todaySyncApi';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Modal, Pressable, StyleSheet, Text, View, BackHandler } from "react-native"; import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMathPlainLabel } from '../../components/MathContent'; import { VideoPlayer } from '../../components/VideoPlayer'; import { ACCENT, Card, Chip,
   EmptyState, ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../components/ui'; import { listQuestionBank,
   resolveMediaUrl, saveBankQuestion, type BankQuestion, type ExamQuestionType, } from '../../lib/api'; import { useAuth } from '../../lib/auth'; import {
   applyQuestionVideoDraft, BankQuestionForm, QUESTION_TYPE_OPTIONS, type BankQuestionFormValues, } from './bank/[id]'; const PAGE_SIZE = 30;
-type VideoFilter = 'all' | 'with' | 'without'; export default function TeacherBankScreen() { const { teacherAuth } = useAuth();
+type VideoFilter = 'all' | 'with' | 'without'; export default function TeacherBankScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { teacherAuth } = useAuth();
   const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const [searchInput, setSearchInput] = useState('');
@@ -155,8 +159,8 @@ const styles = StyleSheet.create({ muted: { fontSize: 13.5, color: '#5a665e' }, 
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 }, bottomRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, }, videoBadgeBtn: { paddingHorizontal: 9,
     paddingVertical: 4, borderRadius: 999, backgroundColor: '#E5F4EC', borderWidth: 1, borderColor: '#B5DBCA', },
-  videoBadgeText: { fontSize: 12, fontWeight: '800', color: ACCENT }, pressed: { opacity: 0.78 }, modalSafe: { flex: 1, backgroundColor: '#F4F5F3' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 12,
-    backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E1E6E3', },
+  videoBadgeText: { fontSize: 12, fontWeight: '800', color: ACCENT }, pressed: { opacity: 0.78 }, modalSafe: { flex: 1, backgroundColor: themeTokensV605.bgSurface },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, paddingHorizontal: 14, paddingVertical: 12,
+    backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1, borderBottomColor: '#E1E6E3', },
   modalTitle: { flex: 1, fontSize: 15.5, fontWeight: '800', color: '#141917' }, modalCloseBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
     backgroundColor: '#EEF2EF', }, modalCloseText: { fontSize: 13, fontWeight: '700', color: '#2B3A32' }, modalBody: { padding: 14 }, });

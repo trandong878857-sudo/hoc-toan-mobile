@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../../lib/themeTokensV605";
 import { safeParseJsonV605, recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../../../../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { formatInlineTexForNativeText } from '../../../../components/MobileInlineMathTitle';
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useQuery } from '@tanstack/react-query';
@@ -65,7 +66,7 @@ function MobileEssayAnswerInput({ attemptId, questionId, rawValue, sessionToken,
         <Pressable
           disabled={uploading || parsed.photos.length >= 3}
           onPress={() => void pickAndUpload('library')}
-          style={({ pressed }) => [{ flex: 1, paddingVertical: 11, borderRadius: 10, borderWidth: 1, borderColor: '#cbd6cf', backgroundColor: '#f5f8f6',
+          style={({ pressed }) => [{ flex: 1, paddingVertical: 11, borderRadius: 10, borderWidth: 1, borderColor: '#cbd6cf', backgroundColor: themeTokensV605.bgSurface,
               alignItems: 'center', opacity: uploading || parsed.photos.length >= 3 ? 0.5 : pressed ? 0.8 : 1, },]}
         >
           <Text style={{ color: '#1c2420', fontWeight: '700', fontSize: 13.5 }}>🖼 Chọn từ máy</Text>
@@ -80,7 +81,7 @@ function MobileEssayAnswerInput({ attemptId, questionId, rawValue, sessionToken,
               <Image source={{ uri: resolveMediaUrl(photo.url) ?? '' }} style={{ width: '100%', height: '100%' }} />
               <Pressable
                 onPress={() => onChange(serializeMobileEssayAnswer(parsed.text, parsed.photos.filter((_, i) => i !== idx),),) }
-                style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(15,23,42,0.78)',
+                style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 44, borderRadius: 11, backgroundColor: 'rgba(15,23,42,0.78)',
                   alignItems: 'center', justifyContent: 'center', }}
               >
                 <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>×</Text>
@@ -374,7 +375,7 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
             onRetry={() => void showResultFromServer()}
           />)}
         {result && resultSections.length > 0 ? (<>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 }}>
               <SectionTitle>Xem lại bài làm</SectionTitle>
               <CasioHeaderButton compact />
             </View>
@@ -470,7 +471,7 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
                     .filter((row) => (row.item.casioSkillCodes?.length ?? 0) > 0); if (casioRows.length === 0) return null; return (<View style={{ gap: 8 }}>
                       <SectionTitle>🧮 Cách bấm máy nhanh theo từng câu</SectionTitle>
                       {casioRows.map((row) => (<Card key={`casio-ref-${row.item.questionId}`}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 }}>
                             <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#1C2420' }}>
                               Câu {row.idx + 1}
                             </Text>
@@ -700,7 +701,7 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
                         fontSize: 16,
                         fontWeight: '800',
                         color: '#141917',
-                        backgroundColor: '#FFFFFF',
+                        backgroundColor: themeTokensV605.bgSurface,
                       }}
                     />
                   </Card>);
@@ -943,27 +944,27 @@ function SecondaryButton({ title, onPress, disabled, }: { title: string; onPress
     >
       <Text style={styles.secondaryButtonText}>{title}</Text>
     </Pressable>); }
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#F4F5F3' }, flex: { flex: 1 }, content: { flex: 1, width: '100%', maxWidth: 640,
+const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, flex: { flex: 1 }, content: { flex: 1, width: '100%', maxWidth: 640,
     alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 6, },
   title: { fontSize: 20, fontWeight: '800', color: '#1c2420', flexShrink: 1 }, meta: { fontSize: 14, color: '#5a665e' },
-  errorText: { fontSize: 15, color: '#c0392b' }, headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, },
+  errorText: { fontSize: 15, color: '#c0392b' }, headerRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center', gap: 8, },
   progress: { fontSize: 15, fontWeight: '700', color: '#33413a', flexShrink: 1 },
   countdown: { fontSize: 18, fontWeight: '800', color: ACCENT, fontVariant: ['tabular-nums'] }, countdownUrgent: { color: '#c0392b' }, headerToggle: {
-    width: 36, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: '#c9d4ca', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
-  }, navScroll: { flexGrow: 0, flexShrink: 0 }, navRow: { gap: 6, paddingVertical: 0 }, navChip: { width: 36, height: 36, borderRadius: 10, borderWidth: 1.5,
-    borderColor: '#c9d4ca', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', },
+    width: 36, height: 44, borderRadius: 10, borderWidth: 1.5, borderColor: '#c9d4ca', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center',
+  }, navScroll: { flexGrow: 0, flexShrink: 0 }, navRow: { gap: 6, paddingVertical: 0 }, navChip: { width: 36, height: 44, borderRadius: 10, borderWidth: 1.5,
+    borderColor: '#c9d4ca', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center', },
   navChipDone: { backgroundColor: ACCENT, borderColor: ACCENT }, navChipPartial: { backgroundColor: '#e3efe9', borderColor: ACCENT },
   navChipCurrent: { borderWidth: 2.5, borderColor: '#083f30' }, navChipText: { fontSize: 15, fontWeight: '700', color: '#33413a' },
   navChipTextDone: { color: '#fff' }, navChipTextPartial: { color: ACCENT }, questionScroll: { gap: 12, paddingBottom: 8 },
   tfRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, tfLabel: { width: 28, fontSize: 16, fontWeight: '700', color: '#33413a' }, tfButton: { flex: 1,
-    borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10, paddingVertical: 10, alignItems: 'center', backgroundColor: '#fff', },
+    borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10, paddingVertical: 10, alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, },
   tfButtonActive: { backgroundColor: ACCENT, borderColor: ACCENT }, tfButtonText: { fontSize: 15, fontWeight: '700', color: '#33413a' },
-  tfButtonTextActive: { color: '#fff' }, answerInput: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10,
+  tfButtonTextActive: { color: '#fff' }, answerInput: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10,
     paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: '#1c2420', }, answerInputMultiline: { minHeight: 140, textAlignVertical: 'top' },
-  shortAnswerRow: { flexDirection: 'row', gap: 10 }, shortAnswerCell: { width: 56, height: 60, backgroundColor: '#fff', borderWidth: 1.5,
+  shortAnswerRow: { flexDirection: 'row', gap: 10 }, shortAnswerCell: { width: 56, height: 60, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5,
     borderColor: '#c9d4ca', borderRadius: 12, fontSize: 24, fontWeight: '700', color: '#1c2420', textAlign: 'center', padding: 0, },
   shortAnswerCellFocused: { borderColor: ACCENT, backgroundColor: '#e9f4ee' }, shortAnswerHint: { fontSize: 13, color: '#5a665e', marginTop: 6 },
   footerRow: { flexDirection: 'row', gap: 10 }, secondaryButton: { flex: 1, borderWidth: 1.5, borderColor: ACCENT, borderRadius: 10, paddingVertical: 12,
-    alignItems: 'center', backgroundColor: '#fff', }, secondaryButtonText: { fontSize: 16, fontWeight: '700', color: ACCENT }, disabled: { opacity: 0.45 },
+    alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, }, secondaryButtonText: { fontSize: 16, fontWeight: '700', color: ACCENT }, disabled: { opacity: 0.45 },
   pressed: { opacity: 0.85 }, score: { fontSize: 36, fontWeight: '800', color: ACCENT }, scoreTotal: { fontSize: 20, fontWeight: '700', color: '#5a665e' },
   scoreTitle: { fontSize: 20, fontWeight: '800', color: ACCENT }, });

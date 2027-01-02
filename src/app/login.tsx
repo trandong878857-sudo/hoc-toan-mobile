@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useSmartKeyboardLiftScroll } from "../components/ui"; import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation } from '@tanstack/react-query'; import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react'; import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -305,21 +306,21 @@ const GRADES: { value: StudentGrade; label: string }[] = [{ value: '10', label: 
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>); }
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#F4F5F3' }, flex: { flex: 1 }, container: { flexGrow: 1, padding: 24,
+const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, flex: { flex: 1 }, container: { flexGrow: 1, padding: 24,
     justifyContent: 'center', gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center', },
   label: { fontSize: 15, fontWeight: '700', color: '#1a1a1a', marginBottom: -6 }, requiredStar: { color: '#c0392b' },
   passwordRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 }, passwordInput: { flex: 1 }, eyeButton: { minWidth: 44, minHeight: 44,
-    alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', }, avatarWrap: {
+    alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#ddd', }, avatarWrap: {
     width: '100%', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 8, },
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' }, logoWrap: { width: '100%', alignSelf: 'center', alignItems: 'center',
     justifyContent: 'center', marginBottom: 10, }, logoTile: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#EEF2EF', borderWidth: 1,
     borderColor: '#DCE3DE', alignItems: 'center', justifyContent: 'center', }, logoSigma: { fontSize: 32, fontWeight: '800', color: ACCENT },
   subtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 12 }, tabs: { flexDirection: 'row', gap: 8 }, tab: { flex: 1, paddingVertical: 10,
-    alignItems: 'center', borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', },
+    alignItems: 'center', borderRadius: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#ddd', },
   tabActive: { borderColor: ACCENT, backgroundColor: '#EEF2EF' }, tabText: { color: '#33413a' }, tabTextActive: { color: ACCENT, fontWeight: '700' }, input: {
-    backgroundColor: '#fff', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: '#1c2420',
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: '#1c2420',
   }, error: { color: '#B3261E', fontSize: 14 }, link: { color: ACCENT, textAlign: 'center', marginTop: 8 }, guestCard: { backgroundColor: '#E8F3EE',
     borderWidth: 1.5, borderColor: '#9ACAB6', borderRadius: 14, padding: 14, gap: 4, marginBottom: 4, }, guestCardPressed: { opacity: 0.85 },
   guestCardBadgeRow: { flexDirection: 'row', alignItems: 'center' }, guestCardBadge: { fontSize: 10.5, fontWeight: '800', color: ACCENT,
-    backgroundColor: '#FFFFFF', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', }, guestCardTitle: { fontSize: 15.5,
+    backgroundColor: themeTokensV605.bgSurface, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', }, guestCardTitle: { fontSize: 15.5,
     fontWeight: '800', color: '#0B533D', marginTop: 2, }, guestCardSub: { fontSize: 12.5, lineHeight: 18, color: '#2F5246', }, });

@@ -1,6 +1,8 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useQuery } from '@tanstack/react-query'; import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react'; import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react'; import { Pressable, ScrollView, StyleSheet, Text, View, BackHandler } from "react-native";
 import { SafeAreaView } from 'react-native-safe-area-context'; import { CasioStepsChips } from '../../../components/CasioSkillComponents';
 import { formatMathPlainLabel, MathContent } from '../../../components/MathContent'; import { ShareFrameButton } from '../../../components/ShareFrameButton';
 import { StudentPlusModal } from '../../../components/StudentPlusModal'; import { VideoPlayer } from '../../../components/VideoPlayer';
@@ -9,7 +11,9 @@ import { getSharedFrame, type SharedFrameType } from '../../../lib/api'; import 
   openCasioSheet, useCasioEnabled, useCasioSheetInset, type CasioModel, } from '../../../lib/casioControl';
 const STATEMENT_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f']; function normalizeType(raw?: string): SharedFrameType | null {
   if (raw === 'casio' || raw === 'cau-hoi' || raw === 'kien-thuc') return raw; return null; }
-export default function SharedFrameScreen() { const params = useLocalSearchParams<{ type?: string; slug?: string; calc?: string }>();
+export default function SharedFrameScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const params = useLocalSearchParams<{ type?: string; slug?: string; calc?: string }>();
   const { token, teacherAuth, role } = useAuth(); const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : null;
   const casioVisible = useCasioEnabled(); const casioInset = useCasioSheetInset(); const frameType = normalizeType(params.type);
   const frameSlug = typeof params.slug === 'string' ? params.slug.trim() : ''; const initialCalc: CasioModel = params.calc === '880' ? '880' : '580';
@@ -189,27 +193,27 @@ export default function SharedFrameScreen() { const params = useLocalSearchParam
         reason="Mở khóa lời giải vận dụng cao, công thức 9+ và kỹ năng bấm máy Casio."
       />
     </SafeAreaView>); }
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#F4F5F3' }, scroll: { padding: 14, gap: 12, paddingBottom: 36 },
-  centerBox: { padding: 16 }, headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, },
+const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, scroll: { padding: 14, gap: 12, paddingBottom: 36 },
+  centerBox: { padding: 16 }, headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, },
   badgesRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, badgePrimary: { backgroundColor: '#E5F3EC', paddingHorizontal: 9, paddingVertical: 3,
     borderRadius: 999, }, badgePrimaryText: { fontSize: 11.5, fontWeight: '800', color: ACCENT }, badge: { backgroundColor: '#EEF2F0', paddingHorizontal: 8,
     paddingVertical: 3, borderRadius: 999, }, badgeText: { fontSize: 11.5, fontWeight: '600', color: '#46544D' },
   title: { fontSize: 17, fontWeight: '800', color: '#18241E', lineHeight: 23 }, meta: { fontSize: 13.5, color: '#5A6861', lineHeight: 20 }, stemBox: {
-    backgroundColor: '#F8FAF9', borderRadius: 12, borderWidth: 1, borderColor: '#E0E8E3', padding: 10, }, unlockedWrap: { gap: 12, paddingTop: 6 },
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1, borderColor: '#E0E8E3', padding: 10, }, unlockedWrap: { gap: 12, paddingTop: 6 },
   sectionLabel: { fontSize: 13, fontWeight: '800', color: '#1A3A2E', marginBottom: 4 }, answerBox: { backgroundColor: '#EDF8F2', borderRadius: 12,
-    borderWidth: 1, borderColor: '#BFE3D0', padding: 10, }, solutionBox: { backgroundColor: '#F7FAF8', borderRadius: 12, borderWidth: 1, borderColor: '#DDE7E1',
-    padding: 10, }, casioBox: { backgroundColor: '#F2F9F6', borderRadius: 14, borderWidth: 1, borderColor: '#C5E1D4', padding: 12, gap: 10, }, casioHead: {
+    borderWidth: 1, borderColor: '#BFE3D0', padding: 10, }, solutionBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1, borderColor: '#DDE7E1',
+    padding: 10, }, casioBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 14, borderWidth: 1, borderColor: '#C5E1D4', padding: 12, gap: 10, }, casioHead: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, }, modelSwitch: { flexDirection: 'row',
     backgroundColor: '#E2ECE7', borderRadius: 999, padding: 2, }, modelBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   modelBtnActive: { backgroundColor: ACCENT }, modelBtnText: { fontSize: 12, fontWeight: '700', color: '#395046' }, modelBtnTextActive: { color: '#FFFFFF' },
-  warningBox: { backgroundColor: '#FFFBEB', borderRadius: 10, borderWidth: 1, borderColor: '#FDE68A', padding: 10, },
+  warningBox: { backgroundColor: themeTokensV605.bgAmberSoft, borderRadius: 10, borderWidth: 1, borderColor: '#FDE68A', padding: 10, },
   warningTitle: { fontSize: 12.5, fontWeight: '800', color: '#92400E', marginBottom: 3 }, actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   casioPrimaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: ACCENT, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10,
-  }, casioPrimaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' }, casioSecondaryBtn: { backgroundColor: '#FFFFFF', borderWidth: 1,
+  }, casioPrimaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' }, casioSecondaryBtn: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#BDD8CB', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, },
   casioSecondaryBtnText: { color: ACCENT, fontSize: 13, fontWeight: '700' }, ctaBox: { paddingTop: 4 }, lockedWrap: { gap: 10, paddingTop: 6 }, teaserBox: {
-    backgroundColor: '#F3F9F6', borderRadius: 12, borderWidth: 1, borderColor: '#CFE4D9', padding: 10, },
-  teaserLabel: { fontSize: 12, fontWeight: '800', color: ACCENT, marginBottom: 3 }, lockCard: { backgroundColor: '#F7FAF8', borderRadius: 16, borderWidth: 1.2,
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1, borderColor: '#CFE4D9', padding: 10, },
+  teaserLabel: { fontSize: 12, fontWeight: '800', color: ACCENT, marginBottom: 3 }, lockCard: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 16, borderWidth: 1.2,
     borderColor: '#C5DDD1', padding: 18, alignItems: 'center', gap: 10, },
   lockTitle: { fontSize: 15, fontWeight: '800', color: '#16241D', textAlign: 'center' },
   lockSub: { fontSize: 13, color: '#55655D', textAlign: 'center', lineHeight: 19 }, });

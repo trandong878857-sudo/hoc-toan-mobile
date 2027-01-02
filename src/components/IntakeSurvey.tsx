@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native'; import { getStudentIntakeConfig, saveStudentIntake, type ExamInterest, type StudentGrade,
   type StudentProfile, type StudentPurpose, } from '../lib/api'; import { useAuth } from '../lib/auth';
@@ -119,9 +120,9 @@ export function IntakeSurvey({ grade, onDone, doneLabel = 'Hoàn tất & tạo l
       />
     </View>); }
 const styles = StyleSheet.create({ wrap: { gap: 10 }, intro: { fontSize: 14, color: '#5a665e' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  domainList: { gap: 8 }, domainRow: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#dce4df', backgroundColor: '#f7faf8', },
+  domainList: { gap: 8 }, domainRow: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#dce4df', backgroundColor: themeTokensV605.bgSurface, },
   domainLabel: { fontSize: 14, fontWeight: '600', color: '#33413a' }, levelGroup: { flexDirection: 'row', gap: 8 }, levelButton: { flex: 1,
-    alignItems: 'center', paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#d5ddd8', backgroundColor: '#ffffff', },
+    alignItems: 'center', paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#d5ddd8', backgroundColor: themeTokensV605.bgSurface, },
   levelWeakActive: { backgroundColor: '#c0392b', borderColor: '#c0392b' }, levelAverageActive: { backgroundColor: '#5a665e', borderColor: '#5a665e' },
   levelStrongActive: { backgroundColor: '#0B6B4F', borderColor: '#0B6B4F' }, levelButtonText: { fontSize: 13, fontWeight: '600', color: '#33413a' },
   levelButtonTextActive: { color: '#ffffff' }, tier: { fontSize: 15, fontWeight: '700', color: '#0B6B4F' },

@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'; import { ActivityIndicator, Dimensions, Keyboard,
@@ -151,15 +152,15 @@ export function SectionTitle({ children }: { children: ReactNode }) { return <Te
 export function errorMessage(err: unknown): string { return err instanceof Error ? err.message : 'Có lỗi xảy ra. Hãy thử lại.'; }
 const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: BG }, flex: { flex: 1 }, scrollContent: { padding: 16, alignItems: 'center' },
   content: { width: '100%', maxWidth: 640, gap: 12 }, nonScrollContent: { flex: 1, alignSelf: 'center', padding: 16 }, modalBackdrop: { flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end', }, modalSheet: { backgroundColor: '#ffffff', borderTopLeftRadius: 22,
-    borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 18, maxHeight: '88%', }, card: { backgroundColor: '#fff', borderWidth: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end', }, modalSheet: { backgroundColor: themeTokensV605.bgSurface, borderTopLeftRadius: 22,
+    borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 18, maxHeight: '88%', }, card: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: CARD_BORDER, borderRadius: 12, padding: 14, gap: 6, }, pressed: { opacity: 0.85 }, chip: { borderWidth: 1.5, borderColor: '#c9d4ca',
-    borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#fff', }, chipActive: { backgroundColor: ACCENT, borderColor: ACCENT },
+    borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: themeTokensV605.bgSurface, }, chipActive: { backgroundColor: ACCENT, borderColor: ACCENT },
   chipText: { fontSize: 14, color: '#33413a', fontWeight: '600' }, chipTextActive: { color: '#fff' }, fieldWrap: { gap: 6 },
-  fieldLabel: { fontSize: 14, fontWeight: '700', color: '#33413a' }, input: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#c9d4ca',
+  fieldLabel: { fontSize: 14, fontWeight: '700', color: '#33413a' }, input: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: '#c9d4ca',
     borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: '#1c2420', },
   inputMultiline: { minHeight: 88, textAlignVertical: 'top' }, requiredStar: { color: '#c0392b' }, passwordWrap: { flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10, }, passwordInput: { flex: 1, paddingLeft: 12, paddingVertical: 11,
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10, }, passwordInput: { flex: 1, paddingLeft: 12, paddingVertical: 11,
     fontSize: 16, color: '#1c2420', }, eyeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', },
   errorText: { color: '#c0392b', fontSize: 14 }, state: { alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 },
   stateText: { fontSize: 15, color: '#5a665e', textAlign: 'center' }, sectionTitle: { fontSize: 17, fontWeight: '800', color: ACCENT, marginTop: 8 }, });

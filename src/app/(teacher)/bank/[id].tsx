@@ -1,7 +1,8 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router'; import { useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Pressable,
-  ScrollView, StyleSheet, Text, View, } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams } from 'expo-router'; import { useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View, BackHandler } from "react-native"; import { SafeAreaView } from 'react-native-safe-area-context';
 import { MathContent } from '../../../components/MathContent'; import { VideoPlayer } from '../../../components/VideoPlayer'; import { ACCENT, Card, Chip,
   EmptyState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { deleteBankQuestion, listQuestionBank, queryVideoCatalogMobile,
   toSolutionVideoFromCatalogItem, resolveMediaUrl, saveBankQuestion, saveSolutionVideo, uploadTeacherVideoFromUri, type BankQuestion, type ExamQuestionType,
@@ -33,7 +34,9 @@ export type BankQuestionFormValues = { grade: string; lesson: string; questionTy
       title: draft.title.trim().length >= 3 ? draft.title.trim() : defaultTitle, kind: 'solution', track: trackLabel,
       summary: `Video bài giải cho câu hỏi ${values.lesson.trim() || `#${questionId}`}`, visibility: values.visibility, bankQuestionId: questionId,
       videoUploadId: draft.videoUploadId, }); } }
-export default function TeacherBankQuestionScreen() { const { id: idParam } = useLocalSearchParams<{ id: string }>(); const questionId = Number(idParam);
+export default function TeacherBankQuestionScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { id: idParam } = useLocalSearchParams<{ id: string }>(); const questionId = Number(idParam);
   const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
@@ -339,17 +342,17 @@ const styles = StyleSheet.create({ muted: { fontSize: 14, color: '#5a665e' }, li
     flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#EAF5EF', borderWidth: 1, borderColor: '#BFE0CE', borderRadius: 10,
     paddingHorizontal: 10, paddingVertical: 8, }, videoBadgeText: { fontSize: 13, fontWeight: '800', color: ACCENT }, videoToggleBtn: { paddingHorizontal: 10,
     paddingVertical: 6, borderRadius: 999, backgroundColor: ACCENT, }, videoToggleBtnText: { fontSize: 12, fontWeight: '800', color: '#fff' }, videoBox: {
-    borderWidth: 1, borderColor: '#CFE1D6', backgroundColor: '#F5FAF7', borderRadius: 12, padding: 12, gap: 8, },
+    borderWidth: 1, borderColor: '#CFE1D6', backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, padding: 12, gap: 8, },
   videoBoxTitle: { fontSize: 14.5, fontWeight: '800', color: '#141917' }, videoStatusRow: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6E4DC', borderRadius: 10, paddingHorizontal: 10,
+    justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6E4DC', borderRadius: 10, paddingHorizontal: 10,
     paddingVertical: 8, }, videoStatusOk: { flex: 1, fontSize: 13, fontWeight: '700', color: ACCENT },
   videoStatusWarn: { flex: 1, fontSize: 13, fontWeight: '700', color: '#B45309' }, videoActionLink: { fontSize: 13, fontWeight: '800', color: ACCENT },
   videoClearText: { fontSize: 13, fontWeight: '800', color: '#C0392B' },
-  uploadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }, modalSafe: { flex: 1, backgroundColor: '#F4F5F3' }, modalHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#FFFFFF',
+  uploadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }, modalSafe: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, modalHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: themeTokensV605.bgSurface,
     borderBottomWidth: 1, borderBottomColor: '#E1E6E3', }, modalTitle: { fontSize: 16, fontWeight: '800', color: '#141917' }, modalCloseBtn: {
     paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#EEF2EF', },
-  modalCloseText: { fontSize: 13, fontWeight: '700', color: '#2B3A32' }, modalList: { padding: 14, gap: 8 }, pickerRow: { backgroundColor: '#FFFFFF',
+  modalCloseText: { fontSize: 13, fontWeight: '700', color: '#2B3A32' }, modalList: { padding: 14, gap: 8 }, pickerRow: { backgroundColor: themeTokensV605.bgSurface,
     borderWidth: 1, borderColor: '#DCE5DF', borderRadius: 12, padding: 12, gap: 4, }, pickerRowTitle: { fontSize: 14.5, fontWeight: '700', color: '#141917' },
-  dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10, paddingVertical: 12, alignItems: 'center', backgroundColor: '#fff', },
+  dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10, paddingVertical: 12, alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, },
   dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' }, pressed: { opacity: 0.85 }, });

@@ -1,10 +1,14 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { MOBILE_HIDE_COMMERCE } from '../../../lib/api'; import { MobileTeacherExamPackStudio } from '../../../components/MobileTeacherExamPackStudio';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native'; import { ACCENT, Card, Chip, EmptyState,
+import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View, BackHandler } from "react-native"; import { ACCENT, Card, Chip, EmptyState,
   ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { addLesson, addQuestion,
   createActivationCodes, deleteCourse, deleteLesson, getCourseTeacher, listActivationCodes, saveCourse, setActivationCodeDisabled, } from '../../../lib/api';
-import { useAuth } from '../../../lib/auth'; export default function TeacherCourseScreen() { const { id: idParam } = useLocalSearchParams<{ id: string }>();
+import { useAuth } from '../../../lib/auth'; export default function TeacherCourseScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { id: idParam } = useLocalSearchParams<{ id: string }>();
   const courseId = Number(idParam); const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const detail = useQuery({
@@ -207,4 +211,4 @@ const styles = StyleSheet.create({ cardTitle: { fontSize: 16, fontWeight: '700',
     borderColor: ACCENT, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, }, smallBtnDanger: { borderColor: '#c0392b' },
   smallBtnText: { color: ACCENT, fontSize: 14, fontWeight: '700' }, smallBtnTextDanger: { color: '#c0392b' }, disabled: { opacity: 0.45 },
   pressed: { opacity: 0.85 }, dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10, paddingVertical: 12, alignItems: 'center',
-    backgroundColor: '#fff', }, dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' }, });
+    backgroundColor: themeTokensV605.bgSurface, }, dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' }, });

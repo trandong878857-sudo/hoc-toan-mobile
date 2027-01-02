@@ -3,16 +3,17 @@
     "name": "Học Gì Học Đi",
     "slug": "hoc-toan-mobile",
     "scheme": "hoc-toan-mobile",
-    "version": "6.0.4",
+    "version": "6.0.5",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "online.hocgihocdi.app",
       "associatedDomains": [
         "applinks:hocgihocdi.online"
-      ]
+      ],
+      "buildNumber": "605"
     },
     "android": {
       "package": "online.hocgihocdi.app",
@@ -69,7 +70,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 605
     },
     "web": {
       "favicon": "./assets/favicon.png"

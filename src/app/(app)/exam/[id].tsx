@@ -1,6 +1,6 @@
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
-import { router, useLocalSearchParams } from 'expo-router'; import { useMemo, useRef, useState } from 'react'; import { Alert, StyleSheet, Text, View,
-  type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router'; import { useMemo, useRef, useState } from 'react'; import { Alert, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, BackHandler } from "react-native";
 import { CasioHeaderButton } from '../../../components/CasioBottomSheet'; import { MathContent, type MathSection } from '../../../components/MathContent';
 import { ScrollToTopButton } from '../../../components/ScrollToTopButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../components/StudentPlusModal'; import { Card, EmptyState, ErrorState, LoadingState,
@@ -15,7 +15,9 @@ const PREVIEW_CHUNK_SIZE = 5; function buildPreviewSections(questions: ExamLibra
     const badge = q.section ? `${q.section} · Câu ${index + 1}`
       : `Câu ${index + 1} · ${TYPE_LABELS[q.questionType]}`; return { id: String(q.id), tex, badge,
       options: q.questionType === 'multiple_choice' ? q.options : undefined, }; }); }
-export default function ExamDetailScreen() { const { id } = useLocalSearchParams<{ id: string }>(); const { token, student } = useAuth();
+export default function ExamDetailScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { id } = useLocalSearchParams<{ id: string }>(); const { token, student } = useAuth();
   const examId = Number(id); const [starting, setStarting] = useState(false); const [plusOpen, setPlusOpen] = useState(false);
   const [plusReason, setPlusReason] = useState(''); const plusStatus = useStudentPlusStatus(Boolean(token));
   const [showScrollTop, setShowScrollTop] = useState(false); const showScrollTopRef = useRef(false); const scrollRef = useRef<ScrollViewInstance | null>(null);
@@ -99,5 +101,5 @@ export default function ExamDetailScreen() { const { id } = useLocalSearchParams
         onUpgraded={() => { setPlusOpen(false); void startExam(true); }}
       />
     </View>); }
-const styles = StyleSheet.create({ flex: { flex: 1 }, sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+const styles = StyleSheet.create({ flex: { flex: 1 }, sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8,
   }, title: { fontSize: 20, fontWeight: '800', color: '#1c2420' }, meta: { fontSize: 14, color: '#5a665e' }, });

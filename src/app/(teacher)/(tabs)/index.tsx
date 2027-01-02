@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import { useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router } from 'expo-router'; import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACCENT, Card, EmptyState, ErrorState, LoadingState, Screen, SectionTitle, errorMessage } from '../../../components/ui';
@@ -71,10 +72,10 @@ export default function TeacherOverviewScreen() { const { teacherAuth } = useAut
         </Pressable>))}
     </Screen>); }
 const styles = StyleSheet.create({ greeting: { fontSize: 24, fontWeight: '800', color: ACCENT }, row: { flexDirection: 'row', gap: 8 }, statCard: { flex: 1,
-    backgroundColor: '#fff', borderWidth: 1, borderColor: '#dfe5df', borderRadius: 12, paddingVertical: 12, alignItems: 'center', gap: 2, },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#dfe5df', borderRadius: 12, paddingVertical: 12, alignItems: 'center', gap: 2, },
   statValue: { fontSize: 22, fontWeight: '800', color: ACCENT }, statWarn: { color: '#c0392b' },
   statLabel: { fontSize: 11, color: '#5a665e', textAlign: 'center' }, cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420' },
-  muted: { fontSize: 14, color: '#5a665e' }, linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1,
+  muted: { fontSize: 14, color: '#5a665e' }, linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#dfe5df', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, }, pressed: { opacity: 0.85 },
   linkLabel: { flex: 1, fontSize: 16, fontWeight: '600', color: '#1c2420' }, badge: { backgroundColor: '#c0392b', color: '#fff', fontSize: 12,
     fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden', }, chevron: { fontSize: 20, color: '#9aa39c' }, });

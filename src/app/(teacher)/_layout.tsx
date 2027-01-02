@@ -1,5 +1,6 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
 import { Stack } from 'expo-router'; import { ACCENT } from '../../components/PrimaryButton'; import { MOBILE_HIDE_COMMERCE } from '../../lib/api'; export default function TeacherGroupLayout() { return (<Stack
-      screenOptions={{ headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' }, headerTitleStyle: { fontWeight: '700' },
+      screenOptions={{ headerTintColor: ACCENT, headerStyle: { backgroundColor: themeTokensV605.bgSurface }, headerTitleStyle: { fontWeight: '700' },
         orientation: 'portrait_up', }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

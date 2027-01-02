@@ -1,10 +1,11 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { MobileStudentQrAndBackpackCardV54 } from '../../../components/MobileMinistryQrAndOmrV54';
 import { MobileTodayTop3RadarV5 } from '../../../components/MobileCourseDiagnosticV5';
 import { MobileExamCountdown2K9Card } from '../../../components/MobileExamCountdown2K9Card';
 import { MobileStreakOfflineA4V52 } from '../../../components/MobileStreakOfflineA4V52'; import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable,
-  StyleSheet, Text, TextInput, View, } from 'react-native'; import { BlueprintCaptureModal } from '../../../components/BlueprintCaptureModal';
+import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, BackHandler } from "react-native"; import { BlueprintCaptureModal } from '../../../components/BlueprintCaptureModal';
 import { CasioHeaderButton } from '../../../components/CasioBottomSheet'; import { MathContent, stripLeadingOptionPrefix } from '../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../components/PreExamFormulaGate'; import { SolutionStepTutor } from '../../../components/SolutionStepTutor'; import {
   StudentPlusModal, studentPlusBadgeInfo, useStudentPlusStatus, } from '../../../components/StudentPlusModal'; import { ACCENT, Card, Chip, ErrorState,
@@ -14,7 +15,9 @@ import { PreExamFormulaGate } from '../../../components/PreExamFormulaGate'; imp
 import { normalizeVietnamese } from '../../../lib/formatters'; import { fmtShortVnDate, getVietnamTodayParts, predictSchoolUpcomingExam, type ExamKindCode,
 } from '../../../lib/precisionCatalog'; import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys'; const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 const STATEMENT_LETTERS = ['a', 'b', 'c', 'd']; function todayLocalKey(): string { return getVietnamTodayParts().iso; }
-export default function TodayScreen() { const { token, student } = useAuth(); const queryClient = useQueryClient();
+export default function TodayScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { token, student } = useAuth(); const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false); const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [formulaGateOpen, setFormulaGateOpen] = useState(false); const [formulaDoneToday, setFormulaDoneToday] = useState(false);
   const [microDrillOpen, setMicroDrillOpen] = useState(false); const [microAnswers, setMicroAnswers] = useState<Record<number, string>>({});
@@ -427,50 +430,50 @@ export default function TodayScreen() { const { token, student } = useAuth(); co
         </KeyboardAvoidingView>
       </Modal>
     </Screen>); }
-const styles = StyleSheet.create({ urgentBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF7ED', borderWidth: 1,
+const styles = StyleSheet.create({ urgentBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#FDBA74', borderRadius: 14, padding: 12, }, urgentTitle: { fontSize: 13.5, fontWeight: '800', color: '#9A3412' },
   urgentDue: { fontSize: 12, color: '#C2410C' }, urgentCta: { backgroundColor: '#EA580C', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, },
   urgentCtaText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }, resumeStrip: { flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: '#EDF6F1', borderWidth: 1, borderColor: '#C5DDD1', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, },
   resumeText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#141917' }, resumeLink: { fontSize: 13, fontWeight: '800', color: ACCENT }, goalCard: {
-    backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#D6E6DE', padding: 14, gap: 8, },
-  goalTopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }, gradePill: { backgroundColor: '#F1F5F3', borderRadius: 999,
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 16, borderWidth: 1, borderColor: '#D6E6DE', padding: 14, gap: 8, },
+  goalTopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }, gradePill: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 999,
     paddingHorizontal: 10, paddingVertical: 4, }, gradePillText: { fontSize: 12, fontWeight: '700', color: '#394740' },
-  phasePill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }, phaseSprint: { backgroundColor: '#FEF2F2' },
-  phaseKttx: { backgroundColor: '#FEF3C7' }, phaseAhead: { backgroundColor: '#E3EFE9' }, phasePillText: { fontSize: 12, fontWeight: '800' },
+  phasePill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }, phaseSprint: { backgroundColor: themeTokensV605.bgRedSoft },
+  phaseKttx: { backgroundColor: themeTokensV605.bgSurface }, phaseAhead: { backgroundColor: '#E3EFE9' }, phasePillText: { fontSize: 12, fontWeight: '800' },
   phaseSprintText: { color: '#B91C1C' }, phaseKttxText: { color: '#B45309' }, phaseAheadText: { color: ACCENT },
   headline: { fontSize: 17, fontWeight: '800', color: '#141917', lineHeight: 23 }, subline: { fontSize: 13.5, color: '#4B5550', lineHeight: 19 },
   goalActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 2 }, blueprintBtn: { backgroundColor: '#EDF6F1',
     borderWidth: 1, borderColor: ACCENT, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, },
   blueprintBtnText: { fontSize: 13, fontWeight: '700', color: ACCENT }, editAnchorBtn: { paddingHorizontal: 8, paddingVertical: 7 },
-  editAnchorText: { fontSize: 13, fontWeight: '600', color: '#5B6661' }, plusMiniBtn: { marginLeft: 'auto', backgroundColor: '#FEF3C7', borderRadius: 999,
+  editAnchorText: { fontSize: 13, fontWeight: '600', color: '#5B6661' }, plusMiniBtn: { marginLeft: 'auto', backgroundColor: themeTokensV605.bgSurface, borderRadius: 999,
     paddingHorizontal: 10, paddingVertical: 5, }, plusMiniText: { fontSize: 12, fontWeight: '800', color: '#B45309' },
   stepHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 }, stepTitle: { fontSize: 15, fontWeight: '800', color: '#141917' },
   stepSub: { fontSize: 13, color: '#5B6661', lineHeight: 18 }, doneBadge: { backgroundColor: '#DCFCE7', borderRadius: 999, paddingHorizontal: 10,
     paddingVertical: 4, }, doneBadgeText: { fontSize: 12, fontWeight: '800', color: '#15803D' }, step1Footer: { gap: 8, marginTop: 4 }, formulaChip: {
-    backgroundColor: '#F7FAF8', borderWidth: 1, borderColor: '#E1E6E3', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#E1E6E3', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, },
   formulaChipText: { fontSize: 13, fontWeight: '600', color: '#1F2A24' }, sectionHeader: { marginTop: 2 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: '#141917' },
-  examTagRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, schoolTag: { backgroundColor: '#EFF6FF',
+  examTagRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 }, schoolTag: { backgroundColor: themeTokensV605.bgBlueSoft,
     borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, }, schoolTagText: { fontSize: 12, fontWeight: '800', color: '#1D4ED8' }, primaryTag: {
     backgroundColor: '#E3EFE9', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, },
   primaryTagText: { fontSize: 12, fontWeight: '800', color: ACCENT }, examTitle: { fontSize: 16, fontWeight: '800', color: '#141917', lineHeight: 22 },
   metaText: { fontSize: 13.5, color: '#4B5550', lineHeight: 19 }, metaSmall: { fontSize: 12.5, color: '#5B6661' },
   examBtnRow: { flexDirection: 'row', gap: 8, alignItems: 'center' }, outlineBtn: { borderWidth: 1, borderColor: '#C5DDD1', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 13, backgroundColor: '#FFFFFF', }, outlineBtnText: { fontSize: 14, fontWeight: '700', color: ACCENT },
+    paddingHorizontal: 14, paddingVertical: 13, backgroundColor: themeTokensV605.bgSurface, }, outlineBtnText: { fontSize: 14, fontWeight: '700', color: ACCENT },
   microToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, microTitle: { fontSize: 14.5, fontWeight: '800', color: '#141917' },
-  microBody: { gap: 12, marginTop: 10 }, microQCard: { backgroundColor: '#F8FAF9', borderWidth: 1, borderColor: '#E1E6E3', borderRadius: 12, padding: 10,
+  microBody: { gap: 12, marginTop: 10 }, microQCard: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#E1E6E3', borderRadius: 12, padding: 10,
     gap: 8, }, microQHeader: { fontSize: 12.5, fontWeight: '700', color: ACCENT }, mcGrid: { gap: 6 }, mcOptionBtn: { flexDirection: 'row',
-    alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 10,
+    alignItems: 'center', gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 10,
     paddingVertical: 6, }, mcOptionActive: { borderColor: ACCENT, backgroundColor: '#E8F3EE' }, mcLetter: { fontSize: 14, fontWeight: '800', color: '#394740' },
-  mcLetterActive: { color: ACCENT }, tfRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1,
-    borderColor: '#E1E6E3', paddingHorizontal: 8, paddingVertical: 4, }, tfBtnGroup: { flexDirection: 'row', gap: 4 }, tfBtn: { width: 34, height: 32,
-    borderRadius: 8, borderWidth: 1, borderColor: '#D6DFDA', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', },
+  mcLetterActive: { color: ACCENT }, tfRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, borderWidth: 1,
+    borderColor: '#E1E6E3', paddingHorizontal: 8, paddingVertical: 4, }, tfBtnGroup: { flexDirection: 'row', gap: 4 }, tfBtn: { width: 34, height: 44,
+    borderRadius: 8, borderWidth: 1, borderColor: '#D6DFDA', alignItems: 'center', justifyContent: 'center', backgroundColor: themeTokensV605.bgSurface, },
   tfBtnActive: { borderColor: ACCENT, backgroundColor: ACCENT }, tfBtnText: { fontSize: 13, fontWeight: '800', color: '#394740' },
-  tfBtnTextActive: { color: '#FFFFFF' }, saInput: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12,
+  tfBtnTextActive: { color: '#FFFFFF' }, saInput: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12,
     paddingVertical: 9, fontSize: 14, color: '#141917', }, examModalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 20, 0.56)', justifyContent: 'center',
-    padding: 16, }, examModalCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, gap: 10, },
+    padding: 16, }, examModalCard: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 16, padding: 16, gap: 10, },
   examModalTitle: { fontSize: 16.5, fontWeight: '800', color: '#141917' }, examModalDesc: { fontSize: 13.5, color: '#4B5550', lineHeight: 19 },
   examKindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, examModalLabel: { fontSize: 13, fontWeight: '700', color: '#2B3A32' }, examModalInput: {
-    backgroundColor: '#F9FBFA', borderWidth: 1, borderColor: '#CFD9D2', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5,
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#CFD9D2', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5,
     color: '#141917', }, });

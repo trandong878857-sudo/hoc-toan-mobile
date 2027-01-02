@@ -1,17 +1,18 @@
+import { isMobileMediaLockedByOverlayV605, pauseAllMobileMediaV605, registerMobileVideoPlayerV605 } from "../lib/mobileMediaMutexV605";
 import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { useVideoPlayer, VideoView } from 'expo-video';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'; import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'; import { Pressable, StyleSheet, Text, View, AppState } from "react-native";
 import { WebView } from 'react-native-webview'; import { resolveMediaUrl } from '../lib/api'; import { enterVideoFullscreenOrientation,
   exitVideoFullscreenOrientation, } from '../lib/videoFullscreenOrientation'; const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type VideoPlayerHandle = { pauseAndGetTime: () => number; getCurrentTime: () => number; }; type Props = { url: string | null;
   onRefreshUrl?: () => Promise<string | null>; onFirstPlay?: () => void; onEnded?: () => void; onTimeUpdate?: (sec: number, durationSec?: number) => void;
-  seekToSec?: number | null; resumeSec?: number; hideSpeedControl?: boolean; }; function embedUrl(url: string): string | null {
+  seekToSec?: number | null; resumeSec?: number; hideSpeedControl?: boolean; paused?: boolean; }; function embedUrl(url: string): string | null {
   const yt = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url);
   if (yt) return `https://www.youtube.com/embed/${yt[1]}?playsinline=1&rel=0`;
   const vm = /vimeo\.com\/(\d+)/.exec(url); if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
   return null; }
 export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPlayer(
-  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate, seekToSec, resumeSec, hideSpeedControl = false }, ref,) { const normalizedRawUrl = (() => {
+  { url, onRefreshUrl, onFirstPlay, onEnded, onTimeUpdate, seekToSec, resumeSec, hideSpeedControl = false, paused = false }, ref,) { const normalizedRawUrl = (() => {
     const s = String(url ?? '').trim(); const dm = s.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{20,64})/i) ||
       s.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([A-Za-z0-9_-]{20,64})/i); return dm?.[1] ? `/api/media/drive-mp4/${dm[1]}` : url; })();
   const resolved = resolveMediaUrl(normalizedRawUrl); const embed = resolved ? embedUrl(resolved) : null;
@@ -23,19 +24,41 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
     setLoadError(false); }
   useEffect(() => { refreshedRef.current = false; playedRef.current = false;
     resumeAtRef.current = typeof resumeSec === 'number' && resumeSec > 0 ? resumeSec : 0; }, [resolved, resumeSec]);
-  const player = useVideoPlayer(source, (p) => { p.timeUpdateEventInterval = 1; p.preservesPitch = true; p.playbackRate = speed; }); useEffect(() => { try {
+  const player = useVideoPlayer(source, (p) => { p.timeUpdateEventInterval = 1; p.preservesPitch = true; p.playbackRate = speed; }); useEffect(() => {
+    const unreg = registerMobileVideoPlayerV605(player);
+    const appSub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') {
+        try { player.pause(); } catch (_e) { recordHandledCatchV605(_e); }
+      }
+    });
+    return () => { unreg(); appSub.remove(); };
+  }, [player]);
+  useEffect(() => {
+    if (paused || isMobileMediaLockedByOverlayV605()) {
+      try { player.pause(); } catch (_e) { recordHandledCatchV605(_e); }
+    }
+  }, [player, paused]);
+  useEffect(() => { try {
       player.preservesPitch = true; player.playbackRate = speed; } catch (_errV605) { recordHandledCatchV605(_errV605); } }, [player, speed]); useEffect(() => {
     if (typeof seekToSec === 'number' && Number.isFinite(seekToSec) && seekToSec >= 0) { try { player.currentTime = seekToSec; } catch (_errV605) { recordHandledCatchV605(_errV605); } }
   }, [player, seekToSec]); useImperativeHandle(ref, () => ({ pauseAndGetTime: () => { try { player.pause(); } catch (_errV605) { recordHandledCatchV605(_errV605); }
         return Math.max(0, Math.floor(player.currentTime || 0)); }, getCurrentTime: () => Math.max(0, Math.floor(player.currentTime || 0)), }), [player],);
   useEffect(() => { if (!source) return; const statusSub = player.addListener('statusChange', ({ status, error }) => { if (status === 'readyToPlay') {
         setLoadError(false); try { player.preservesPitch = true; player.playbackRate = speed; } catch (_errV605) { recordHandledCatchV605(_errV605); }
-        if (resumeAtRef.current > 0) { player.currentTime = resumeAtRef.current; resumeAtRef.current = 0; player.play(); } }
+        if (resumeAtRef.current > 0) { player.currentTime = resumeAtRef.current; resumeAtRef.current = 0; try { player.pause(); } catch (_e) { recordHandledCatchV605(_e); } } }
       if (status === 'error' && error) { if (!refreshedRef.current && onRefreshUrl) { refreshedRef.current = true;
           resumeAtRef.current = player.currentTime || 0; void onRefreshUrl() .then((fresh) => { const next = resolveMediaUrl(fresh); if (next) {
                 setSource(next); } else { setLoadError(true); } }) .catch(() => setLoadError(true)); } else { setLoadError(true); } } });
-    const playingSub = player.addListener('playingChange', ({ isPlaying }) => { if (isPlaying && !playedRef.current) { playedRef.current = true;
-        onFirstPlay?.(); } }); const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
+    const playingSub = player.addListener('playingChange', ({ isPlaying }) => {
+      if (isPlaying) {
+        if (paused || isMobileMediaLockedByOverlayV605()) {
+          try { player.pause(); } catch (_e) { recordHandledCatchV605(_e); }
+          return;
+        }
+        pauseAllMobileMediaV605(player);
+        if (!playedRef.current) { playedRef.current = true; onFirstPlay?.(); }
+      }
+    }); const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
       const dur = Number.isFinite(player.duration) && player.duration > 0 ? Math.floor(player.duration) : 0;
       onTimeUpdate?.(Math.max(0, Math.floor(currentTime || 0)), dur); }); const endSub = player.addListener('playToEnd', () => onEnded?.()); return () => {
       statusSub.remove(); playingSub.remove(); timeSub.remove(); endSub.remove(); };
@@ -102,7 +125,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, Props>(function VideoPl
         </View>) : null}
     </View>); }); const styles = StyleSheet.create({ shell: { width: '100%', gap: 8, }, box: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000',
     borderRadius: 12, overflow: 'hidden', }, fill: { flex: 1 }, empty: { backgroundColor: '#e7ece7', alignItems: 'center', justifyContent: 'center' },
-  emptyText: { color: '#5a665e', fontSize: 15 }, controlBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, },
+  emptyText: { color: '#5a665e', fontSize: 15 }, controlBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, },
   controlChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: '#E6F4EC',
     borderWidth: 1, borderColor: '#A9D3BC', }, controlChipText: { fontSize: 12.5, fontWeight: '700', color: '#0B6B4F', }, fullscreenChip: {
     backgroundColor: '#0B6B4F', borderColor: '#0B6B4F', }, fullscreenChipText: { fontSize: 12.5, fontWeight: '800', color: '#FFFFFF', }, errorBox: { flex: 1,

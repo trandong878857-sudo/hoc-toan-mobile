@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../components/MobileInlineMathTitle';
 import { router } from 'expo-router'; import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -135,18 +136,18 @@ const GRADE_OPTIONS: { value: '' | '10' | '11' | '12'; label: string }[] = [{ va
         </View>)}
       <View style={{ height: Math.max(24, casioInset + 16) }} />
     </Screen>); }
-const styles = StyleSheet.create({ heroTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, },
+const styles = StyleSheet.create({ heroTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, },
   heroTextCol: { flex: 1, gap: 4 }, heroTitle: { fontSize: 17, fontWeight: '800', color: '#0B533D' },
   heroSub: { fontSize: 13, lineHeight: 19, color: '#475751' }, heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }, registerPill: {
     backgroundColor: '#E3EFE9', borderWidth: 1, borderColor: '#9ACAB6', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, },
-  registerPillText: { fontSize: 12.5, fontWeight: '800', color: ACCENT }, loginPill: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CFD8D3',
+  registerPillText: { fontSize: 12.5, fontWeight: '800', color: ACCENT }, loginPill: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#CFD8D3',
     borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, }, loginPillText: { fontSize: 12.5, fontWeight: '700', color: '#33413A' },
-  pressed: { opacity: 0.78 }, searchInput: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D4DDD8', borderRadius: 10, paddingHorizontal: 12,
+  pressed: { opacity: 0.78 }, searchInput: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D4DDD8', borderRadius: 10, paddingHorizontal: 12,
     paddingVertical: 10, fontSize: 15, color: '#1C2420', }, chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   countText: { fontSize: 12.5, fontWeight: '700', color: '#5A665E' }, badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   gradeBadge: { fontSize: 11.5, fontWeight: '800', color: '#0B533D', backgroundColor: '#E3EFE9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
-    overflow: 'hidden', }, typeBadge: { fontSize: 11.5, fontWeight: '700', color: '#1D4ED8', backgroundColor: '#EFF6FF', paddingHorizontal: 8,
-    paddingVertical: 3, borderRadius: 6, overflow: 'hidden', }, countBadge: { fontSize: 11.5, fontWeight: '700', color: '#5A665E', backgroundColor: '#F1F5F2',
+    overflow: 'hidden', }, typeBadge: { fontSize: 11.5, fontWeight: '700', color: '#1D4ED8', backgroundColor: themeTokensV605.bgBlueSoft, paddingHorizontal: 8,
+    paddingVertical: 3, borderRadius: 6, overflow: 'hidden', }, countBadge: { fontSize: 11.5, fontWeight: '700', color: '#5A665E', backgroundColor: themeTokensV605.bgSurface,
     paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', },
   examTitle: { fontSize: 15.5, fontWeight: '800', color: '#1C2420', lineHeight: 22 }, examMeta: { fontSize: 12.5, color: '#5A665E' },
   examSummary: { fontSize: 12.5, color: '#475751', lineHeight: 18 }, });

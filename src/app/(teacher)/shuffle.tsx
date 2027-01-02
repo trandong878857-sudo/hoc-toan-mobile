@@ -1,7 +1,9 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
 import { recordHandledCatchV605, safeParseJsonV605 } from "../../lib/runtimeSafetyV605";
 import { MobileTeacherQrMinistryStudioCardV54 } from '../../components/MobileMinistryQrAndOmrV54';
 import { MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE } from '../../lib/api'; import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, BackHandler } from "react-native";
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview'; import { MathContent } from '../../components/MathContent'; import {
   ACCENT, Card, Chip, ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../components/ui'; import {
   adminGrantShuffleCredits, aiPreprocessTexShuffle, analyzeDocxBase64Shuffle, analyzeTexShuffle, buildAuthenticatedShuffleDownloadUrl, buildShuffleFileUrl,
@@ -54,7 +56,7 @@ const FILE_PICKER_HTML = `<!DOCTYPE html><html><head><meta name="viewport" conte
 <body style="margin:0;padding:0;background:transparent;overflow:hidden;">
 <label style="display:flex;align-items:center;justify-content:center;height:46px;border-radius:10px;border:1.5px dashed #0B6B4F;background:#eef6f2;color:#0B6B4F;font-family:-apple-system,Roboto,sans-serif;font-size:14px;font-weight:700;cursor:pointer;">
   📂 Chọn tệp đề (.doc, .docx hoặc .tex) từ máy
-  <input id="f" type="file" accept=".doc,.docx,.tex,.txt,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none"/>
+  <input id="f" aria-label="Chọn tệp đề Word hoặc LaTeX từ máy" type="file" accept=".doc,.docx,.tex,.txt,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none"/>
 </label>
 <script>
 document.getElementById('f').addEventListener('change', function(ev) {
@@ -103,7 +105,9 @@ function normalizeTruthChars(ans: string): string[] { const chars: string[] = []
     if (ch === 'Đ' || ch === 'D') chars.push('Đ'); else if (ch === 'S') chars.push('S'); }
   while (chars.length < 4) chars.push(''); return chars.slice(0, 4); }
 function formatVnd(n: number): string { return `${n.toLocaleString('vi-VN')}đ`; }
-export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const creds = useMemo(() => teacherAuth?.creds ?? {}, [teacherAuth]);
+export default function TeacherShuffleScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const creds = useMemo(() => teacherAuth?.creds ?? {}, [teacherAuth]);
   const [mode, setMode] = useState<'docx' | 'tex'>('tex'); const [status, setStatus] = useState<ShuffleStatusInfo | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true); const [docxName, setDocxName] = useState(''); const [docxBase64, setDocxBase64] = useState('');
   const [texName, setTexName] = useState('de-goc.tex'); const [texSource, setTexSource] = useState(''); const [texConfirmed, setTexConfirmed] = useState(false);
@@ -641,7 +645,7 @@ export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth
         animationType="slide"
         onRequestClose={() => setSepayWebViewOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: Math.max(insets.top, 16), paddingBottom: insets.bottom }}>
+        <View style={{ flex: 1, backgroundColor: themeTokensV605.bgSurface, paddingTop: Math.max(insets.top, 16), paddingBottom: insets.bottom }}>
           <View style={[styles.partHeader, { paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#dfe5df' }]}>
             <Text style={styles.title}>Cổng thanh toán SePay</Text>
             <Pressable onPress={() => setSepayWebViewOpen(false)}>
@@ -669,12 +673,12 @@ const styles = StyleSheet.create({ walletRow: { flexDirection: 'row', alignItems
   topupBtn: { backgroundColor: ACCENT, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
   topupText: { color: '#fff', fontWeight: '800', fontSize: 13 }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pickerWebViewWrap: { height: 50, width: '100%', overflow: 'hidden', borderRadius: 10 }, pickerWebView: { flex: 1, backgroundColor: 'transparent' },
-  texInput: { minHeight: 120, backgroundColor: '#f8faf8', borderWidth: 1, borderColor: '#c9d4ca', borderRadius: 10, padding: 10, fontSize: 13, color: '#1c2420',
+  texInput: { minHeight: 120, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#c9d4ca', borderRadius: 10, padding: 10, fontSize: 13, color: '#1c2420',
     textAlignVertical: 'top', }, statsBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   statPill: { backgroundColor: '#eef3ef', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, fontSize: 12, fontWeight: '700', color: '#1c2420' },
   warnText: { fontSize: 12.5, color: '#b45309' }, partBox: { borderTopWidth: 1, borderTopColor: '#dfe5df', paddingTop: 10, gap: 8 },
-  partHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, linkText: { fontSize: 13, fontWeight: '700', color: ACCENT },
-  qRow: { backgroundColor: '#f8faf8', padding: 8, borderRadius: 8 },
+  partHeader: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center' }, linkText: { fontSize: 13, fontWeight: '700', color: ACCENT },
+  qRow: { backgroundColor: themeTokensV605.bgSurface, padding: 8, borderRadius: 8 },
   essayPill: { fontSize: 12, fontWeight: '700', color: '#5a665e', backgroundColor: '#e8eee9', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   qRowAi: { backgroundColor: 'rgba(217, 119, 6, 0.08)', borderWidth: 1.5, borderColor: '#d97706' },
   aiBadge: { color: '#b45309', fontWeight: '800', fontSize: 12 }, aiHintBox: { marginTop: 6, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6,
@@ -684,18 +688,18 @@ const styles = StyleSheet.create({ walletRow: { flexDirection: 'row', alignItems
   aiOutlineBtnText: { color: '#b45309', fontWeight: '800', fontSize: 14 }, aiToolbar: { gap: 8, padding: 12, borderRadius: 10,
     backgroundColor: 'rgba(217, 119, 6, 0.08)', borderWidth: 1.5, borderColor: 'rgba(217, 119, 6, 0.45)', },
   aiToolbarTitle: { fontSize: 14, fontWeight: '800', color: '#1c2420' }, aiToolbarWarn: { fontSize: 12.5, fontWeight: '700', color: '#92400e' }, undoBtn: {
-    borderWidth: 1, borderColor: '#c9d4ca', backgroundColor: '#fff', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, alignItems: 'center', },
+    borderWidth: 1, borderColor: '#c9d4ca', backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, alignItems: 'center', },
   undoBtnText: { color: '#1c2420', fontWeight: '700', fontSize: 13 }, btnDisabled: { opacity: 0.5 },
   qAnswerLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   qLabel: { fontSize: 13, fontWeight: '700', color: '#1c2420' }, optBtns: { flexDirection: 'row', gap: 6 },
-  ansPill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: '#c9d4ca', backgroundColor: '#fff' },
+  ansPill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: '#c9d4ca', backgroundColor: themeTokensV605.bgSurface },
   ansPillActive: { backgroundColor: ACCENT, borderColor: ACCENT }, ansPillText: { fontSize: 12, fontWeight: '700', color: '#1c2420' },
   ansPillTextActive: { color: '#fff' },
-  shortInput: { flex: 1, minWidth: 100, backgroundColor: '#fff', borderWidth: 1, borderColor: '#c9d4ca', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, fontSize: 13, fontWeight: '700', color: '#1c2420' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 4 },
+  shortInput: { flex: 1, minWidth: 100, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#c9d4ca', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, fontSize: 13, fontWeight: '700', color: '#1c2420' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, paddingVertical: 4 },
   switchLabel: { flex: 1, fontSize: 13.5, color: '#1c2420' }, grid2: { flexDirection: 'row', gap: 10 },
-  divider: { height: 1, backgroundColor: '#dfe5df', marginVertical: 6 }, previewRow: { backgroundColor: '#f8faf8', padding: 8, borderRadius: 8, gap: 4 },
+  divider: { height: 1, backgroundColor: '#dfe5df', marginVertical: 6 }, previewRow: { backgroundColor: themeTokensV605.bgSurface, padding: 8, borderRadius: 8, gap: 4 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 18, gap: 12 }, bankLine: { fontSize: 13.5, color: '#1c2420', textAlign: 'center' },
+  modalCard: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 16, padding: 18, gap: 12 }, bankLine: { fontSize: 13.5, color: '#1c2420', textAlign: 'center' },
   monoBold: { fontWeight: '800', color: '#1c2420' }, orderCodeBadge: { fontWeight: '800', color: ACCENT, fontSize: 15 },
-  sepayNote: { fontSize: 12.5, color: '#5a665e', textAlign: 'center', backgroundColor: '#f4f6f4', padding: 10, borderRadius: 8 }, });
+  sepayNote: { fontSize: 12.5, color: '#5a665e', textAlign: 'center', backgroundColor: themeTokensV605.bgSurface, padding: 10, borderRadius: 8 }, });

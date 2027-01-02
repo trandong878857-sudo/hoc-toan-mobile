@@ -1,12 +1,16 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { useQuery } from '@tanstack/react-query'; import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'; import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { ACCENT, Card, Chip, EmptyState, ErrorState,
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, BackHandler } from "react-native"; import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { ACCENT, Card, Chip, EmptyState, ErrorState,
   LoadingState, Screen, SectionTitle, errorMessage, } from '../../components/ui'; import { listStudentInsights, type StudentInsight } from '../../lib/api';
 import { useAuth } from '../../lib/auth'; type ViewMode = 'row' | 'grid';
 type SortMode = 'score_desc' | 'score_asc' | 'attempts_desc' | 'recent_login' | 'name_asc'; const STORAGE_KEY = 'ht-mobile-scores-view-mode';
 function fmtScore10(overallPercent: number | null): string { if (overallPercent === null || !Number.isFinite(overallPercent)) return 'Chưa có điểm';
   return `${(overallPercent / 10).toFixed(2).replace('.', ',')}/10`; }
-export default function TeacherScoresMobileScreen() { const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const creds = teacherAuth?.creds ?? {}; const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
+export default function TeacherScoresMobileScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const creds = teacherAuth?.creds ?? {}; const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const [viewMode, setViewMode] = useState<ViewMode>('row'); const [search, setSearch] = useState(''); const [classFilter, setClassFilter] = useState('');
   const [onlyCare, setOnlyCare] = useState(false); const [sortBy, setSortBy] = useState<SortMode>('score_desc');
   const [selected, setSelected] = useState<StudentInsight | null>(null); useEffect(() => { void AsyncStorage.getItem(STORAGE_KEY) .then((v) => {
@@ -180,14 +184,14 @@ export default function TeacherScoresMobileScreen() { const { teacherAuth } = us
           </View>) : null}
       </Modal>
     </Screen>); }
-const styles = StyleSheet.create({ kpiRow: { flexDirection: 'row', gap: 8 }, kpiCard: { flex: 1, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1,
+const styles = StyleSheet.create({ kpiRow: { flexDirection: 'row', gap: 8 }, kpiCard: { flex: 1, backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1,
     borderColor: '#dfe5df', paddingVertical: 10, alignItems: 'center', }, kpiVal: { fontSize: 20, fontWeight: '800', color: ACCENT },
-  kpiLbl: { fontSize: 11, color: '#5a665e' }, topControls: { gap: 8 }, searchInput: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#c9d4ca',
+  kpiLbl: { fontSize: 11, color: '#5a665e' }, topControls: { gap: 8 }, searchInput: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: '#c9d4ca',
     borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#1c2420', }, viewToggle: { flexDirection: 'row', gap: 8 },
-  chipStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, rowItem: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff',
+  chipStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, rowItem: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: themeTokensV605.bgSurface,
     borderWidth: 1, borderColor: '#dfe5df', borderRadius: 12, padding: 12, }, gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   gridCol: { width: '48%' }, name: { fontSize: 15, fontWeight: '700', color: '#1c2420' }, sub: { fontSize: 12, color: '#5a665e' },
   metrics: { fontSize: 12, color: '#33413a', marginTop: 2 }, score: { fontSize: 16, fontWeight: '800', color: ACCENT }, scoreWarn: { color: '#d97706' },
-  detailLink: { fontSize: 12, fontWeight: '700', color: ACCENT }, modalWrap: { flex: 1, backgroundColor: '#F4F5F3', padding: 16, paddingTop: 48, gap: 12 },
-  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, modalTitle: { fontSize: 18, fontWeight: '800', color: '#1c2420' },
+  detailLink: { fontSize: 12, fontWeight: '700', color: ACCENT }, modalWrap: { flex: 1, backgroundColor: themeTokensV605.bgSurface, padding: 16, paddingTop: 48, gap: 12 },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center' }, modalTitle: { fontSize: 18, fontWeight: '800', color: '#1c2420' },
   closeText: { fontSize: 15, fontWeight: '800', color: ACCENT }, });

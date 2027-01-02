@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { Tabs } from 'expo-router'; import { ACCENT } from '../../../components/PrimaryButton';
 import { useAuth } from '../../../lib/auth'; export default function TeacherTabsLayout() { const { teacherAuth } = useAuth();
   const isOwner = teacherAuth?.kind === 'owner'; const icon = (name: string, outline: string) => {
@@ -7,7 +8,7 @@ import { useAuth } from '../../../lib/auth'; export default function TeacherTabs
           size={size}
         />); }
     return TabIcon; }; return (<Tabs
-      screenOptions={{ tabBarActiveTintColor: ACCENT, tabBarInactiveTintColor: '#666', headerStyle: { backgroundColor: '#F4F5F3' },
+      screenOptions={{ tabBarActiveTintColor: ACCENT, tabBarInactiveTintColor: '#666', headerStyle: { backgroundColor: themeTokensV605.bgSurface },
         headerTitleStyle: { color: ACCENT, fontWeight: '800' }, }}
     >
       <Tabs.Screen name="index" options={{ title: 'Tổng quan', tabBarIcon: icon('home', 'home-outline') }} />

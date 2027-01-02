@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'; import { callAction } from '../lib/api';
 import { formatGradeLabel } from '../lib/formatters'; import { MOBILE_TRIPWIRE_SWITCH_OPTIONS, getCourseCommercialDetailMobile, setStudentTripwireTarget,
@@ -291,11 +292,11 @@ export function MobileCourseCommercialPanel({ courseId, activeLessonId, sessionT
     </Card>); }
 const styles = StyleSheet.create({ stackGap: { gap: 12 }, tripwireBadgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, tripwirePill: {
     borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, borderWidth: 1, }, tripwirePillTarget: { backgroundColor: '#E3EFE9', borderColor: '#BFDCD0',
-  }, tripwirePillTargetText: { fontSize: 12.5, fontWeight: '800', color: ACCENT, }, tripwirePillTime: { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', },
+  }, tripwirePillTargetText: { fontSize: 12.5, fontWeight: '800', color: ACCENT, }, tripwirePillTime: { backgroundColor: themeTokensV605.bgBlueSoft, borderColor: '#BFDBFE', },
   tripwirePillTimeText: { fontSize: 12.5, fontWeight: '700', color: '#1D4ED8', }, tripwireSwitchLabel: { fontSize: 13, fontWeight: '700', color: '#33413A',
     marginTop: 4, }, tripwireChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, }, heading: { fontSize: 16, fontWeight: '800', color: '#1c2420' },
   sub: { fontSize: 13, color: '#4b5563', lineHeight: 18 }, empty: { fontSize: 13, color: '#6b7280', fontStyle: 'italic', marginTop: 4 },
-  slotList: { gap: 10, marginTop: 8 }, slotBox: { borderWidth: 1, borderColor: '#dfe5df', borderRadius: 11, padding: 11, gap: 10, backgroundColor: '#F9FBF9', },
+  slotList: { gap: 10, marginTop: 8 }, slotBox: { borderWidth: 1, borderColor: '#dfe5df', borderRadius: 11, padding: 11, gap: 10, backgroundColor: themeTokensV605.bgSurface, },
   variantRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, twinBorder: { borderTopWidth: 1, borderTopColor: '#e5ebe6', paddingTop: 10 },
   origKicker: { fontSize: 11, fontWeight: '800', color: '#2563eb' }, livingKicker: { fontSize: 11, fontWeight: '800', color: '#c2410c' },
   twinKicker: { fontSize: 11, fontWeight: '800', color: ACCENT }, examName: { fontSize: 14, fontWeight: '700', color: '#1c2420' },

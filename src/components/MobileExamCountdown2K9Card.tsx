@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { useMutation } from '@tanstack/react-query'; import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'; import { EXAM_COUNTDOWN_2027_MOBILE, formatCountdownBadgeMobile,
   subscribeExamAlertMobile, } from '../lib/todaySyncApi'; import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui';
@@ -101,15 +102,15 @@ type AlertExamKey = 'vact' | 'hsca' | 'sat' | 'thpt'; export function MobileExam
 const styles = StyleSheet.create({ headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { fontSize: 11, fontWeight: '800', color: ACCENT, letterSpacing: 0.4 }, title: { fontSize: 15, fontWeight: '800', color: '#1c2420' },
   body: { marginTop: 10, gap: 10 }, examRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10,
-    backgroundColor: '#F7FAF8', borderWidth: 1, borderColor: '#dfe5df', }, badgeLine: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#dfe5df', }, badgeLine: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   examShort: { fontSize: 14, fontWeight: '800', color: '#1c2420' }, daysPill: { backgroundColor: '#e6f4ef', paddingHorizontal: 8, paddingVertical: 2,
-    borderRadius: 999, }, daysPillTentative: { backgroundColor: '#fef3c7' }, daysText: { fontSize: 11, fontWeight: '800', color: ACCENT },
+    borderRadius: 999, }, daysPillTentative: { backgroundColor: themeTokensV605.bgSurface }, daysText: { fontSize: 11, fontWeight: '800', color: ACCENT },
   daysTextTentative: { color: '#b45309' }, dateLine: { fontSize: 13, fontWeight: '600', color: '#33413a' }, regLine: { fontSize: 12, color: '#5a665e' },
-  portalBtn: { borderWidth: 1, borderColor: ACCENT, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: '#fff', },
+  portalBtn: { borderWidth: 1, borderColor: ACCENT, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: themeTokensV605.bgSurface, },
   portalBtnText: { fontSize: 12, fontWeight: '700', color: ACCENT }, funnelToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 10,
-    borderRadius: 10, backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe', },
+    borderRadius: 10, backgroundColor: themeTokensV605.bgBlueSoft, borderWidth: 1, borderColor: '#bfdbfe', },
   funnelToggleText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#1d4ed8' }, funnelBox: { gap: 10, padding: 12, borderRadius: 10,
-    backgroundColor: '#fff', borderWidth: 1, borderColor: '#cbd5e1', }, funnelLabel: { fontSize: 13, fontWeight: '700', color: '#1c2420' },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#cbd5e1', }, funnelLabel: { fontSize: 13, fontWeight: '700', color: '#1c2420' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, emailInput: { borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10, paddingHorizontal: 12,
-    paddingVertical: 10, fontSize: 15, color: '#1c2420', backgroundColor: '#fff', }, consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+    paddingVertical: 10, fontSize: 15, color: '#1c2420', backgroundColor: themeTokensV605.bgSurface, }, consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   consentText: { flex: 1, fontSize: 12, color: '#4b5563', lineHeight: 17 }, });

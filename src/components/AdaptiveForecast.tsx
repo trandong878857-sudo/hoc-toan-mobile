@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useQuery } from '@tanstack/react-query'; import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'; import { adaptiveGetMastery } from '../lib/api';
 import { useAuth } from '../lib/auth'; import { QUERY_PRESETS, queryKeys } from '../lib/queryKeys';
@@ -72,18 +73,18 @@ export function AdaptiveForecast() { const { token, student } = useAuth(); const
             </View>) : null}
         </View>)}
     </Card>); }
-const styles = StyleSheet.create({ header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, headerText: { flex: 1, gap: 2 },
+const styles = StyleSheet.create({ header: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center' }, headerText: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '800', color: '#1a1a1a' }, sub: { fontSize: 12, color: '#5a665e' },
   targetRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, targetLabel: { fontSize: 13, color: '#333', fontWeight: '600' }, targetInput: { width: 58,
     borderWidth: 1, borderColor: CARD_BORDER, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, fontWeight: '700', color: '#1a1a1a',
-    backgroundColor: '#f8faf8', textAlign: 'center', }, applyBtn: { backgroundColor: ACCENT, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, },
+    backgroundColor: themeTokensV605.bgSurface, textAlign: 'center', }, applyBtn: { backgroundColor: ACCENT, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, },
   applyBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' }, spinner: { marginVertical: 12 }, error: { fontSize: 13, color: '#c0392b' },
-  empty: { fontSize: 14, color: '#5a665e', lineHeight: 20 }, body: { gap: 12 }, scoreBox: { flexDirection: 'row', justifyContent: 'space-between',
+  empty: { fontSize: 14, color: '#5a665e', lineHeight: 20 }, body: { gap: 12 }, scoreBox: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const,
     alignItems: 'center', backgroundColor: '#eef6f2', borderRadius: 12, padding: 12, gap: 10, },
   scoreLabel: { fontSize: 12, color: '#355c4c', fontWeight: '600' }, scoreValue: { fontSize: 22, fontWeight: '800', color: ACCENT },
   scoreRight: { flex: 1, alignItems: 'flex-end', gap: 2 }, rangeText: { fontSize: 13, fontWeight: '700', color: '#1a1a1a' },
   metaText: { fontSize: 12, color: '#4d5c54' }, block: { gap: 6 }, blockTitle: { fontSize: 14, fontWeight: '700', color: '#1a1a1a' }, priorityRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center', gap: 8, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#e4ebe6', }, priorityTitle: { flex: 1, fontSize: 13, color: '#222' }, priorityMeta: { fontSize: 12, fontWeight: '700', color: ACCENT },
-  planBox: { backgroundColor: '#f7faf8', borderRadius: 10, padding: 10, gap: 4, borderWidth: 1, borderColor: '#e1ebe5', },
+  planBox: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, padding: 10, gap: 4, borderWidth: 1, borderColor: '#e1ebe5', },
   planNote: { fontSize: 13, color: '#444' }, weekLine: { fontSize: 13, color: '#2c3a32', lineHeight: 18 }, });

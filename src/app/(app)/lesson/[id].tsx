@@ -50,7 +50,7 @@ export default function LessonScreen() { const { id, courseId: courseIdParam } =
         url={lesson.videoUrl}
         onRefreshUrl={async () => { const fresh = await course.refetch(); return fresh.data?.lessons.find((item) => item.id === lessonId)?.videoUrl ?? null; }}
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 }}>
         <SectionTitle>Câu luyện</SectionTitle>
         <CasioHeaderButton compact />
       </View>

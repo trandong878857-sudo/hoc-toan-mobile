@@ -1,10 +1,11 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { recordHandledCatchV605, scheduleManagedTimeoutV605 } from "../../../lib/runtimeSafetyV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { MobileInlineMathTitle, formatInlineTexForNativeText,
 } from '../../../components/MobileInlineMathTitle'; import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router'; import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'; import { Alert, AppState, FlatList, KeyboardAvoidingView, Modal,
-  Platform, Pressable, Share, StatusBar as RNStatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'; import { Alert, AppState, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Share, StatusBar as RNStatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, BackHandler } from "react-native";
 import { SafeAreaView } from 'react-native-safe-area-context'; import { WebView } from 'react-native-webview';
 import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton'; import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar'; import { ACCENT, LoadingState, errorMessage } from '../../../components/ui'; import {
@@ -16,7 +17,7 @@ const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 65 }; function syncVid
   shouldPlay: boolean,) { player.muted = muted; if (shouldPlay) player.play(); else player.pause(); }
 function ytEmbed(url: string): string | null {
   const m = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url);
-  return m ? `https://www.youtube.com/embed/${m[1]}?playsinline=1&rel=0&autoplay=1` : null;
+  return m ? `https://www.youtube.com/embed/${m[1]}?playsinline=1&rel=0` : null;
 }
 function ActiveDirectVideo({ uri, active, muted, paused, zoomFit, videoViewRef, onTogglePause, onFullscreenEnter, onFullscreenExit, }: { uri: string; active: boolean;
   muted: boolean; paused: boolean; zoomFit?: boolean; videoViewRef: RefObject<VideoView | null>; onTogglePause: () => void; onFullscreenEnter: () => void;
@@ -254,7 +255,9 @@ function CommentsSheetModal({ item, token, onClose, onCountDelta, }: { item: Fee
         </KeyboardAvoidingView>
       </View>
     </Modal>); }
-export default function VideosScreen() { const { token } = useAuth(); const [isFocused, setIsFocused] = useState(true); const queryClient = useQueryClient();
+export default function VideosScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { token } = useAuth(); const [isFocused, setIsFocused] = useState(true); const queryClient = useQueryClient();
   const [category, setCategory] = useState<'calculator' | 'lesson'>('calculator'); const [savedOnly, setSavedOnly] = useState(false);
   const { width: winWidth } = useWindowDimensions(); const isTablet = winWidth >= 680;
   const [model, setModelState] = useState<CasioModel>('580'); const [muted, setMuted] = useState(false); const [paused, setPaused] = useState(false); const [zoomFit, setZoomFit] = useState(false);
@@ -444,14 +447,14 @@ export default function VideosScreen() { const { token } = useAuth(); const [isF
       />
     </SafeAreaView>); }
 const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#0B0F14', }, topBar: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 7, gap: 6, backgroundColor: '#0B0F14', }, catTabs: { flexDirection: 'row',
+    justifyContent: 'space-between', flexWrap: "wrap" as const, paddingHorizontal: 8, paddingVertical: 7, gap: 6, backgroundColor: '#0B0F14', }, catTabs: { flexDirection: 'row',
     flexShrink: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 999, padding: 2.5, gap: 2, }, catTab: { paddingHorizontal: 8, paddingVertical: 5.5,
-    borderRadius: 999, flexShrink: 1, }, catTabActive: { backgroundColor: '#FFFFFF', }, catTabText: { color: 'rgba(255,255,255,0.82)', fontSize: 11.5,
-    fontWeight: '700', }, catTabTextActive: { color: '#0F172A', }, topRightGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, },
-  topAvatarBtn: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)', backgroundColor: '#FFFFFF',
+    borderRadius: 999, flexShrink: 1, }, catTabActive: { backgroundColor: themeTokensV605.bgSurface, }, catTabText: { color: 'rgba(255,255,255,0.82)', fontSize: 11.5,
+    fontWeight: '700', }, catTabTextActive: { color: themeTokensV605.textPrimary, }, topRightGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, },
+  topAvatarBtn: { width: 30, height: 44, borderRadius: 15, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)', backgroundColor: themeTokensV605.bgSurface,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden', }, savedChip: { paddingHorizontal: 8, paddingVertical: 5.5, borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.12)', flexShrink: 0, }, savedChipActive: { backgroundColor: '#F59E0B', }, savedChipText: { color: '#FFFFFF',
-    fontSize: 11, fontWeight: '700', }, savedChipTextActive: { color: '#0F172A', }, stageContainer: { flex: 1, }, slide: { width: '100%',
+    backgroundColor: 'rgba(255,255,255,0.12)', flexShrink: 0, }, savedChipActive: { backgroundColor: themeTokensV605.bgSurface, }, savedChipText: { color: '#FFFFFF',
+    fontSize: 11, fontWeight: '700', }, savedChipTextActive: { color: themeTokensV605.textPrimary, }, stageContainer: { flex: 1, }, slide: { width: '100%',
     flexDirection: 'column', backgroundColor: '#000000', }, mediaStage: { flex: 1, width: '100%', backgroundColor: '#000000', overflow: 'hidden',
     justifyContent: 'center', alignItems: 'center', }, mediaFill: { width: '100%', height: '100%', backgroundColor: '#000000', }, pauseOverlay: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.22)', },
@@ -468,21 +471,21 @@ const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#0B0F14', 
     color: '#A7F3D0', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, fontSize: 11, fontWeight: '800', }, modelChip: {
     backgroundColor: 'rgba(30,41,59,0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999,
   }, modelChipText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700', }, slideTitle: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '800', lineHeight: 20,
-  }, slideSub: { color: '#CBD5E1', fontSize: 12, }, actionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6,
+  }, slideSub: { color: '#CBD5E1', fontSize: 12, }, actionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 6,
     marginTop: 2, }, actionPill: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 7,
     paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', },
   actionPillLiked: { backgroundColor: 'rgba(239,68,68,0.24)', borderColor: 'rgba(248,113,113,0.55)', }, actionPillSaved: {
     backgroundColor: 'rgba(245,158,11,0.24)', borderColor: 'rgba(251,191,36,0.55)', }, actionPillText: { color: '#F8FAFC', fontSize: 11.5, fontWeight: '700', },
   emptyWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 28, gap: 8, }, emptyTitle: { color: '#FFFFFF', fontSize: 15,
     fontWeight: '700', textAlign: 'center', }, emptySub: { color: '#94A3B8', fontSize: 13, textAlign: 'center', }, sheetBackdrop: { flex: 1,
-    backgroundColor: 'rgba(15,23,42,0.58)', justifyContent: 'flex-end', }, sheetCard: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 18,
+    backgroundColor: 'rgba(15,23,42,0.58)', justifyContent: 'flex-end', }, sheetCard: { backgroundColor: themeTokensV605.bgSurface, borderTopLeftRadius: 18,
     borderTopRightRadius: 18, maxHeight: '78%', padding: 14, gap: 10, }, sheetHeader: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E2E8F0', paddingBottom: 10, }, sheetTitle: {
+    justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E2E8F0', paddingBottom: 10, }, sheetTitle: {
     fontSize: 15, fontWeight: '800', color: '#141917', }, sheetSub: { fontSize: 12, color: '#5B6661', }, commentsList: { gap: 8, paddingVertical: 4, },
-  commentsEmpty: { textAlign: 'center', color: '#64748B', fontSize: 13, paddingVertical: 20, }, commentBox: { backgroundColor: '#F8FAFC', borderRadius: 12,
-    padding: 10, borderWidth: 1, borderColor: '#E2E8F0', gap: 4, }, commentBoxStaff: { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7', }, commentHead: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', }, commentAuthor: { fontSize: 12.5, fontWeight: '800', color: '#141917', },
-  commentDel: { fontSize: 12, color: '#DC2626', fontWeight: '600', }, commentBody: { fontSize: 13.5, color: '#1E293B', lineHeight: 19, }, composerRow: {
+  commentsEmpty: { textAlign: 'center', color: '#64748B', fontSize: 13, paddingVertical: 20, }, commentBox: { backgroundColor: themeTokensV605.bgSubtle, borderRadius: 12,
+    padding: 10, borderWidth: 1, borderColor: '#E2E8F0', gap: 4, }, commentBoxStaff: { backgroundColor: themeTokensV605.bgEmeraldSoft, borderColor: '#6EE7B7', }, commentHead: {
+    flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center', }, commentAuthor: { fontSize: 12.5, fontWeight: '800', color: '#141917', },
+  commentDel: { fontSize: 12, color: '#DC2626', fontWeight: '600', }, commentBody: { fontSize: 13.5, color: themeTokensV605.textPrimary, lineHeight: 19, }, composerRow: {
     flexDirection: 'row', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E2E8F0', paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 16 : 4, }, composerInput: { flex: 1, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 12,
     paddingVertical: 8, fontSize: 13.5, color: '#141917', }, composerSend: { backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 16,

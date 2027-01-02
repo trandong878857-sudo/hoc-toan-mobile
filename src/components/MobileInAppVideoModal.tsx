@@ -4,14 +4,14 @@ import { MobileInlineMathTitle } from './MobileInlineMathTitle'; import { ACCENT
 const WebView = RNWebView as React.ComponentType<Record<string, unknown>>; export type InAppVideoPayload = { title: string; subtitle?: string;
   url: string | null; url580?: string | null; url880?: string | null; }; function extractYoutubeEmbed(url: string): string | null { const m =
     /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url);
-  return m ? `https://www.youtube.com/embed/${m[1]}?autoplay=1&playsinline=1&rel=0` : null;
+  return m ? `https://www.youtube.com/embed/${m[1]}?playsinline=1&rel=0` : null;
 }
 export function MobileInAppVideoModal({ item, onClose, }: { item: InAppVideoPayload | null; onClose: () => void; }) {
   const insets = useSafeAreaInsets(); const [casioModel, setCasioModel] = useState<'580' | '880'>('580'); const activeRawUrl = useMemo(() => { if (!item) return null;
     if (item.url580 || item.url880) { if (casioModel === '880' && item.url880) return item.url880; return item.url580 ?? item.url880 ?? item.url; }
     return item.url; }, [item, casioModel]); const resolvedUrl = resolveMediaUrl(activeRawUrl); const playerHtml = useMemo(() => { if (!resolvedUrl) return '';
     const yt = extractYoutubeEmbed(resolvedUrl); if (yt) {
-      return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe src="${yt}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></body></html>`;
+      return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe src="${yt}" allow="encrypted-media; fullscreen" allowfullscreen></iframe></body></html>`;
     }
     const safeSrc = resolvedUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/><style>
@@ -24,7 +24,7 @@ export function MobileInAppVideoModal({ item, onClose, }: { item: InAppVideoPayl
       button.on{background:#0B6B4F;border-color:#10b981;color:#fff}
     </style></head><body>
       <div class="stage">
-        <video id="v" controls playsinline autoplay preload="metadata" src="${safeSrc}"></video>
+        <video id="v" controls playsinline preload="metadata" src="${safeSrc}"></video>
       </div>
       <div class="bar">
         <span style="font-size:12px;opacity:0.75">Tốc độ:</span>
@@ -73,7 +73,7 @@ export function MobileInAppVideoModal({ item, onClose, }: { item: InAppVideoPayl
               source={{ html: playerHtml, baseUrl: 'https://hocgihocdi.online' }}
               allowsFullscreenVideo
               allowsInlineMediaPlayback
-              mediaPlaybackRequiresUserAction={false}
+              mediaPlaybackRequiresUserAction={true}
               style={{ flex: 1, backgroundColor: '#000' }}
             />) : (<View style={styles.emptyBox}>
               <Text style={styles.emptyText}>Video này chưa có đường dẫn tệp MP4.</Text>

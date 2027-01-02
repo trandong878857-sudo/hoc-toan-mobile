@@ -1,13 +1,17 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'; import { ACCENT, Card, EmptyState, ErrorState, Field,
+import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Text, View, BackHandler } from "react-native"; import { ACCENT, Card, EmptyState, ErrorState, Field,
   LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { analyzeStudentWeakness, assignLearningTask,
   buildPracticeExamForStudent, deleteStudent, listStudentInsights, recordExamScore, updateStudent, } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth'; import { formatHundredths, formatTenScale } from '../../../lib/formatters'; function todayIso(): string {
   const now = new Date(); const month = String(now.getMonth() + 1).padStart(2, '0'); const day = String(now.getDate()).padStart(2, '0');
   return `${now.getFullYear()}-${month}-${day}`; }
 function parseScoreInput(value: string): number { return Number(value.replace(',', '.')); }
-export default function TeacherStudentScreen() { const { id: idParam } = useLocalSearchParams<{ id: string }>(); const studentId = Number(idParam);
+export default function TeacherStudentScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { id: idParam } = useLocalSearchParams<{ id: string }>(); const studentId = Number(idParam);
   const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const insights = useQuery({
     queryKey: ['teacherInsights', scope], queryFn: ({ signal }) => listStudentInsights(creds, signal),
@@ -192,7 +196,7 @@ const styles = StyleSheet.create({ title: { fontSize: 22, fontWeight: '800', col
   line: { fontSize: 15, color: '#1c2420' }, care: { fontSize: 14, color: '#c0392b', fontWeight: '700' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 }, scoreValue: { fontSize: 16, fontWeight: '800', color: ACCENT }, doneBadge: {
     backgroundColor: '#e6f4ea', color: ACCENT, fontSize: 12, fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden',
-  }, pendingBadge: { backgroundColor: '#fff4e0', color: '#9a6a00', fontSize: 12, fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2,
+  }, pendingBadge: { backgroundColor: themeTokensV605.bgSurface, color: '#9a6a00', fontSize: 12, fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2,
     overflow: 'hidden', }, notice: { fontSize: 14, color: ACCENT, fontWeight: '600' }, dangerBtn: { borderWidth: 1.5, borderColor: '#c0392b', borderRadius: 10,
-    paddingVertical: 12, alignItems: 'center', backgroundColor: '#fff', }, dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' },
+    paddingVertical: 12, alignItems: 'center', backgroundColor: themeTokensV605.bgSurface, }, dangerText: { color: '#c0392b', fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.85 }, });

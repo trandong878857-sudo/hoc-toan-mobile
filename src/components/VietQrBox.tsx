@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { MOBILE_HIDE_COMMERCE } from '../lib/api'; import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native'; interface VersionSpec { v: number; totalCodewords: number; ecCodewordsPerBlock: number;
   numBlocks1: number; dataCodewords1: number; numBlocks2: number; dataCodewords2: number; align: number[]; }
@@ -127,6 +128,6 @@ function VietQrBoxInner({ payload, size = 220, imageUrl = null, }: { payload: st
             />))}
         </View>))}
     </View>); }
-const styles = StyleSheet.create({ wrap: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#dfe5df', alignSelf: 'center', }, row: {
-    flexDirection: 'row', }, fallback: { padding: 12, borderRadius: 10, backgroundColor: '#fef9e7', borderWidth: 1, borderColor: '#f5cba7', }, fallbackText: {
+const styles = StyleSheet.create({ wrap: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 12, borderWidth: 1, borderColor: '#dfe5df', alignSelf: 'center', }, row: {
+    flexDirection: 'row', }, fallback: { padding: 12, borderRadius: 10, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#f5cba7', }, fallbackText: {
     fontSize: 13, color: '#7e5109', textAlign: 'center', }, });

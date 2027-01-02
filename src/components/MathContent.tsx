@@ -89,7 +89,17 @@ function stripDapAn(s){
   }
   return out;
 }
+function sanitizeCurrencyDollarsMobileV605(raw){
+  var s=String(raw||'');
+  if(s.indexOf('$')<0)return s;
+  var cnt=0;
+  for(var i=0;i<s.length;i++){if(s.charAt(i)==='$'&&(i===0||s.charAt(i-1)!=='\\'))cnt++;}
+  var hasEn=/\b(cost|price|dollars?|total|each|per|pays?|paid|buys?|bought|fee|ticket|rent|tax|discount|amount|charge)\b/i.test(s);
+  if(cnt%2===0&&!hasEn)return s;
+  return s.replace(/(^|[\s(\[])\$(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?=[\s.,;:?!)\]]|$)/g,'$1\\$$2');
+}
 function sanitizeMathForKatex(raw){
+  raw=sanitizeCurrencyDollarsMobileV605(raw);
   var out=normalizeEscapedNewlines(raw)
     .replace(ESCAPED_NL_RE,'$1 ')
     .replace(/\u2022/g,' \\cdot ')

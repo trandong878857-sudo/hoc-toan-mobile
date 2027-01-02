@@ -1,7 +1,9 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { MobileUnifiedMistakeNotebookV5 } from '../../../components/MobileCourseDiagnosticV5'; import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'; import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View, BackHandler } from "react-native"; import { CasioHeaderButton } from '../../../components/CasioBottomSheet';
 import { ChapterCasioSkillsBlock, StudentCasioVideoHub } from '../../../components/CasioSkillComponents';
 import { MathContent } from '../../../components/MathContent'; import { formulaTierMeta } from '../../../components/PreExamFormulaGate';
 import { ShareFrameButton } from '../../../components/ShareFrameButton';
@@ -17,7 +19,9 @@ function masteryMeta(status: 'strong' | 'learning' | 'weak' | 'not_started', pct
   if (status === 'strong') { return { label: `Đã vững ${pct}%`, color: '#15803D', bg: '#DCFCE7', bar: '#16A34A' }; }
   if (status === 'learning') { return { label: `Đang ôn ${pct}%`, color: '#B45309', bg: '#FEF3C7', bar: '#D97706' }; }
   return { label: `Đang ôn ${pct}%`, color: '#B91C1C', bg: '#FEE2E2', bar: '#DC2626' }; }
-export default function ReviewHubScreen() { const { token, student } = useAuth(); const queryClient = useQueryClient();
+export default function ReviewHubScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { token, student } = useAuth(); const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false); const [search, setSearch] = useState('');
   const [showOtherSchools, setShowOtherSchools] = useState(false); const [schoolSectionOpen, setSchoolSectionOpen] = useState(false);
   const [chaptersSectionOpen, setChaptersSectionOpen] = useState(false); const [openTerms, setOpenTerms] = useState<Record<string, boolean>>({});
@@ -233,7 +237,7 @@ export default function ReviewHubScreen() { const { token, student } = useAuth()
               {expanded ? (<View style={styles.chapterBody}>
                   { }
                   {ch.formulas.length > 0 ? (<View style={styles.subBlock}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 }}>
                         <Text style={styles.subBlockTitle}>
                           📐 Công thức trọng tâm ({ch.formulas.length})
                         </Text>
@@ -393,17 +397,17 @@ export default function ReviewHubScreen() { const { token, student } = useAuth()
       />
     </Screen>); }
 const styles = StyleSheet.create({ topSearchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, }, searchBarFlex: { flex: 1, }, searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 9, }, searchInput: { flex: 1, fontSize: 14, color: '#141917', padding: 0 }, zoneHeader: { gap: 2 },
   zoneTitle: { fontSize: 16.5, fontWeight: '800', color: '#141917' }, zoneSub: { fontSize: 12.5, color: '#5B6661', lineHeight: 18 },
   meta: { fontSize: 13.5, color: '#4B5550', lineHeight: 19 }, metaSmall: { fontSize: 12, color: '#5B6661', lineHeight: 17 }, accordionHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, }, termTitle: { fontSize: 15, fontWeight: '800', color: '#141917' },
-  upcomingBadge: { backgroundColor: '#FEF2F2', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, },
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, }, termTitle: { fontSize: 15, fontWeight: '800', color: '#141917' },
+  upcomingBadge: { backgroundColor: themeTokensV605.bgRedSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, },
   upcomingBadgeText: { fontSize: 11, fontWeight: '800', color: '#B91C1C' }, countText: { fontSize: 12.5, color: '#5B6661', fontWeight: '600' },
-  termList: { gap: 8, marginTop: 8 }, examRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F8FAF9', borderWidth: 1,
+  termList: { gap: 8, marginTop: 8 }, examRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#E4EAE7', borderRadius: 11, padding: 10, }, examRowTitle: { fontSize: 14, fontWeight: '700', color: '#141917', lineHeight: 19 },
   examRowBtns: { flexDirection: 'row', gap: 6, alignItems: 'center' }, doBtn: { backgroundColor: ACCENT, borderRadius: 8, paddingHorizontal: 11,
-    paddingVertical: 7, }, doBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' }, viewBtn: { backgroundColor: '#FFFFFF', borderWidth: 1,
+    paddingVertical: 7, }, doBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' }, viewBtn: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#C5DDD1', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7, }, viewBtnText: { color: ACCENT, fontSize: 12.5, fontWeight: '700' },
   otherSchoolToggle: { alignSelf: 'flex-start', paddingVertical: 4 }, otherSchoolText: { fontSize: 13, fontWeight: '700', color: ACCENT }, chapterHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 10, }, chapterTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -412,12 +416,12 @@ const styles = StyleSheet.create({ topSearchRow: { flexDirection: 'row', alignIt
     height: 6, borderRadius: 999, backgroundColor: '#E8EEEB', overflow: 'hidden', }, barFill: { height: '100%', borderRadius: 999 }, chapterBody: { gap: 14,
     marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E8EEEB', }, subBlock: { gap: 8 },
   subBlockTitle: { fontSize: 13.5, fontWeight: '800', color: '#1F2A24' }, lockedFormulaCard: { flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, padding: 10, },
+    backgroundColor: themeTokensV605.bgAmberSoft, borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, padding: 10, },
   lockedFormulaText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#92400E' }, videoRow: { flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#F8FAF9', borderWidth: 1, borderColor: '#E4EAE7', borderRadius: 11, padding: 10, },
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#E4EAE7', borderRadius: 11, padding: 10, },
   videoTitle: { fontSize: 13.5, fontWeight: '700', color: '#141917', lineHeight: 18 }, videoActions: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  iconPill: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE4E0', borderRadius: 999,
-    paddingHorizontal: 8, paddingVertical: 5, }, iconPillLiked: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+  iconPill: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#DCE4E0', borderRadius: 999,
+    paddingHorizontal: 8, paddingVertical: 5, }, iconPillLiked: { backgroundColor: themeTokensV605.bgRedSoft, borderColor: '#FECACA' },
   iconPillSaved: { backgroundColor: '#E8F3EE', borderColor: '#BBD9CA' }, iconPillText: { fontSize: 12, fontWeight: '700', color: '#4B5550' }, chapterQuickBox: {
     backgroundColor: '#EDF6F1', borderWidth: 1, borderColor: '#C5DDD1', borderRadius: 11, padding: 10, gap: 8, }, chapterQuickBtns: { flexDirection: 'row',
     flexWrap: 'wrap', gap: 8, alignItems: 'center', }, });

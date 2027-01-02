@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, } from '@tanstack/react-query';
 import * as Linking from 'expo-linking'; import { router, Stack, type ErrorBoundaryProps } from 'expo-router'; import * as SplashScreen from 'expo-splash-screen'; import { StatusBar } from 'expo-status-bar';
@@ -48,7 +49,7 @@ function RootNavigator() { const { loading, logout, role, logoutTeacher } = useA
         <ActivityIndicator color={ACCENT} size="large" />
       </View>); }
   return (<View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
+      <Stack screenOptions={{ headerShown: false, orientation: 'default', gestureEnabled: true }}>
         <Stack.Protected guard={role === 'student'}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
@@ -59,12 +60,12 @@ function RootNavigator() { const { loading, logout, role, logoutTeacher } = useA
           <Stack.Screen name="login" />
           <Stack.Screen
             name="public-library"
-            options={{ headerShown: true, title: 'Thư viện Đề thi Chuẩn', headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' },
+            options={{ headerShown: true, title: 'Thư viện Đề thi Chuẩn', headerTintColor: ACCENT, headerStyle: { backgroundColor: themeTokensV605.bgSurface },
               headerTitleStyle: { fontWeight: '700' }, }}
           />
           <Stack.Screen
             name="public-exam/[token]"
-            options={{ headerShown: true, title: 'Làm thử đề thi', headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' },
+            options={{ headerShown: true, title: 'Làm thử đề thi', headerTintColor: ACCENT, headerStyle: { backgroundColor: themeTokensV605.bgSurface },
               headerTitleStyle: { fontWeight: '700' }, headerBackVisible: false, }}
           />
           <Stack.Screen name="forgot-password" />
@@ -73,12 +74,12 @@ function RootNavigator() { const { loading, logout, role, logoutTeacher } = useA
         </Stack.Protected>
         <Stack.Screen
           name="s/[code]"
-          options={{ headerShown: true, title: 'Phiếu QR Bộ GD&ĐT & Chấm Điểm', headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' },
+          options={{ headerShown: true, title: 'Phiếu QR Bộ GD&ĐT & Chấm Điểm', headerTintColor: ACCENT, headerStyle: { backgroundColor: themeTokensV605.bgSurface },
             headerTitleStyle: { fontWeight: '700' }, }}
         />
         <Stack.Screen
           name="s/[type]/[slug]"
-          options={{ headerShown: true, title: 'Nội dung chia sẻ', headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' },
+          options={{ headerShown: true, title: 'Nội dung chia sẻ', headerTintColor: ACCENT, headerStyle: { backgroundColor: themeTokensV605.bgSurface },
             headerTitleStyle: { fontWeight: '700' }, }}
         />
       </Stack>
@@ -103,7 +104,7 @@ export default function RootLayout() { useAppStateFocus(); useEffect(() => { RNS
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>); }
-const styles = StyleSheet.create({ loading: { flex: 1, backgroundColor: '#F4F5F3', alignItems: 'center', justifyContent: 'center', gap: 16, },
+const styles = StyleSheet.create({ loading: { flex: 1, backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center', gap: 16, },
   loadingTitle: { fontSize: 28, fontWeight: '800', color: ACCENT }, errorText: { fontSize: 16, color: '#1c2420', textAlign: 'center', paddingHorizontal: 24 },
   errorDetail: { fontSize: 13, color: '#8a2b2b', textAlign: 'center', paddingHorizontal: 24 },
   retryButton: { backgroundColor: ACCENT, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },

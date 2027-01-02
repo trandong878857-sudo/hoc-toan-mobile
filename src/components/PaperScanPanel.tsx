@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQueryClient } from '@tanstack/react-query'; import { Image } from 'expo-image';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator'; import * as ImagePicker from 'expo-image-picker'; import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native'; import { adaptiveAnalyzePaperScan, type AdaptivePaperScanResponse } from '../lib/api';
@@ -69,9 +70,9 @@ export function PaperScanPanel() { const { token, student } = useAuth(); const q
 const styles = StyleSheet.create({ title: { fontSize: 16, fontWeight: '800', color: '#1a1a1a' }, sub: { fontSize: 13, color: '#5a665e', lineHeight: 19 },
   pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, outlineBtn: { borderWidth: 1, borderColor: ACCENT, borderRadius: 9, paddingHorizontal: 12,
     paddingVertical: 9, }, outlineBtnText: { color: ACCENT, fontSize: 13, fontWeight: '700' }, preview: { width: '100%', height: 200, borderRadius: 10,
-    backgroundColor: '#f1f4f2', }, error: { fontSize: 13, color: '#c0392b' }, resultBox: { gap: 8, marginTop: 4 },
+    backgroundColor: themeTokensV605.bgSurface, }, error: { fontSize: 13, color: '#c0392b' }, resultBox: { gap: 8, marginTop: 4 },
   summary: { fontSize: 14, fontWeight: '700', color: '#1a1a1a', lineHeight: 20 }, meta: { fontSize: 12, color: ACCENT, fontWeight: '600' }, qRow: {
-    borderRadius: 10, padding: 10, gap: 3, borderWidth: 1, }, qOk: { backgroundColor: '#f1faf5', borderColor: '#b7e1c9' },
-  qErr: { backgroundColor: '#fff6f6', borderColor: '#efc0c0' }, qHead: { fontSize: 13, fontWeight: '800', color: '#1a1a1a' },
+    borderRadius: 10, padding: 10, gap: 3, borderWidth: 1, }, qOk: { backgroundColor: themeTokensV605.bgSurface, borderColor: '#b7e1c9' },
+  qErr: { backgroundColor: themeTokensV605.bgSurface, borderColor: '#efc0c0' }, qHead: { fontSize: 13, fontWeight: '800', color: '#1a1a1a' },
   qText: { fontSize: 13, color: '#333' }, qErrType: { fontSize: 12, color: '#9b1c1c', fontWeight: '600' },
   qFeedback: { fontSize: 13, color: '#2b3a32', lineHeight: 18 }, });

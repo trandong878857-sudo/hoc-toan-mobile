@@ -1,6 +1,7 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams, usePreventRemove } from 'expo-router'; import { useEffect, useMemo, useRef, useState } from 'react'; import { Modal,
-  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, } from 'react-native';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router'; import { useEffect, useMemo, useRef, useState } from 'react'; import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, BackHandler } from "react-native";
 import { BlueprintCaptureModal } from '../../components/BlueprintCaptureModal'; import { ACCENT, Card, Chip, Field, LoadingState, PrimaryButton, Screen,
   SectionTitle, errorMessage, } from '../../components/ui'; import { getStudentDashboardBySession, listExamLibrary, listSchoolExamSchedules,
   saveStudentCommitmentProfile, type ExamInterest, type StudentDashboardResponse, type StudentGrade, type StudentProfile, } from '../../lib/api';
@@ -45,7 +46,9 @@ type PickerOption = { value: string; label: string }; function SelectModal({ vis
         </ScrollView>
       </View>
     </Modal>); }
-export default function OnboardingScreen() { const { edit } = useLocalSearchParams<{ edit?: string }>(); const isEditMode = edit === '1';
+export default function OnboardingScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { edit } = useLocalSearchParams<{ edit?: string }>(); const isEditMode = edit === '1';
   const { token, student, syncStudent } = useAuth(); const dashboard = useQuery({ queryKey: queryKeys.dashboard(student?.id),
     queryFn: ({ signal }) => getStudentDashboardBySession(token as string, signal), enabled: Boolean(token), ...QUERY_PRESETS.progress, });
   if (dashboard.isPending) { return (<Screen header keyboard>
@@ -193,7 +196,7 @@ function CommitmentForm({ profile, isEditMode, }: { profile: StudentProfile | nu
               />
             </View>
           </View>) : null}
-        <View style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: '#ECFDF5', gap: 6 }}>
+        <View style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: themeTokensV605.bgEmeraldSoft, gap: 6 }}>
           <Text style={{ fontSize: 12.5, color: '#065F46', fontWeight: '700' }}>
             ⚡ Đã chọn xong Lớp &amp; Trường? Vào học ngay trong 10 giây — hệ thống sẽ đo năng lực khách quan bằng Bài Test Chẩn Đoán Đầu Khóa!
           </Text>
@@ -371,25 +374,25 @@ const styles = StyleSheet.create({ heroBox: { backgroundColor: '#E8F3EE', border
     backgroundColor: '#EDF6F1', borderWidth: 1, borderColor: '#C5DDD1', borderRadius: 10, padding: 9, },
   ladderText: { fontSize: 12.5, color: '#2B3A33', lineHeight: 18 }, ladderBold: { fontWeight: '800', color: ACCENT },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, comboRow: { flexDirection: 'row', gap: 8, alignItems: 'center' }, input: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14,
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14,
     color: '#141917', }, pickBtn: { backgroundColor: '#EDF4F0', borderWidth: 1, borderColor: '#C4D9CE', borderRadius: 10, paddingHorizontal: 14,
     paddingVertical: 10, }, pickBtnText: { fontSize: 13, fontWeight: '700', color: ACCENT }, infoText: { fontSize: 13, color: '#4B5550', lineHeight: 19 },
-  selectBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: '#F8FAF9', borderWidth: 1,
+  selectBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, },
-  selectBoxText: { flex: 1, fontSize: 14, color: '#141917', fontWeight: '600' }, examHintBox: { backgroundColor: '#F7FAF8', borderWidth: 1,
+  selectBoxText: { flex: 1, fontSize: 14, color: '#141917', fontWeight: '600' }, examHintBox: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1,
     borderColor: '#DCE8E2', borderRadius: 10, padding: 10, gap: 6, }, examHintTitle: { fontSize: 13, fontWeight: '700', color: '#141917' },
   examHintSub: { fontSize: 12, color: '#4B5550', lineHeight: 18 }, quickActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
   quickPill: { backgroundColor: '#E3EFE9', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, },
-  quickPillText: { fontSize: 12, fontWeight: '700', color: ACCENT }, quickPillOutline: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: ACCENT,
+  quickPillText: { fontSize: 12, fontWeight: '700', color: ACCENT }, quickPillOutline: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: ACCENT,
     borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, }, quickPillOutlineText: { fontSize: 12, fontWeight: '700', color: ACCENT },
   error: { color: '#B42318', fontSize: 13, fontWeight: '600' }, cancelBtn: { alignItems: 'center', paddingVertical: 12 },
-  cancelText: { fontSize: 14, fontWeight: '600', color: '#5B6661' }, modalRoot: { flex: 1, backgroundColor: '#F4F5F3' }, modalHeader: { flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 18 : 16, paddingBottom: 12,
-    backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E1E6E3', }, modalTitle: { fontSize: 16, fontWeight: '700', color: '#141917' },
-  modalClose: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F3', },
-  modalSearchWrap: { padding: 12, backgroundColor: '#FFFFFF' }, modalSearch: { backgroundColor: '#F4F5F3', borderRadius: 10, paddingHorizontal: 12,
+  cancelText: { fontSize: 14, fontWeight: '600', color: '#5B6661' }, modalRoot: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, modalHeader: { flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 18 : 16, paddingBottom: 12,
+    backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1, borderBottomColor: '#E1E6E3', }, modalTitle: { fontSize: 16, fontWeight: '700', color: '#141917' },
+  modalClose: { width: 34, height: 44, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: themeTokensV605.bgSurface, },
+  modalSearchWrap: { padding: 12, backgroundColor: themeTokensV605.bgSurface }, modalSearch: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, paddingHorizontal: 12,
     paddingVertical: 9, fontSize: 14, color: '#141917', }, modalList: { padding: 12, gap: 6, paddingBottom: 32 }, modalRow: { flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E1E6E3',
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, borderWidth: 1, borderColor: '#E1E6E3',
     paddingHorizontal: 14, paddingVertical: 12, }, modalRowActive: { borderColor: ACCENT, backgroundColor: '#EDF6F1' },
   modalRowText: { flex: 1, fontSize: 14, color: '#141917' }, modalRowTextActive: { color: ACCENT, fontWeight: '700' },
   modalEmpty: { textAlign: 'center', color: '#5B6661', paddingVertical: 24 }, });

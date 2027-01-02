@@ -1,6 +1,9 @@
-import { router } from 'expo-router'; import { StyleSheet, Text } from 'react-native';
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
+import { router } from 'expo-router'; import { StyleSheet, Text, BackHandler } from "react-native";
 import { Card, PrimaryButton, Screen, SectionTitle } from '../../components/ui'; import { MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE } from '../../lib/api';
-export default function TeacherOrdersScreen() { return (<Screen header>
+export default function TeacherOrdersScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); return (<Screen header>
       <SectionTitle>Quản lý quyền truy cập lớp học</SectionTitle>
       <Card>
         <Text style={styles.title}>

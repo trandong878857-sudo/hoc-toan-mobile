@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation } from '@tanstack/react-query'; import { Link } from 'expo-router'; import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native'; import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput'; import { ACCENT,
   ErrorState, Field, PasswordField, PrimaryButton, Screen, } from '../components/ui'; import { requestTeacherLoginCode } from '../lib/api';
@@ -80,6 +81,6 @@ import { useAuth } from '../lib/auth'; export default function TeacherLoginScree
     </Screen>); }
 const styles = StyleSheet.create({ title: { fontSize: 28, fontWeight: '800', color: ACCENT, textAlign: 'center', marginVertical: 12 },
   otpLabel: { fontSize: 14, fontWeight: '700', color: '#1c2420' }, tabs: { flexDirection: 'row', gap: 8 }, tab: { flex: 1, alignItems: 'center',
-    paddingVertical: 10, borderRadius: 10, borderWidth: 1.5, borderColor: '#c9d4ca', backgroundColor: '#fff', },
+    paddingVertical: 10, borderRadius: 10, borderWidth: 1.5, borderColor: '#c9d4ca', backgroundColor: themeTokensV605.bgSurface, },
   tabActive: { backgroundColor: ACCENT, borderColor: ACCENT }, tabText: { fontWeight: '700', color: '#33413a' }, tabTextActive: { color: '#fff' },
   link: { color: ACCENT, fontWeight: '700', textAlign: 'center', paddingVertical: 6 }, note: { color: '#5a665e', textAlign: 'center' }, });

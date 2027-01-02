@@ -1,11 +1,14 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../lib/mobileNavigationGuardV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle'; import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, StyleSheet, Text,
-  TextInput, View, } from 'react-native'; import { ACCENT, Card, Chip, EmptyState, ErrorState, Field, LoadingState, PrimaryButton, Screen, errorMessage,
+import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, BackHandler } from "react-native"; import { ACCENT, Card, Chip, EmptyState, ErrorState, Field, LoadingState, PrimaryButton, Screen, errorMessage,
 } from '../../components/ui'; import { deleteSolutionVideo, queryVideoCatalogMobile, resolveMediaUrl, saveSolutionVideo, toSolutionVideoFromCatalogItem,
   type SolutionVideo, } from '../../lib/api'; import { useAuth } from '../../lib/auth'; type VideoViewMode = 'row' | 'grid';
 const VIEW_KEY = 'ht-mobile-videos-view-mode'; const PAGE_SIZE = 30; const KIND_LABELS: Record<SolutionVideo['kind'], string> = { lesson: 'Bài giảng SGK',
   solution: 'Chữa câu hỏi', exam_prep: 'Luyện đề TN THPT', vact: 'ĐGNL V-ACT', hsca: 'ĐGNL H-SCA', sat: 'Digital SAT', };
-export default function TeacherVideosMobileScreen() { const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const queryClient = useQueryClient(); const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
+export default function TeacherVideosMobileScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const queryClient = useQueryClient(); const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const creds = teacherAuth?.creds ?? {}; const [viewMode, setViewMode] = useState<VideoViewMode>('row'); const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState(''); const [kindFilter, setKindFilter] = useState<'all' | SolutionVideo['kind']>('all');
   const [gradeFilter, setGradeFilter] = useState<'all' | '10' | '11' | '12'>('all');
@@ -208,16 +211,16 @@ export default function TeacherVideosMobileScreen() { const { teacherAuth } = us
     </Screen>); }
 const styles = StyleSheet.create({ headerBlock: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 8, }, stateWrap: { flex: 1,
     paddingHorizontal: 16, paddingTop: 20, }, listContent: { paddingHorizontal: 16, paddingBottom: 28, gap: 6, }, topBar: { flexDirection: 'row',
-    justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, }, search: { backgroundColor: '#fff', borderWidth: 1.5,
+    justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, }, search: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5,
     borderColor: '#c9d4ca', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#1c2420', },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, compactRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff',
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, compactRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: themeTokensV605.bgSurface,
     borderWidth: 1, borderColor: '#dfe5df', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 11, },
   rowTitle: { fontSize: 14, fontWeight: '700', color: '#1c2420' }, rowMeta: { fontSize: 12, color: '#5a665e' }, miniAct: { borderWidth: 1,
     borderColor: '#c9d4ca', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 5, }, miniActText: { fontSize: 12, fontWeight: '700', color: ACCENT },
   miniDanger: { borderWidth: 1, borderColor: '#fecaca', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 5, },
-  miniDangerText: { fontSize: 12, fontWeight: '700', color: '#c0392b' }, gridRow: { justifyContent: 'space-between', gap: 10 },
+  miniDangerText: { fontSize: 12, fontWeight: '700', color: '#c0392b' }, gridRow: { justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10 },
   gridCol: { flex: 1, maxWidth: '48.5%' }, gridBadge: { fontSize: 11, fontWeight: '800', color: ACCENT },
-  gridActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  modalWrap: { flex: 1, backgroundColor: '#F4F5F3', padding: 16, paddingTop: 48, gap: 12 },
-  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, modalTitle: { fontSize: 18, fontWeight: '800', color: '#1c2420' },
+  gridActions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, marginTop: 6 },
+  modalWrap: { flex: 1, backgroundColor: themeTokensV605.bgSurface, padding: 16, paddingTop: 48, gap: 12 },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: "wrap" as const, alignItems: 'center' }, modalTitle: { fontSize: 18, fontWeight: '800', color: '#1c2420' },
   closeBtn: { fontSize: 15, fontWeight: '800', color: ACCENT }, });

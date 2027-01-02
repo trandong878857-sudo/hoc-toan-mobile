@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import { router } from 'expo-router';
 import { useMemo, useState } from 'react'; import { Alert, StyleSheet, Text, View } from 'react-native'; import { ACCENT, Card, Chip, EmptyState, ErrorState,
@@ -82,6 +83,6 @@ import { normalizeVietnamese } from '../../../lib/formatters'; export default fu
         </Card>) : null}
     </Screen>); }
 const styles = StyleSheet.create({ cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420', flex: 1 }, muted: { fontSize: 14, color: '#5a665e' },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 }, careBadge: { backgroundColor: '#fdecea', color: '#c0392b', fontSize: 12,
+  rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 }, careBadge: { backgroundColor: themeTokensV605.bgSurface, color: '#c0392b', fontSize: 12,
     fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden', },
   fieldLabel: { fontSize: 14, fontWeight: '700', color: '#33413a' }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, accent: { color: ACCENT }, });

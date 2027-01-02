@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { useQuery } from '@tanstack/react-query'; import { Tabs, router } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar'; import { ACCENT } from '../../../components/ui';
@@ -19,8 +20,8 @@ export default function TabsLayout() { const { token, student } = useAuth(); con
     ...QUERY_PRESETS.progress, }); const ent = dashboard.data?.profile.entitlements; const showToday = ent?.showTodayTab !== false;
   const showAsk = ent?.showAskTab !== false; const showVideo = ent?.showVideoTab !== false; const showClass = ent?.showClassTab !== false; return (<Tabs
       screenOptions={{ tabBarActiveTintColor: ACCENT, tabBarInactiveTintColor: '#5F6C65', tabBarAllowFontScaling: false, tabBarStyle: {
-          backgroundColor: '#FFFFFF', borderTopColor: '#E1E6E3', height: 58 + bottomPad, paddingBottom: bottomPad, paddingTop: 4, }, tabBarLabelStyle: {
-          fontSize: 10.5, fontWeight: '700', marginBottom: 1, }, tabBarItemStyle: { paddingHorizontal: 0, }, headerStyle: { backgroundColor: '#F4F5F3' },
+          backgroundColor: themeTokensV605.bgSurface, borderTopColor: '#E1E6E3', height: 58 + bottomPad, paddingBottom: bottomPad, paddingTop: 4, }, tabBarLabelStyle: {
+          fontSize: 10.5, fontWeight: '700', marginBottom: 1, }, tabBarItemStyle: { paddingHorizontal: 0, }, headerStyle: { backgroundColor: themeTokensV605.bgSurface },
         headerTitleStyle: { fontWeight: '800', color: '#141917' }, headerTitleContainerStyle: { marginRight: 16 },
         headerRightContainerStyle: { paddingLeft: 8, paddingRight: 12 }, headerRight: () => <ProfileAvatarButton />, }}
     >
@@ -65,5 +66,5 @@ export default function TabsLayout() { const { token, student } = useAuth(); con
             />), }}
       />
     </Tabs>); }
-const styles = StyleSheet.create({ avatarBtn: { paddingHorizontal: 4, paddingVertical: 4, }, avatarRing: { width: 34, height: 34, borderRadius: 17,
-    borderWidth: 1.5, borderColor: '#C5DDD1', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', }, });
+const styles = StyleSheet.create({ avatarBtn: { paddingHorizontal: 4, paddingVertical: 4, }, avatarRing: { width: 34, height: 44, borderRadius: 17,
+    borderWidth: 1.5, borderColor: '#C5DDD1', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', }, });

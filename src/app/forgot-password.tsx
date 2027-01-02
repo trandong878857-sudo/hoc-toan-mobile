@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useSmartKeyboardLiftScroll } from "../components/ui"; import { useMutation } from '@tanstack/react-query'; import { Link } from 'expo-router';
 import { useEffect, useState } from 'react'; import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context'; import { OtpSixDigitsInput } from '../components/OtpSixDigitsInput';
@@ -77,7 +78,7 @@ import { useAuth } from '../lib/auth'; export default function ForgotPasswordScr
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>); }
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#F4F5F3' }, flex: { flex: 1 }, container: { flexGrow: 1, padding: 24,
+const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, flex: { flex: 1 }, container: { flexGrow: 1, padding: 24,
     justifyContent: 'center', gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center', },
   title: { fontSize: 26, fontWeight: '800', color: ACCENT, textAlign: 'center' }, note: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 8 },
   error: { color: '#B3261E', fontSize: 14 }, link: { color: ACCENT, textAlign: 'center', marginTop: 8 }, });

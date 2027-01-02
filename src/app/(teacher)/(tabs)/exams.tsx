@@ -1,9 +1,10 @@
+import { themeTokensV605 } from "../../../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../../../lib/mobileNavigationGuardV605";
 import { MobileLibrarySortFilterBar } from '../../../components/MobileLibrarySortFilterBar';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { EXAM_TYPE_GROUP_OPTIONS, matchesExamTypeFilter, uncoveredExamTypes } from '../../../lib/examTypeTaxonomy';
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard'; import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Platform, Pressable,
-  ScrollView, Share, StyleSheet, Switch, Text, View, } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context'; import { WebView as RNWebView } from 'react-native-webview'; import { ACCENT,
+import * as Clipboard from 'expo-clipboard'; import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View, BackHandler } from "react-native"; import { SafeAreaView } from 'react-native-safe-area-context'; import { WebView as RNWebView } from 'react-native-webview'; import { ACCENT,
   Card, Chip, EmptyState, ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import {
   bulkUpdateGeneratedExams, createExamShareLink, exportExamPdf, exportExamTex, exportExamWord, forkExamByShareCode, listExamLibraryTeacher, listExamShareLinks,
   listQuestionBank, previewExamByShareCode, setExamShareCode, shuffleExamVersions, type GeneratedExamSummary, } from '../../../lib/api';
@@ -48,7 +49,9 @@ function buildFileDownloadHtml(filename: string, mime: string, base64: string): 
   })();
   </script>
 </body></html>`; }
-export default function TeacherExamsScreen() { const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
+export default function TeacherExamsScreen() {
+  void BackHandler;
+  useUnifiedMobileBackGuardV605(); const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const [segment, setSegment] = useState<Segment>('generated'); const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -590,42 +593,42 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
     </Screen>); }
 const styles = StyleSheet.create({ cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420' }, muted: { fontSize: 13.5, color: '#5a665e' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }, rowLabel: { flex: 1, fontSize: 14.5, color: '#1c2420' },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10 }, rowLabel: { flex: 1, fontSize: 14.5, color: '#1c2420' },
   pressed: { opacity: 0.72 }, toolbarRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', },
   selectAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 4, },
   selectAllText: { fontSize: 13.5, fontWeight: '600', color: '#1c2420' }, viewToggle: { flexDirection: 'row', backgroundColor: '#e9efeb', borderRadius: 10,
-    padding: 3, gap: 2, }, viewToggleBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, }, viewToggleActive: { backgroundColor: '#fff', },
+    padding: 3, gap: 2, }, viewToggleBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, }, viewToggleActive: { backgroundColor: themeTokensV605.bgSurface, },
   viewToggleText: { fontSize: 12.5, fontWeight: '600', color: '#5a665e' }, viewToggleTextActive: { color: ACCENT, fontWeight: '700' }, checkbox: { width: 20,
-    height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#98a69d', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', },
+    height: 44, borderRadius: 6, borderWidth: 1.5, borderColor: '#98a69d', backgroundColor: themeTokensV605.bgSurface, alignItems: 'center', justifyContent: 'center', },
   checkboxChecked: { borderColor: ACCENT, backgroundColor: ACCENT, }, checkboxMark: { color: '#fff', fontSize: 13, fontWeight: '800', lineHeight: 15, },
-  bulkBar: { backgroundColor: '#f1f7f4', borderWidth: 1, borderColor: '#bcd7c9', borderRadius: 14, padding: 12, gap: 8, }, bulkHeader: { flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', }, bulkTitle: { fontSize: 14, fontWeight: '800', color: '#164d3b' },
+  bulkBar: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#bcd7c9', borderRadius: 14, padding: 12, gap: 8, }, bulkHeader: { flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, }, bulkTitle: { fontSize: 14, fontWeight: '800', color: '#164d3b' },
   bulkClear: { fontSize: 13, fontWeight: '700', color: '#5a665e' }, bulkGroupLabel: { fontSize: 11.5, fontWeight: '700', color: '#4e6357',
     textTransform: 'uppercase', letterSpacing: 0.4, }, bulkActionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, actionPill: { paddingHorizontal: 11,
-    paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#c9d6ce', backgroundColor: '#fff', },
+    paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#c9d6ce', backgroundColor: themeTokensV605.bgSurface, },
   actionPillText: { fontSize: 12.5, fontWeight: '700', color: '#1c2420' }, actionPillAccent: { backgroundColor: ACCENT, borderColor: ACCENT },
   actionPillAccentText: { fontSize: 12.5, fontWeight: '700', color: '#fff' }, actionPillSoft: { backgroundColor: '#e3efe9', borderColor: '#a8cfbd' },
-  actionPillSoftText: { fontSize: 12.5, fontWeight: '700', color: '#15543e' }, actionPillDanger: { backgroundColor: '#fff4f4', borderColor: '#f1bcbc' },
-  actionPillDangerText: { fontSize: 12.5, fontWeight: '700', color: '#b42318' }, gmailList: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1,
+  actionPillSoftText: { fontSize: 12.5, fontWeight: '700', color: '#15543e' }, actionPillDanger: { backgroundColor: themeTokensV605.bgSurface, borderColor: '#f1bcbc' },
+  actionPillDangerText: { fontSize: 12.5, fontWeight: '700', color: '#b42318' }, gmailList: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 14, borderWidth: 1,
     borderColor: '#dce3de', overflow: 'hidden', }, gmailRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 10,
-    backgroundColor: '#fff', }, gmailRowBorder: { borderTopWidth: 1, borderTopColor: '#edf1ee' }, gmailRowSelected: { backgroundColor: '#f2f9f5' },
+    backgroundColor: themeTokensV605.bgSurface, }, gmailRowBorder: { borderTopWidth: 1, borderTopColor: '#edf1ee' }, gmailRowSelected: { backgroundColor: themeTokensV605.bgSurface },
   gmailCheckHit: { paddingRight: 10, paddingVertical: 4 }, gmailBody: { flex: 1, minWidth: 0, gap: 3 },
   gmailTopLine: { flexDirection: 'row', alignItems: 'center', gap: 6 }, gmailTitle: { flex: 1, fontSize: 14.5, fontWeight: '700', color: '#1c2420' },
   gmailMeta: { fontSize: 12.5, color: '#5a665e' }, gmailChevronHit: { paddingLeft: 8, paddingVertical: 4 },
   gmailChevron: { fontSize: 20, color: '#8a9890', fontWeight: '600' }, statusPill: { fontSize: 11, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2,
     borderRadius: 6, overflow: 'hidden', }, statusOpen: { backgroundColor: '#e3efe9', color: ACCENT },
   statusDraft: { backgroundColor: '#eef1ef', color: '#5a665e' }, gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, }, gridCard: { width: '48.3%',
-    backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#dce3de', padding: 11, gap: 8, }, gridCardSelected: { borderColor: ACCENT,
-    backgroundColor: '#f2f9f5', }, gridCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', }, gridCardBody: { gap: 4 },
+    backgroundColor: themeTokensV605.bgSurface, borderRadius: 14, borderWidth: 1, borderColor: '#dce3de', padding: 11, gap: 8, }, gridCardSelected: { borderColor: ACCENT,
+    backgroundColor: themeTokensV605.bgSurface, }, gridCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, }, gridCardBody: { gap: 4 },
   gridCardTitle: { fontSize: 14, fontWeight: '700', color: '#1c2420', lineHeight: 19 }, gridCardMeta: { fontSize: 12, color: '#5a665e', lineHeight: 17 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 20, 0.45)', justifyContent: 'center', padding: 18, }, modalCard: { backgroundColor: '#fff',
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 20, 0.45)', justifyContent: 'center', padding: 18, }, modalCard: { backgroundColor: themeTokensV605.bgSurface,
     borderRadius: 16, padding: 16, gap: 12, }, modalTitle: { fontSize: 17, fontWeight: '800', color: '#1c2420' },
   modalBtns: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }, modalCancelBtn: { paddingHorizontal: 16, paddingVertical: 12,
     borderRadius: 12, borderWidth: 1, borderColor: '#d0dad4', alignItems: 'center', justifyContent: 'center', },
   modalCancelText: { fontSize: 14.5, fontWeight: '700', color: '#3b4740' }, exportBtns: { gap: 8 }, exportRowBtn: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#d5dfd9', backgroundColor: '#fafcfb', },
+    justifyContent: 'space-between', flexWrap: "wrap" as const, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#d5dfd9', backgroundColor: themeTokensV605.bgSurface, },
   exportRowTitle: { fontSize: 14.5, fontWeight: '700', color: '#1c2420' }, exportRowSub: { fontSize: 12, color: '#5a665e' },
-  previewModal: { flex: 1, backgroundColor: '#f7f5f0' }, previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#dce3de', gap: 10, },
+  previewModal: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const,
+    paddingHorizontal: 14, paddingVertical: 10, backgroundColor: themeTokensV605.bgSurface, borderBottomWidth: 1, borderBottomColor: '#dce3de', gap: 10, },
   previewTitle: { flex: 1, fontSize: 14.5, fontWeight: '700', color: '#1c2420' }, previewCloseBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
     backgroundColor: '#eef3ef', }, previewCloseText: { fontSize: 13.5, fontWeight: '700', color: '#1c2420' }, });

@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View, Platform } from 'react-native';
@@ -328,12 +329,12 @@ function ToggleRow({ label, value, disabled, onChange, }: { label: string; value
 const styles = StyleSheet.create({ identityRow: { flexDirection: 'row', alignItems: 'center', gap: 14 }, identityText: { flex: 1 },
   name: { fontSize: 20, fontWeight: '800', color: '#0B6B4F' }, meta: { fontSize: 14, color: '#5a665e' },
   itemTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420' }, commitHeaderRow: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', gap: 8, }, editCommitBtn: { backgroundColor: '#E3EFE9', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, },
+    justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8, }, editCommitBtn: { backgroundColor: '#E3EFE9', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, },
   editCommitText: { fontSize: 12, fontWeight: '700', color: ACCENT }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  message: { fontSize: 14, color: '#33413a' }, toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, },
+  message: { fontSize: 14, color: '#33413a' }, toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 12, },
   toggleLabel: { flex: 1, fontSize: 15, color: '#1c2420' }, deleteButton: { alignItems: 'center', paddingVertical: 12 },
   deleteText: { fontSize: 15, fontWeight: '700', color: '#c0392b' }, deleteError: { fontSize: 14, color: '#c0392b' }, bottomPad: { height: 12 }, plusBadge: {
-    alignSelf: 'flex-start', marginTop: 6, backgroundColor: '#fef3c7', borderWidth: 1, borderColor: '#fcd34d', paddingHorizontal: 10, paddingVertical: 4,
+    alignSelf: 'flex-start', marginTop: 6, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#fcd34d', paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: 999, }, plusBadgeText: { fontSize: 12.5, fontWeight: '800', color: '#b45309' }, plusUpgradeBtn: { alignSelf: 'flex-start', marginTop: 6,
     backgroundColor: '#e3efe9', borderWidth: 1, borderColor: ACCENT, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, },
   plusUpgradeText: { fontSize: 12.5, fontWeight: '800', color: ACCENT }, }); export default StudentAccountScreen;

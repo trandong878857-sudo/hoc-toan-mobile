@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useState } from 'react'; import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'; import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TeacherCreds } from '../lib/api'; import { bindExamQuestionVideoAdminMobile, cloneExamWithNumberSwapMobile, getCourseExamPackStudioMobile,
@@ -220,12 +221,12 @@ import { ACCENT, Card, Chip, PrimaryButton, errorMessage } from './ui'; export f
     </Card>); }
 const styles = StyleSheet.create({ title: { fontSize: 16, fontWeight: '800', color: '#1c2420', flex: 1 },
   note: { fontSize: 12, color: '#5a665e', lineHeight: 17 }, slotCard: { borderWidth: 1, borderColor: '#dfe5df', borderRadius: 11, padding: 11, gap: 8,
-    backgroundColor: '#F8FAF8', }, slotLabel: { fontSize: 12, fontWeight: '800', color: ACCENT }, block: { gap: 4 },
+    backgroundColor: themeTokensV605.bgSurface, }, slotLabel: { fontSize: 12, fontWeight: '800', color: ACCENT }, block: { gap: 4 },
   twinBlock: { borderTopWidth: 1, borderTopColor: '#e2e8e4', paddingTop: 8 }, roleTitle: { fontSize: 14, fontWeight: '700', color: '#1c2420' },
   meta: { fontSize: 12, color: '#5a665e' }, btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  modalWrap: { flex: 1, backgroundColor: '#F4F5F3', padding: 16, paddingTop: 48, gap: 12 },
-  modalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  closeBtn: { fontSize: 15, fontWeight: '800', color: ACCENT }, input: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10,
-    paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#1c2420', }, candidateRow: { backgroundColor: '#fff', borderRadius: 10, padding: 12,
-    marginBottom: 8, borderWidth: 1, borderColor: '#dfe5df', gap: 2, }, qItem: { backgroundColor: '#fff', borderRadius: 10, padding: 12, marginBottom: 8,
+  modalWrap: { flex: 1, backgroundColor: themeTokensV605.bgSurface, padding: 16, paddingTop: 48, gap: 12 },
+  modalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 8 },
+  closeBtn: { fontSize: 15, fontWeight: '800', color: ACCENT }, input: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: '#c9d4ca', borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#1c2420', }, candidateRow: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, padding: 12,
+    marginBottom: 8, borderWidth: 1, borderColor: '#dfe5df', gap: 2, }, qItem: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, padding: 12, marginBottom: 8,
     borderWidth: 1, borderColor: '#dfe5df', gap: 4, }, });

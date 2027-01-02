@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { Image } from 'expo-image'; import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'; export type TrangNguyenState = 'chao' | 'cho' | 'lam-viec';
 const GREETING_MS = 5000; const IDLE_MS = 12000; const GIFS: Record<TrangNguyenState, number> = { chao: require('../../assets/avatars/trang-nguyen-chao.gif'),
@@ -49,5 +50,5 @@ export default function TrangNguyenAvatar({ state, size = 44, name, fallbackInit
       size={size}
       accessibilityLabel={LABELS[shown]}
     />); }
-const styles = StyleSheet.create({ halo: { backgroundColor: '#fff', overflow: 'hidden', borderWidth: 2, borderColor: '#0B6B4F', alignItems: 'center',
+const styles = StyleSheet.create({ halo: { backgroundColor: themeTokensV605.bgSurface, overflow: 'hidden', borderWidth: 2, borderColor: '#0B6B4F', alignItems: 'center',
     justifyContent: 'center', }, fallbackBg: { backgroundColor: '#0B6B4F', }, initialsText: { color: '#ffffff', fontWeight: '800', letterSpacing: 0.4, }, });

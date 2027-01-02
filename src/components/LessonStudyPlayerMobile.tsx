@@ -1,3 +1,6 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
+import { useUnifiedMobileBackGuardV605 } from "../lib/mobileNavigationGuardV605";
+import { pauseAllMobileMediaV605, setMobileOverlayMediaLockV605 } from "../lib/mobileMediaMutexV605";
 import { fetchWithTimeoutV605, recordHandledCatchV605 } from "../lib/runtimeSafetyV605";
 import { MobileAdaptiveGrowthBannerV5, MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5"; import { useSmartKeyboardLiftScroll } from "./ui";
 import React, { useCallback, useEffect, useMemo, useState } from "react"; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
@@ -9,7 +12,7 @@ export type LessonTier = "sgk" | "sbt"; export interface MobileLessonStudyApi { 
   submitLessonExerciseAttempt: (input: Record<string, any>) => Promise<any>; getLessonTwinExercise: (input: Record<string, any>) => Promise<any>; }
 export interface LessonStudyPlayerMobileProps { courseId: number; initialLessonId?: number; bankLessonId?: number; accessCode?: string; sessionToken?: string;
   apiBaseUrl?: string; api?: MobileLessonStudyApi; renderMath?: (tex: string) => React.ReactNode; renderVideoPlayer?: (args: { videoUrl: string;
-    seekToSec: number | null; resumeSec: number; onProgressSec: (currentSec: number, durationSec: number) => void;
+    seekToSec: number | null; resumeSec: number; paused?: boolean; onProgressSec: (currentSec: number, durationSec: number) => void;
     onRefreshVideoUrl?: () => Promise<string | null>; }) => React.ReactNode; onOpenQuickAsk?: (prefill: { contextKind: string; contextId: number;
     contextLabel: string; promptText: string; }) => void; onBack?: () => void; freeTrialFirstLesson?: boolean; }
 function createFallbackMobileApi(baseUrl = "https://hocgihocdi.online"): MobileLessonStudyApi {
@@ -70,6 +73,22 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
       setActiveQuestionId(firstQ ? Number(firstQ.questionId) : null); setSelectedRelatedVideoUrl(null); setOpenSolutionVideoForId(null);
       setStep3SubMode("exercises"); } catch (err: any) { setErrorMsg(err?.message || "Chưa tải được bài học."); } finally { setLoading(false); }
   }, [client, courseId, activeLessonId, bankLessonId, tier, accessCode, sessionToken, freeTrialFirstLesson]); useEffect(() => { void loadRoom(); }, [loadRoom]);
+  const videoBlockedByModalV605 = Boolean(diagOpenV5 || syllabusModalOpen || formulaModalOpen || onePageSheetModalOpenV51 || openSolutionVideoForId !== null || activeStep !== 1);
+  useEffect(() => {
+    setMobileOverlayMediaLockV605("mobile-lesson-overlay-lock", Boolean(diagOpenV5));
+    if (videoBlockedByModalV605) pauseAllMobileMediaV605(null);
+    return () => setMobileOverlayMediaLockV605("mobile-lesson-overlay-lock", false);
+  }, [diagOpenV5, videoBlockedByModalV605]);
+  useUnifiedMobileBackGuardV605({
+    onHardwareBack: () => {
+      if (diagOpenV5) { setDiagOpenV5(false); return true; }
+      if (formulaModalOpen) { setFormulaModalOpen(false); return true; }
+      if (syllabusModalOpen) { setSyllabusModalOpen(false); return true; }
+      if (onePageSheetModalOpenV51) { setOnePageSheetModalOpenV51(false); return true; }
+      if (onBack) { onBack(); return true; }
+      return false;
+    },
+  });
   const handleOpenPdf = async (rawPdfUrl: string, title: string) => { const url = resolveFullMediaUrl(rawPdfUrl, apiBaseUrl); if (!url) return; try {
       await Linking.openURL(url); if (room?.lessonMeta?.lessonId) { void client.recordLessonStudyMedia({ courseId, lessonId: room.lessonMeta.lessonId,
           bankLessonId: room.lessonMeta.bankLessonId, tier, eventKind: "pdf_open", accessCode, sessionToken, freeTrialFirstLesson, }); } } catch {
@@ -389,9 +408,13 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
       </View>
       { }
       {activeStep === 1 && (<View style={styles.card}>
-          {(selectedRelatedVideoUrl || s1?.videoUrl) ? (renderVideoPlayer ? (<View style={styles.videoBox}>
+          {diagOpenV5 ? (
+            <View style={[styles.videoFallbackBox, { minHeight: 160, justifyContent: "center", alignItems: "center" }]}>
+              <Text style={styles.whiteBoldText}>🔇 Đang tạm khóa tiếng video trong lúc làm Đánh giá đầu vào</Text>
+            </View>
+          ) : (selectedRelatedVideoUrl || s1?.videoUrl) ? (renderVideoPlayer ? (<View style={styles.videoBox}>
                 {renderVideoPlayer({ videoUrl: resolveFullMediaUrl(selectedRelatedVideoUrl || s1.videoUrl, apiBaseUrl), seekToSec,
-                  resumeSec: Number(s1.resumeSec ?? 0), onRefreshVideoUrl: async () => { try { const fresh = await client.getLessonStudyRoom({ courseId,
+                  resumeSec: Number(s1.resumeSec ?? 0), paused: videoBlockedByModalV605, onRefreshVideoUrl: async () => { try { const fresh = await client.getLessonStudyRoom({ courseId,
                         lessonId: activeLessonId, bankLessonId, tier, accessCode, sessionToken, freeTrialFirstLesson, });
                       const curIdx = Array.isArray(s1?.relatedVideos) ? s1.relatedVideos.findIndex((rv: any) => rv.videoUrl === selectedRelatedVideoUrl)
                         : -1; const nextRaw = curIdx >= 0 && fresh?.step1Lecture?.relatedVideos?.[curIdx]?.videoUrl
@@ -689,7 +712,7 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
                 </Text>
               </View>
               <Pressable
-                style={[styles.smallBtn, { backgroundColor: "#ECFDF5", borderColor: "#6EE7B7" }]}
+                style={[styles.smallBtn, { backgroundColor: themeTokensV605.bgEmeraldSoft, borderColor: "#6EE7B7" }]}
                 onPress={() => { setSyllabusModalOpen(false); setFormulaModalOpen(true); }}
               >
                 <Text style={[styles.smallBtnText, { color: "#065F46" }]}>📐 Sổ tay Công thức</Text>
@@ -797,44 +820,44 @@ export function LessonStudyPlayerMobile({ courseId, initialLessonId, bankLessonI
         </View>
       </Modal>
     </ScrollView>); }
-const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: "#F8FAFC" }, content: { padding: 14, gap: 14, paddingBottom: 36 },
-  centerBox: { flex: 1, padding: 24, alignItems: "center", justifyContent: "center", gap: 12 }, card: { backgroundColor: "#FFFFFF", borderRadius: 18,
-    padding: 16, gap: 12, borderWidth: 1, borderColor: "#E2E8F0", }, subCard: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 13, gap: 10,
-    borderWidth: 1, borderColor: "#CBD5E1", }, twinCard: { marginTop: 10, backgroundColor: "#F0FDF4", borderRadius: 14, padding: 13, gap: 10, borderWidth: 1.5,
-    borderColor: "#0B6B4F", }, rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: themeTokensV605.bgSubtle }, content: { padding: 14, gap: 14, paddingBottom: 36 },
+  centerBox: { flex: 1, padding: 24, alignItems: "center", justifyContent: "center", gap: 12 }, card: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 18,
+    padding: 16, gap: 12, borderWidth: 1, borderColor: "#E2E8F0", }, subCard: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 14, padding: 13, gap: 10,
+    borderWidth: 1, borderColor: "#CBD5E1", }, twinCard: { marginTop: 10, backgroundColor: themeTokensV605.bgGreenSoft, borderRadius: 14, padding: 13, gap: 10, borderWidth: 1.5,
+    borderColor: "#0B6B4F", }, rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" as const, gap: 8 },
   rowWrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, breadcrumbText: { color: "#0B6B4F", fontSize: 12.5, fontWeight: "700" },
-  titleText: { color: "#0F172A", fontSize: 17, fontWeight: "800" }, boldText: { color: "#0F172A", fontSize: 14, fontWeight: "700" },
-  bodyText: { color: "#1E293B", fontSize: 14, lineHeight: 21 }, mutedText: { color: "#64748B", fontSize: 12.5 },
+  titleText: { color: themeTokensV605.textPrimary, fontSize: 17, fontWeight: "800" }, boldText: { color: themeTokensV605.textPrimary, fontSize: 14, fontWeight: "700" },
+  bodyText: { color: themeTokensV605.textPrimary, fontSize: 14, lineHeight: 21 }, mutedText: { color: "#64748B", fontSize: 12.5 },
   errText: { color: "#DC2626", fontSize: 14, fontWeight: "600" }, whiteText: { color: "#FFFFFF" },
-  whiteBoldText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" }, masteryBadge: { backgroundColor: "#ECFDF5", paddingHorizontal: 12, paddingVertical: 6,
+  whiteBoldText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" }, masteryBadge: { backgroundColor: themeTokensV605.bgEmeraldSoft, paddingHorizontal: 12, paddingVertical: 6,
     borderRadius: 999, }, masteryBadgeDone: { backgroundColor: "#059669", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, },
   masteryBadgeText: { color: "#065F46", fontWeight: "800", fontSize: 12.5 }, stepBarScroll: { flexGrow: 0, width: "100%" }, stepBarContent: {
     flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 20, }, horizontalRowContent: { flexDirection: "row", alignItems: "center", gap: 8,
-    paddingLeft: 2, paddingRight: 20, }, stepChip: { flexShrink: 0, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 12,
+    paddingLeft: 2, paddingRight: 20, }, stepChip: { flexShrink: 0, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 12,
     paddingHorizontal: 11, paddingVertical: 8, }, stepChipActive: { backgroundColor: "#0B6B4F", borderColor: "#0B6B4F" },
-  stepChipText: { color: "#0F172A", fontWeight: "700", fontSize: 12.5 },
-  connectedStepGrid: { flexDirection: "row", alignItems: "stretch", gap: 6, width: "100%", backgroundColor: "#FFFFFF", padding: 5, borderRadius: 14, borderWidth: 1, borderColor: "#E2E8F0" },
-  connectedStepBtn: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 5, borderRadius: 10, backgroundColor: "#F8FAFC", borderWidth: 1, borderColor: "transparent" },
-  connectedStepDone: { backgroundColor: "#ECFDF5", borderColor: "#A7F3D0" },
-  connectedStepCircle: { width: 19, height: 19, borderRadius: 10, backgroundColor: "#E2E8F0", alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  connectedStepNum: { fontSize: 11, fontWeight: "900", color: "#0F172A" },
-  connectedStepText: { fontSize: 11.5, fontWeight: "800", color: "#0F172A", flexShrink: 1 },
+  stepChipText: { color: themeTokensV605.textPrimary, fontWeight: "700", fontSize: 12.5 },
+  connectedStepGrid: { flexDirection: "row", alignItems: "stretch", gap: 6, width: "100%", backgroundColor: themeTokensV605.bgSurface, padding: 5, borderRadius: 14, borderWidth: 1, borderColor: "#E2E8F0" },
+  connectedStepBtn: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 5, borderRadius: 10, backgroundColor: themeTokensV605.bgSubtle, borderWidth: 1, borderColor: "transparent" },
+  connectedStepDone: { backgroundColor: themeTokensV605.bgEmeraldSoft, borderColor: "#A7F3D0" },
+  connectedStepCircle: { width: 19, height: 44, borderRadius: 10, backgroundColor: "#E2E8F0", alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  connectedStepNum: { fontSize: 11, fontWeight: "900", color: themeTokensV605.textPrimary },
+  connectedStepText: { fontSize: 11.5, fontWeight: "800", color: themeTokensV605.textPrimary, flexShrink: 1 },
   videoBox: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#0F172A", borderRadius: 14, overflow: "hidden" }, videoFallbackBox: { width: "100%",
     aspectRatio: 16 / 9, backgroundColor: "#0F172A", borderRadius: 14, padding: 16, alignItems: "center", justifyContent: "center", gap: 12, }, optionRow: {
-    flexDirection: "row", alignItems: "center", gap: 10, padding: 11, borderRadius: 12, borderWidth: 1.5, borderColor: "#E2E8F0", backgroundColor: "#FFFFFF", },
-  optionRowSelected: { borderColor: "#0B6B4F", backgroundColor: "#ECFDF5" }, letterCircle: { width: 26, height: 26, borderRadius: 13,
-    backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center", }, letterText: { fontWeight: "800", fontSize: 12.5, color: "#0F172A" },
-  tfCard: { padding: 11, borderRadius: 12, backgroundColor: "#F8FAFC", borderWidth: 1, borderColor: "#E2E8F0", }, shortInput: { borderWidth: 1.5,
-    borderColor: "#CBD5E1", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontWeight: "700", color: "#0F172A",
-    backgroundColor: "#FFFFFF", }, primaryBtn: { backgroundColor: "#0B6B4F", paddingHorizontal: 15, paddingVertical: 10, borderRadius: 11, },
-  primaryBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }, secondaryBtn: { backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#CBD5E1",
-    paddingHorizontal: 13, paddingVertical: 9, borderRadius: 11, }, secondaryBtnText: { color: "#0F172A", fontWeight: "700", fontSize: 13 }, smallBtn: {
-    backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#CBD5E1", paddingHorizontal: 11, paddingVertical: 7, borderRadius: 10, },
-  smallBtnText: { color: "#0F172A", fontWeight: "700", fontSize: 12.5 }, brandActiveBtn: { backgroundColor: "#0B6B4F", borderColor: "#0B6B4F" },
+    flexDirection: "row", alignItems: "center", gap: 10, padding: 11, borderRadius: 12, borderWidth: 1.5, borderColor: "#E2E8F0", backgroundColor: themeTokensV605.bgSurface, },
+  optionRowSelected: { borderColor: "#0B6B4F", backgroundColor: themeTokensV605.bgEmeraldSoft }, letterCircle: { width: 26, height: 44, borderRadius: 13,
+    backgroundColor: themeTokensV605.bgMuted, alignItems: "center", justifyContent: "center", }, letterText: { fontWeight: "800", fontSize: 12.5, color: themeTokensV605.textPrimary },
+  tfCard: { padding: 11, borderRadius: 12, backgroundColor: themeTokensV605.bgSubtle, borderWidth: 1, borderColor: "#E2E8F0", }, shortInput: { borderWidth: 1.5,
+    borderColor: "#CBD5E1", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, fontWeight: "700", color: themeTokensV605.textPrimary,
+    backgroundColor: themeTokensV605.bgSurface, }, primaryBtn: { backgroundColor: "#0B6B4F", paddingHorizontal: 15, paddingVertical: 10, borderRadius: 11, },
+  primaryBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }, secondaryBtn: { backgroundColor: themeTokensV605.bgMuted, borderWidth: 1, borderColor: "#CBD5E1",
+    paddingHorizontal: 13, paddingVertical: 9, borderRadius: 11, }, secondaryBtnText: { color: themeTokensV605.textPrimary, fontWeight: "700", fontSize: 13 }, smallBtn: {
+    backgroundColor: themeTokensV605.bgMuted, borderWidth: 1, borderColor: "#CBD5E1", paddingHorizontal: 11, paddingVertical: 7, borderRadius: 10, },
+  smallBtnText: { color: themeTokensV605.textPrimary, fontWeight: "700", fontSize: 12.5 }, brandActiveBtn: { backgroundColor: "#0B6B4F", borderColor: "#0B6B4F" },
   trueActiveBtn: { backgroundColor: "#059669", borderColor: "#059669" }, falseActiveBtn: { backgroundColor: "#DC2626", borderColor: "#DC2626" }, hintBox: {
-    backgroundColor: "#EFF6FF", borderColor: "#BFDBFE", borderWidth: 1, borderRadius: 12, padding: 12, gap: 4, }, okBox: { backgroundColor: "#ECFDF5",
-    borderColor: "#6EE7B7", borderWidth: 1, borderRadius: 12, padding: 12, gap: 4, }, warnBox: { backgroundColor: "#FFFBEB", borderColor: "#FCD34D",
-    borderWidth: 1, borderRadius: 12, padding: 12, gap: 4, }, errBox: { backgroundColor: "#FEF2F2", borderColor: "#FCA5A5", borderWidth: 1, borderRadius: 12,
-    padding: 12, gap: 4, }, solutionBox: { backgroundColor: "#F8FAFC", borderColor: "#E2E8F0", borderWidth: 1, borderRadius: 12, padding: 12, gap: 6, },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end", }, modalSheet: { backgroundColor: "#FFFFFF",
+    backgroundColor: themeTokensV605.bgBlueSoft, borderColor: "#BFDBFE", borderWidth: 1, borderRadius: 12, padding: 12, gap: 4, }, okBox: { backgroundColor: themeTokensV605.bgEmeraldSoft,
+    borderColor: "#6EE7B7", borderWidth: 1, borderRadius: 12, padding: 12, gap: 4, }, warnBox: { backgroundColor: themeTokensV605.bgAmberSoft, borderColor: "#FCD34D",
+    borderWidth: 1, borderRadius: 12, padding: 12, gap: 4, }, errBox: { backgroundColor: themeTokensV605.bgRedSoft, borderColor: "#FCA5A5", borderWidth: 1, borderRadius: 12,
+    padding: 12, gap: 4, }, solutionBox: { backgroundColor: themeTokensV605.bgSubtle, borderColor: "#E2E8F0", borderWidth: 1, borderRadius: 12, padding: 12, gap: 6, },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end", }, modalSheet: { backgroundColor: themeTokensV605.bgSurface,
     borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12, }, }); export default LessonStudyPlayerMobile;

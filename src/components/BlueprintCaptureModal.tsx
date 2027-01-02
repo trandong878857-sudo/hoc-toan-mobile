@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import Ionicons from '@expo/vector-icons/Ionicons'; import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as ImageManipulator from 'expo-image-manipulator'; import * as ImagePicker from 'expo-image-picker'; import { useEffect, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, } from 'react-native';
@@ -111,16 +112,16 @@ export function BlueprintCaptureModal({ visible, onClose, defaultExamKind = 'HK1
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>); }
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F3' }, header: { flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 18 : 16, paddingBottom: 12, borderBottomWidth: 1,
-    borderBottomColor: '#E1E6E3', backgroundColor: '#FFFFFF', }, title: { fontSize: 17, fontWeight: '700', color: '#141917' }, closeBtn: { width: 34,
-    height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F3', },
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: themeTokensV605.bgSurface }, header: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', flexWrap: "wrap" as const, paddingHorizontal: 16, paddingTop: Platform.OS === 'ios' ? 18 : 16, paddingBottom: 12, borderBottomWidth: 1,
+    borderBottomColor: '#E1E6E3', backgroundColor: themeTokensV605.bgSurface, }, title: { fontSize: 17, fontWeight: '700', color: '#141917' }, closeBtn: { width: 34,
+    height: 44, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: themeTokensV605.bgSurface, },
   body: { padding: 16, gap: 12, paddingBottom: 40 }, desc: { fontSize: 14, color: '#4B5550', lineHeight: 20 },
   label: { fontSize: 13, fontWeight: '700', color: '#141917', marginTop: 4 }, chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, input: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14,
+    backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#D6DFDA', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14,
     color: '#141917', }, textArea: { minHeight: 96 }, photoBtnRow: { flexDirection: 'row', gap: 10 }, photoBtn: { flex: 1, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: ACCENT, borderRadius: 10,
-    paddingVertical: 11, }, photoBtnText: { fontSize: 14, fontWeight: '700', color: ACCENT }, previewWrap: { backgroundColor: '#FFFFFF', borderRadius: 12,
-    borderWidth: 1, borderColor: '#E1E6E3', padding: 8, gap: 8, }, previewImg: { width: '100%', height: 180, borderRadius: 8, backgroundColor: '#F4F5F3' },
+    alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: ACCENT, borderRadius: 10,
+    paddingVertical: 11, }, photoBtnText: { fontSize: 14, fontWeight: '700', color: ACCENT }, previewWrap: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 12,
+    borderWidth: 1, borderColor: '#E1E6E3', padding: 8, gap: 8, }, previewImg: { width: '100%', height: 180, borderRadius: 8, backgroundColor: themeTokensV605.bgSurface },
   removePhotoBtn: { alignSelf: 'flex-end', paddingHorizontal: 10, paddingVertical: 4 }, removePhotoText: { fontSize: 13, fontWeight: '600', color: '#B42318' },
   error: { fontSize: 13, color: '#B42318', fontWeight: '600' }, });

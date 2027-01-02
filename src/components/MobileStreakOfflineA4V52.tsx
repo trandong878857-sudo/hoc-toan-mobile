@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../lib/themeTokensV605";
 import { safeParseJsonV605 } from "../lib/runtimeSafetyV605";
 import AsyncStorage from '@react-native-async-storage/async-storage'; import * as Haptics from 'expo-haptics';
 import React, { useEffect, useMemo, useState } from 'react'; import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -163,23 +164,23 @@ export function MobileStreakOfflineA4V52({ studentName, studentGrade, weakTopicH
         </View>
       </Modal>
     </Card>); }
-const styles = StyleSheet.create({ topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10, },
-  kicker: { fontSize: 11, fontWeight: '800', color: '#d97706', letterSpacing: 0.3, }, streakNum: { fontSize: 16, fontWeight: '900', color: '#0f172a',
-    marginTop: 2, }, offlineA4Btn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 11, backgroundColor: '#ecfdf5', borderWidth: 1,
+const styles = StyleSheet.create({ topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, marginBottom: 10, },
+  kicker: { fontSize: 11, fontWeight: '800', color: '#d97706', letterSpacing: 0.3, }, streakNum: { fontSize: 16, fontWeight: '900', color: themeTokensV605.textPrimary,
+    marginTop: 2, }, offlineA4Btn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 11, backgroundColor: themeTokensV605.bgEmeraldSoft, borderWidth: 1,
     borderColor: '#6ee7b7', }, offlineA4BtnText: { fontSize: 12, fontWeight: '800', color: '#065f46', }, remindBox: { backgroundColor: '#0f172a',
-    borderRadius: 13, padding: 11, marginBottom: 10, gap: 5, }, remindHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderRadius: 13, padding: 11, marginBottom: 10, gap: 5, }, remindHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const,
     gap: 8, }, remindLabel: { fontSize: 12, fontWeight: '800', color: '#fde047', }, remindToggle: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999,
   }, remindToggleOn: { backgroundColor: '#059669', }, remindToggleOff: { backgroundColor: '#334155', }, remindToggleText: { fontSize: 11, fontWeight: '800', },
   remindToggleTextOn: { color: '#ffffff', }, remindToggleTextOff: { color: '#cbd5e1', }, remindBody: { fontSize: 12.5, color: '#e2e8f0', lineHeight: 18, },
-  drillBox: { backgroundColor: '#f0fdf4', borderRadius: 13, borderWidth: 1, borderColor: '#bbf7d0', padding: 11, gap: 8, }, drillHeader: { flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', }, drillTitle: { fontSize: 12.5, fontWeight: '800', color: '#064e3b', }, drillStatus: {
-    fontSize: 11.5, fontWeight: '800', color: ACCENT, }, optGrid: { gap: 7, }, optBtn: { backgroundColor: '#ffffff', borderRadius: 10, borderWidth: 1.5,
+  drillBox: { backgroundColor: themeTokensV605.bgGreenSoft, borderRadius: 13, borderWidth: 1, borderColor: '#bbf7d0', padding: 11, gap: 8, }, drillHeader: { flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, }, drillTitle: { fontSize: 12.5, fontWeight: '800', color: '#064e3b', }, drillStatus: {
+    fontSize: 11.5, fontWeight: '800', color: ACCENT, }, optGrid: { gap: 7, }, optBtn: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 10, borderWidth: 1.5,
     borderColor: '#cbd5e1', paddingHorizontal: 10, paddingVertical: 8, }, optBtnRight: { backgroundColor: '#dcfce7', borderColor: '#16a34a', }, optBtnWrong: {
-    backgroundColor: '#fee2e2', borderColor: '#dc2626', }, explainWrap: { backgroundColor: '#ffffff', borderRadius: 9, padding: 9, borderWidth: 1,
+    backgroundColor: themeTokensV605.bgSurface, borderColor: '#dc2626', }, explainWrap: { backgroundColor: themeTokensV605.bgSurface, borderRadius: 9, padding: 9, borderWidth: 1,
     borderColor: '#86efac', }, modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'flex-end', }, modalSheet: {
-    backgroundColor: '#ffffff', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, gap: 12, }, modalHead: { flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', gap: 10, }, modalBadge: { fontSize: 10.5, fontWeight: '800', color: '#059669', }, modalTitle: {
-    fontSize: 16, fontWeight: '900', color: '#0f172a', marginTop: 2, }, closeBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10,
-    backgroundColor: '#f1f5f9', }, closeBtnText: { fontSize: 12.5, fontWeight: '800', color: '#334155', }, a4Card: { backgroundColor: '#f8fafc',
-    borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', padding: 11, gap: 6, }, a4CardTitle: { fontSize: 13, fontWeight: '800', color: '#0f172a', },
+    backgroundColor: themeTokensV605.bgSurface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, gap: 12, }, modalHead: { flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: "wrap" as const, gap: 10, }, modalBadge: { fontSize: 10.5, fontWeight: '800', color: '#059669', }, modalTitle: {
+    fontSize: 16, fontWeight: '900', color: themeTokensV605.textPrimary, marginTop: 2, }, closeBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10,
+    backgroundColor: themeTokensV605.bgMuted, }, closeBtnText: { fontSize: 12.5, fontWeight: '800', color: themeTokensV605.textSecondary, }, a4Card: { backgroundColor: themeTokensV605.bgSubtle,
+    borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', padding: 11, gap: 6, }, a4CardTitle: { fontSize: 13, fontWeight: '800', color: themeTokensV605.textPrimary, },
   a4CardNote: { fontSize: 12, color: '#047857', lineHeight: 17, }, });

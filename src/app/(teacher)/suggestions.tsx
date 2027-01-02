@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
 import { useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { router } from 'expo-router'; import { StyleSheet, Text, View } from 'react-native'; import { ACCENT, Card, EmptyState, ErrorState, LoadingState,
   Screen, SectionTitle, errorMessage, } from '../../components/ui'; import { listPracticeSuggestions } from '../../lib/api';
@@ -36,5 +37,5 @@ import { useAuth } from '../../lib/auth'; export default function TeacherSuggest
     </Screen>); }
 const styles = StyleSheet.create({ cardTitle: { fontSize: 16, fontWeight: '700', color: '#1c2420', flex: 1 }, muted: { fontSize: 14, color: '#5a665e' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 }, assignedBadge: { backgroundColor: '#e6f4ea', color: ACCENT, fontSize: 12,
-    fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden', }, draftBadge: { backgroundColor: '#fff4e0',
+    fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden', }, draftBadge: { backgroundColor: themeTokensV605.bgSurface,
     color: '#9a6a00', fontSize: 12, fontWeight: '800', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden', }, });

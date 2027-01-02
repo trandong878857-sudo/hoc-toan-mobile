@@ -1,3 +1,4 @@
+import { themeTokensV605 } from "../../lib/themeTokensV605";
 import { useMutation, useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { useMemo, useState } from 'react'; import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MathContent } from '../../components/MathContent'; import { ACCENT, Card, Chip, PrimaryButton, Screen, errorMessage } from '../../components/ui';
@@ -98,14 +99,14 @@ import { getStudentDashboardBySession } from '../../lib/api'; import { useAuth }
         </View>)}
     </Screen>); }
 const styles = StyleSheet.create({ topBadgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, },
-  kicker: { fontSize: 12, fontWeight: '800', color: ACCENT }, quotaBadge: { fontSize: 11, fontWeight: '700', color: '#1d4ed8', backgroundColor: '#eff6ff',
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, }, aheadBox: { backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0',
+  kicker: { fontSize: 12, fontWeight: '800', color: ACCENT }, quotaBadge: { fontSize: 11, fontWeight: '700', color: '#1d4ed8', backgroundColor: themeTokensV605.bgBlueSoft,
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, }, aheadBox: { backgroundColor: themeTokensV605.bgGreenSoft, borderWidth: 1, borderColor: '#bbf7d0',
     borderRadius: 10, padding: 10, gap: 2, }, aheadTitle: { fontSize: 13, fontWeight: '800', color: '#166534' }, aheadSub: { fontSize: 12, color: '#15803d' },
   sub: { fontSize: 13, color: '#4b5563', lineHeight: 18 }, modeRow: { flexDirection: 'row', gap: 6, paddingVertical: 2 }, cropNotice: {
-    backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', borderRadius: 10, padding: 10, },
-  cropNoticeText: { fontSize: 12, color: '#92400e', lineHeight: 17 }, input: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#c9d4ca',
+    backgroundColor: themeTokensV605.bgAmberSoft, borderWidth: 1, borderColor: '#fde68a', borderRadius: 10, padding: 10, },
+  cropNoticeText: { fontSize: 12, color: '#92400e', lineHeight: 17 }, input: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1.5, borderColor: '#c9d4ca',
     borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, minHeight: 84, textAlignVertical: 'top', fontSize: 15, color: '#1c2420', },
-  starterHeading: { fontSize: 14, fontWeight: '800', color: '#1c2420' }, starterCard: { backgroundColor: '#F7FAF8', borderWidth: 1, borderColor: '#dfe5df',
+  starterHeading: { fontSize: 14, fontWeight: '800', color: '#1c2420' }, starterCard: { backgroundColor: themeTokensV605.bgSurface, borderWidth: 1, borderColor: '#dfe5df',
     borderRadius: 10, padding: 10, gap: 4, }, starterTag: { fontSize: 11, fontWeight: '800', color: ACCENT },
   starterPrompt: { fontSize: 13, color: '#1c2420', lineHeight: 18 }, userRole: { fontSize: 12, fontWeight: '800', color: '#2563eb' },
   aiRole: { fontSize: 12, fontWeight: '800', color: ACCENT }, followRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }, });
