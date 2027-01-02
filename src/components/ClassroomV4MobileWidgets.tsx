@@ -3,7 +3,16 @@ import { MobileCourseDiagnosticModalV5 } from "./MobileCourseDiagnosticV5"; impo
 import { CasioHeaderButton } from "./CasioBottomSheet"; import { formatInlineTexForNativeText } from "./MobileInlineMathTitle";
 import { ACCENT, KeyboardSafeModalSheet } from "./ui"; const DEFAULT_BASE_URL = (typeof process !== "undefined" && (process as any).env?.EXPO_PUBLIC_API_URL) ||
   "https://hocgihocdi.online";
-import { buildStudentCreds } from "../lib/api"; export async function callMobileV4Rpc(action: string, args: Record<string, any>, baseUrl = DEFAULT_BASE_URL,
+import { buildStudentCreds } from "../lib/api";
+function scrubMobileJargon(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/\b\d{2,4}\s*trang\s*LĐ(?![A-Za-z0-9À-ỹ])/gi, "tài liệu chuyên đề chọn lọc")
+    .replace(/\(\s*0\s*cf\s*\)/gi, "(chuẩn SGK mới)")
+    .replace(/0\s*dùng\s*cột\s*cf\s*cũ/gi, "chuẩn SGK Kết nối tri thức")
+    .replace(/0đ\s*API\s*[·•-]?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+} export async function callMobileV4Rpc(action: string, args: Record<string, any>, baseUrl = DEFAULT_BASE_URL,
 ): Promise<any> { const cleanBase = String(baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
   const actionCallId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; const normalizedCreds = buildStudentCreds({
     sessionToken: args?.sessionToken, accessCode: args?.accessCode, }); const finalArgs: Record<string, any> = { ...args,
@@ -61,7 +70,7 @@ export function MobileFormulaHandbookModalV4({ visible, onClose, contextualCards
         <View style={styles.rowBetween}>
           <View style={{ flex: 1 }}>
             <Text style={styles.sheetHeading}>📐 Sổ tay Công thức 2027 (Chuẩn KNTT)</Text>
-            <Text style={styles.sheetSub}>Tra nhanh đúng bài đang học · 0 dùng cột cf cũ</Text>
+            <Text style={styles.sheetSub}>Tra nhanh công thức trọng tâm bài đang học · Chuẩn SGK Kết nối tri thức</Text>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose}>
             <Text style={styles.closeBtnText}>Đóng</Text>
@@ -95,8 +104,8 @@ export function MobileFormulaHandbookModalV4({ visible, onClose, contextualCards
         <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
           {filtered.map((card) => (<View key={card.topicCode} style={styles.formulaCard}>
               <Text style={styles.formulaScopeBadge}>{card.gradeScope}</Text>
-              <Text style={styles.formulaCardTitle}>{card.title}</Text>
-              {card.subtitle ? <Text style={styles.sheetSub}>{card.subtitle}</Text> : null}
+              <Text style={styles.formulaCardTitle}>{scrubMobileJargon(card.title)}</Text>
+              {card.subtitle ? <Text style={styles.sheetSub}>{scrubMobileJargon(card.subtitle)}</Text> : null}
               {(card.formulasTex ?? []).map((f: any, i: number) => (<View key={i} style={styles.formulaBox}>
                   <Text style={styles.formulaLabel}>{f.label}</Text>
                   {MathBlock(String(f.tex ?? ""))}
@@ -195,7 +204,7 @@ export function MobileQuestionReportButtonV4({ courseId, lessonId, questionId, q
   apiBaseUrl?: string; }) { const [open, setOpen] = useState(false); const [reasonCode, setReasonCode] = useState("wrong_answer");
   const [note, setNote] = useState(""); const [sending, setSending] = useState(false); const [doneMsg, setDoneMsg] = useState(""); const reasons = [
     { key: "wrong_answer", label: "Sai đáp án chấm" }, { key: "typo_tex", label: "Lỗi công thức / thiếu đề" },
-    { key: "legacy_cf", label: "Dính cột cf sách cũ" }, { key: "unclear_solution", label: "Lời giải cần rõ hơn" },]; const handleSend = async () => {
+    { key: "legacy_cf", label: "Ký hiệu thống kê sách cũ" }, { key: "unclear_solution", label: "Lời giải cần rõ hơn" },]; const handleSend = async () => {
     setSending(true); try { const res = await callMobileV4Rpc("reportQuestionErrorV4", { courseId, lessonId, questionId: Number(questionId ?? 0),
           questionCode: questionCode ?? "", reasonCode, note, promptSnapshotTex, sessionToken, accessCode, }, apiBaseUrl,);
       setDoneMsg(res?.message || "Đã gửi báo lỗi về Hộp thư Thầy Đông!"); setTimeout(() => { setOpen(false); setDoneMsg(""); setNote(""); }, 1300);
@@ -277,15 +286,15 @@ export function MobileDiscoverCoursesZone2V4({ sessionToken, studentGrade, enrol
             >
               <View style={styles.rowBetween}>
                 <Text style={styles.formulaScopeBadge}>{c.grade} · Đã mở</Text>
-                <Text style={{ fontSize: 11.5, fontWeight: "700", color: ACCENT }}>
-                  {c.weeklyScheduleLabel}
+                <Text style={{ fontSize: 11.5, fontWeight: "700", color: ACCENT, flexShrink: 1 }}>
+                  {scrubMobileJargon(c.weeklyScheduleLabel)}
                 </Text>
               </View>
               <Text style={styles.formulaCardTitle}>
-                {formatInlineTexForNativeText(String(c.title ?? ""))}
+                {formatInlineTexForNativeText(scrubMobileJargon(c.title))}
               </Text>
-              {c.tier2IntegratedLabel ? (<Text style={{ fontSize: 11.5, fontWeight: "700", color: "#0F766E" }}>
-                  ✨ {c.tier2IntegratedLabel}
+              {c.tier2IntegratedLabel ? (<Text style={{ fontSize: 11.5, fontWeight: "700", color: "#0F766E", flexShrink: 1 }}>
+                  ✨ {scrubMobileJargon(c.tier2IntegratedLabel)}
                 </Text>) : null}
               {c.v5AdaptiveSummary?.hasDiagnostic ? (<View style={{ backgroundColor: "#DCFCE7", borderRadius: 9, padding: 8, gap: 2 }}>
                   <Text style={{ fontSize: 12, fontWeight: "800", color: "#065F46" }}>
@@ -329,20 +338,20 @@ export function MobileDiscoverCoursesZone2V4({ sessionToken, studentGrade, enrol
       {zone2.map((c: any) => (<View key={c.courseId} style={styles.discoverCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.formulaScopeBadge}>{c.grade}</Text>
-            <Text style={{ fontSize: 11.5, fontWeight: "700", color: ACCENT }}>
-              {c.weeklyScheduleLabel}
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: ACCENT, flexShrink: 1 }}>
+              {scrubMobileJargon(c.weeklyScheduleLabel)}
             </Text>
           </View>
           <Text style={styles.formulaCardTitle}>
-            {formatInlineTexForNativeText(String(c.title ?? ""))}
+            {formatInlineTexForNativeText(scrubMobileJargon(c.title))}
           </Text>
-          <View style={{ gap: 3 }}>
+          <View style={{ gap: 3, minWidth: 0 }}>
             {(c.summaryFourLines ?? []).map((ln: string, i: number) => (<Text key={i} style={styles.bulletLine}>
-                • {ln}
+                • {scrubMobileJargon(ln)}
               </Text>))}
           </View>
-          {c.tier2IntegratedLabel ? (<Text style={{ fontSize: 11.5, fontWeight: "700", color: "#0F766E" }}>
-              ✨ {c.tier2IntegratedLabel}
+          {c.tier2IntegratedLabel ? (<Text style={{ fontSize: 11.5, fontWeight: "700", color: "#0F766E", flexShrink: 1 }}>
+              ✨ {scrubMobileJargon(c.tier2IntegratedLabel)}
             </Text>) : null}
           <View style={{ flexDirection: "row", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
             <Pressable
@@ -399,7 +408,7 @@ export function MobileDiscoverCoursesZone2V4({ sessionToken, studentGrade, enrol
     </View>); }
 const styles = StyleSheet.create({ focusBar: { minHeight: 48, backgroundColor: "#0F241D", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, },
-  focusLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 7 }, focusRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  focusLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7 }, focusRight: { flexDirection: "row", alignItems: "center", gap: 6 },
   focusGhostBtn: { backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, },
   focusGhostText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" }, focusTitle: { color: "#FFFFFF", fontSize: 13.5, fontWeight: "800" },
   focusSub: { color: "#A7F3D0", fontSize: 11 }, formulaBtn: { backgroundColor: "#ECFDF5", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, },
@@ -408,8 +417,8 @@ const styles = StyleSheet.create({ focusBar: { minHeight: 48, backgroundColor: "
     alignItems: "center", justifyContent: "space-between", gap: 10, backgroundColor: "#F0FDF4", borderWidth: 1, borderColor: "#BBF7D0", borderRadius: 11,
     paddingHorizontal: 12, paddingVertical: 8, }, chuyenDeTitle: { fontSize: 13, fontWeight: "800", color: "#065F46" },
   chuyenDeSub: { fontSize: 12, color: "#334155", lineHeight: 17 }, lateBanner: { backgroundColor: "#FFFBEB", borderWidth: 1, borderColor: "#FCD34D",
-    borderRadius: 10, padding: 9, }, lateBannerText: { fontSize: 12.5, fontWeight: "700", color: "#92400E" }, rowBetween: { flexDirection: "row",
-    alignItems: "center", justifyContent: "space-between", gap: 8, }, sheetHeading: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
+    borderRadius: 10, padding: 9, }, lateBannerText: { fontSize: 12.5, fontWeight: "700", color: "#92400E" },   rowBetween: { flexDirection: "row", flexWrap: "wrap",
+    alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, }, sheetHeading: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
   sheetSub: { fontSize: 12.5, color: "#64748B", lineHeight: 18 }, closeBtn: { backgroundColor: "#F1F5F9", borderWidth: 1, borderColor: "#CBD5E1",
     borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, }, closeBtnText: { fontSize: 13, fontWeight: "700", color: "#0F172A" }, tabPill: {
     borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: "#FFFFFF", },
@@ -435,5 +444,5 @@ const styles = StyleSheet.create({ focusBar: { minHeight: 48, backgroundColor: "
   warningItem: { fontSize: 12, color: "#991B1B", lineHeight: 17 }, reportPill: { borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 999,
     paddingHorizontal: 8, paddingVertical: 3, backgroundColor: "#FFFFFF", }, reportPillText: { fontSize: 11.5, fontWeight: "700", color: "#64748B" },
   zone2Heading: { fontSize: 16, fontWeight: "800", color: ACCENT }, discoverCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DFE5DF",
-    borderRadius: 14, padding: 14, gap: 7, }, bulletLine: { fontSize: 12.5, color: "#475569", lineHeight: 18 }, backupBox: { backgroundColor: "#FFFFFF",
+    borderRadius: 14, padding: 14, gap: 7, width: "100%", overflow: "hidden", }, bulletLine: { fontSize: 12.5, color: "#475569", lineHeight: 18, flexShrink: 1 }, backupBox: { backgroundColor: "#FFFFFF",
     borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 12, padding: 12, gap: 8, }, });

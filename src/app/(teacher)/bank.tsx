@@ -1,4 +1,5 @@
 import { MobileBankVideoFilterBar } from '../../components/MobileBankVideoFilterBar';
+import { useMobileBankVideoFilter } from '../../lib/todaySyncApi';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'; import { router } from 'expo-router'; import { useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatMathPlainLabel } from '../../components/MathContent'; import { VideoPlayer } from '../../components/VideoPlayer'; import { ACCENT, Card, Chip,
@@ -10,7 +11,7 @@ type VideoFilter = 'all' | 'with' | 'without'; export default function TeacherBa
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState(''); const [questionType, setQuestionType] = useState<ExamQuestionType | ''>(''); const [level, setLevel] = useState(0);
-  const [videoFilter, setVideoFilter] = useState<VideoFilter>('all');
+  const [videoFilter] = useMobileBankVideoFilter();
   const [examTrack, setExamTrack] = useState<'all' | 'sgk' | 'tn_thpt' | 'vact' | 'hsca' | 'sat'>('all'); const [showCreate, setShowCreate] = useState(false);
   const [previewVideo, setPreviewVideo] = useState<{ title: string; url: string } | null>(null); const bank = useInfiniteQuery({
     queryKey: ['teacherBankList', scope, search, questionType, level, videoFilter, examTrack], queryFn: ({ pageParam, signal }) => listQuestionBank(creds, {
@@ -24,7 +25,6 @@ type VideoFilter = 'all' | 'with' | 'without'; export default function TeacherBa
       await Promise.all([queryClient.invalidateQueries({ queryKey: ['teacherBankList', scope] }),
         queryClient.invalidateQueries({ queryKey: ['teacherVideos', scope] }),]); Alert.alert('Đã thêm câu hỏi', 'Câu mới đã vào ngân hàng.'); },
     onError: (err) => Alert.alert('Chưa thêm được câu hỏi', errorMessage(err)), }); if (!teacherAuth) { return (<Screen header keyboard>
-      <MobileBankVideoFilterBar />
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>); }
   const rawQuestions = bank.data?.pages.flatMap((page) => page.questions) ?? []; const questions = rawQuestions.filter((q) => {
@@ -61,18 +61,21 @@ type VideoFilter = 'all' | 'with' | 'without'; export default function TeacherBa
             onPress={() => setLevel(level === value ? 0 : value)}
           />))}
       </View>
+      <MobileBankVideoFilterBar />
       <View style={styles.chipRow}>
-        <Chip label="Tất cả" active={videoFilter === 'all'} onPress={() => setVideoFilter('all')} />
-        <Chip
-          label="🎬 Có video giải"
-          active={videoFilter === 'with'}
-          onPress={() => setVideoFilter(videoFilter === 'with' ? 'all' : 'with')}
-        />
-        <Chip
-          label="Chưa có video giải"
-          active={videoFilter === 'without'}
-          onPress={() => setVideoFilter(videoFilter === 'without' ? 'all' : 'without')}
-        />
+        {([
+          { value: 'all', label: 'Mọi mạch đề' },
+          { value: 'sgk', label: 'SGK' },
+          { value: 'tn_thpt', label: 'TN THPT' },
+          { value: 'vact', label: 'V-ACT' },
+          { value: 'hsca', label: 'H-SCA' },
+          { value: 'sat', label: 'Digital SAT' },
+        ] as const).map((tr) => (<Chip
+          key={tr.value}
+          label={tr.label}
+          active={examTrack === tr.value}
+          onPress={() => setExamTrack(examTrack === tr.value ? 'all' : tr.value)}
+        />))}
       </View>
       {summary ? (<Text style={styles.muted}>
           Ngân hàng chuẩn đã duyệt: {summary.approved.toLocaleString('vi-VN')} câu{summary.draft > 0 ? ` (+${summary.draft} câu nháp riêng)` : ''} · Khớp bộ lọc: {total.toLocaleString('vi-VN')} câu

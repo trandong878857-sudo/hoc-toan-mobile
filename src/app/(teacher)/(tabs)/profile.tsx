@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'; import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'; import { Card, EmptyState, Field, PasswordField, PrimaryButton, Screen, SectionTitle,
-  errorMessage, } from '../../../components/ui'; import { deleteTeacherAccount, setTeacherPassword, updateTeacherProfile } from '../../../lib/api';
+  errorMessage, } from '../../../components/ui'; import { deleteTeacherAccount, MOBILE_HIDE_COMMERCE, setTeacherPassword, updateTeacherProfile } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth'; export default function TeacherProfileScreen() { const { teacherAuth, syncTeacher, logoutTeacher } = useAuth();
   const queryClient = useQueryClient(); const [nameInput, setNameInput] = useState(teacherAuth?.teacher?.name ?? '');
   const [provinceInput, setProvinceInput] = useState(teacherAuth?.teacher?.province ?? '');
   const [schoolInput, setSchoolInput] = useState(teacherAuth?.teacher?.school ?? '');
   const [subjectInput, setSubjectInput] = useState(teacherAuth?.teacher?.subject ?? '');
   const [phoneInput, setPhoneInput] = useState(teacherAuth?.teacher?.phone ?? ''); const [profileNotice, setProfileNotice] = useState('');
-  const [password, setPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState(''); const [notice, setNotice] = useState('');
+  const [currentPassword, setCurrentPassword] = useState(''); const [password, setPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState(''); const [notice, setNotice] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false); const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null); const isTeacher = teacherAuth?.kind === 'teacher';
   const teacherToken = isTeacher ? teacherAuth.token : undefined; useEffect(() => { const t = teacherAuth?.teacher; if (!t) return; setNameInput(t.name ?? '');
@@ -18,15 +18,26 @@ import { useAuth } from '../../../lib/auth'; export default function TeacherProf
           phone: res.teacher.phone, subject: res.teacher.subject, province: res.teacher.province, school: res.teacher.school, }); }
       setProfileNotice('Đã lưu hồ sơ giáo viên.'); Alert.alert('Đã lưu hồ sơ', 'Tỉnh và Trường sẽ tự động dàn sẵn khung tiêu đề 2 cột khi xuất Word/PDF.'); },
     onError: (err) => Alert.alert('Chưa lưu được hồ sơ', errorMessage(err)), }); const changePassword = useMutation({
-    mutationFn: () => setTeacherPassword(teacherToken, password), onSuccess: () => { setPassword(''); setConfirmPassword(''); setNotice('Đã đổi mật khẩu.'); },
+    mutationFn: () => setTeacherPassword(teacherToken, password, teacherAuth?.teacher?.hasPassword ? currentPassword : undefined), onSuccess: () => { setCurrentPassword(''); setPassword(''); setConfirmPassword(''); setNotice('Đã đổi mật khẩu.'); },
     onError: (err) => Alert.alert('Chưa đổi được mật khẩu', errorMessage(err)), }); const deleteAccount = useMutation({
-    mutationFn: () => deleteTeacherAccount(teacherToken, deletePassword), onSuccess: async (res) => { if (res.blocked) { Alert.alert('Chưa xóa được tài khoản',
-          `Tài khoản còn ${res.courses} khóa học, ${res.libraryExams} đề thư viện và ${res.pendingOrders} đơn chờ. Hãy xử lý hết rồi thử lại.`,); return; }
+    mutationFn: () => deleteTeacherAccount(teacherToken, deletePassword), onSuccess: async (res) => { if (res.blocked) {
+        const blockers = [
+          res.courses ? `${res.courses} khóa học/lớp` : '',
+          res.libraryExams ? `${res.libraryExams} đề thư viện` : '',
+          res.generatedExams ? `${res.generatedExams} đề đã tạo` : '',
+          res.examMatrices ? `${res.examMatrices} ma trận đề` : '',
+          res.bankQuestions ? `${res.bankQuestions} câu ngân hàng` : '',
+          res.examShareLinks ? `${res.examShareLinks} link thi` : '',
+          res.solutionVideos ? `${res.solutionVideos} video bài giải` : '',
+          res.students ? `${res.students} học sinh trong lớp` : '',
+          res.pendingOrders ? `${res.pendingOrders} ${MOBILE_HIDE_COMMERCE ? 'hồ sơ chờ duyệt' : 'đơn chờ'}` : '',
+        ].filter(Boolean);
+        Alert.alert('Chưa xóa được tài khoản', `Tài khoản còn ${blockers.join(', ') || 'dữ liệu liên kết'}. Hãy xử lý hoặc gỡ hết trước khi xóa.`); return; }
       setDeletePassword(''); queryClient.clear(); await logoutTeacher(); }, onError: (err) => setDeleteError(errorMessage(err)), }); if (!teacherAuth) {
     return (<Screen tab keyboard>
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>); }
-  const teacher = teacherAuth.teacher; const passwordValid = password.length >= 6 && password === confirmPassword; const confirmDelete = () => {
+  const teacher = teacherAuth.teacher; const passwordValid = (!teacher?.hasPassword || currentPassword.length > 0) && password.length >= 6 && password === confirmPassword; const confirmDelete = () => {
     if (teacher?.hasPassword && !deletePassword) { setDeleteError('Hãy nhập mật khẩu hiện tại để xác nhận xóa tài khoản.'); return; }
     setDeleteError(null); Alert.alert('Xóa tài khoản?', 'Không khôi phục được sau khi xóa.', [{ text: 'Hủy', style: 'cancel' }, { text: 'Xóa tài khoản',
         style: 'destructive', onPress: () => { if (!deleteAccount.isPending) deleteAccount.mutate(); }, },]); }; return (<Screen tab keyboard>
@@ -99,6 +110,16 @@ import { useAuth } from '../../../lib/auth'; export default function TeacherProf
           </Card>
           <SectionTitle>Đổi mật khẩu</SectionTitle>
           <Card>
+            {teacher?.hasPassword ? (<PasswordField
+              label="Mật khẩu hiện tại"
+              required
+              editable={!changePassword.isPending}
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+            />) : null}
             <PasswordField
               label="Mật khẩu mới (từ 6 ký tự)"
               required
@@ -131,7 +152,7 @@ import { useAuth } from '../../../lib/auth'; export default function TeacherProf
           <SectionTitle>Xóa tài khoản</SectionTitle>
           <Card>
             <Text style={styles.muted}>
-              Xóa hẳn tài khoản giáo viên. Nếu còn khóa học, đề thư viện hoặc đơn chờ thì hệ thống sẽ chặn.
+              Xóa hẳn tài khoản giáo viên. Nếu còn lớp học, đề thi, câu hỏi hoặc học liệu liên kết thì hệ thống sẽ báo chi tiết để xử lý trước.
             </Text>
             <Pressable
               disabled={deleteAccount.isPending}

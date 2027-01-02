@@ -5,7 +5,7 @@ import { BlueprintCaptureModal } from '../../components/BlueprintCaptureModal'; 
   SectionTitle, errorMessage, } from '../../components/ui'; import { getStudentDashboardBySession, listExamLibrary, listSchoolExamSchedules,
   saveStudentCommitmentProfile, type ExamInterest, type StudentDashboardResponse, type StudentGrade, type StudentProfile, } from '../../lib/api';
 import { normalizeVietnamese } from '../../lib/formatters'; import { useAuth } from '../../lib/auth'; import { computeTargetScoreLadder, estimateDefaultAnchor,
-  fmtShortVnDate, fmtVnScore, isStartOfSchoolYear, lessonsForTrack, predictSchoolUpcomingExam, type ExamKindCode, } from '../../lib/precisionCatalog';
+  fmtShortVnDate, fmtVnScore, getVietnamTodayParts, isStartOfSchoolYear, lessonsForTrack, predictSchoolUpcomingExam, type ExamKindCode, } from '../../lib/precisionCatalog';
 import { QUERY_PRESETS, queryKeys } from '../../lib/queryKeys'; const GRADES: { value: StudentGrade; label: string }[] = [{ value: '10', label: 'Lớp 10' },
   { value: '11', label: 'Lớp 11' }, { value: '12', label: 'Lớp 12' },]; const EXAM_KINDS: { value: ExamKindCode; label: string }[] = [
   { value: 'GK1', label: 'Giữa kỳ I' }, { value: 'HK1', label: 'Học kỳ I' }, { value: 'GK2', label: 'Giữa kỳ II' }, { value: 'HK2', label: 'Học kỳ II' },];
@@ -55,7 +55,7 @@ export default function OnboardingScreen() { const { edit } = useLocalSearchPara
       profile={dashboard.data?.profile ?? null}
       isEditMode={isEditMode}
     />); }
-function CommitmentForm({ profile, isEditMode, }: { profile: StudentProfile | null; isEditMode: boolean; }) { const { token, student, syncStudent } = useAuth();
+function CommitmentForm({ profile, isEditMode, }: { profile: StudentProfile | null; isEditMode: boolean; }) { const { token, student, syncStudent, logout } = useAuth();
   const queryClient = useQueryClient(); const allowLeaveRef = useRef(isEditMode); usePreventRemove(!isEditMode && !allowLeaveRef.current, () => {});
   const libraryCatalog = useQuery({ queryKey: queryKeys.examLibrary(student?.id), queryFn: ({ signal }) => listExamLibrary(token as string, signal),
     enabled: Boolean(token), ...QUERY_PRESETS.catalog, }); const schoolSchedulesQuery = useQuery({ queryKey: ['schoolExamSchedules'],
@@ -71,7 +71,7 @@ function CommitmentForm({ profile, isEditMode, }: { profile: StudentProfile | nu
   const [geoCode, setGeoCode] = useState(profile?.currentGeometryCode || estimatedAnchor.geometry); const basePredictedExam = useMemo(
     () => predictSchoolUpcomingExam(grade, schoolName), [grade, schoolName],); const predictedExam = useMemo(() => {
     const normSchool = normalizeVietnamese(schoolName); const list = schoolSchedulesQuery.data?.schedules ?? []; if (normSchool && list.length > 0) {
-      const todayIso = new Date().toISOString().slice(0, 10); const matched = list .filter((sc) => {
+      const todayIso = getVietnamTodayParts().iso; const matched = list .filter((sc) => {
           const scKey = normalizeVietnamese(sc.schoolName || sc.schoolKey); const schoolMatch =
             scKey && (normSchool.includes(scKey) || scKey.includes(normSchool)); const gradeMatch = sc.grade === 'all' || sc.grade === grade;
           return schoolMatch && gradeMatch && sc.examDate >= todayIso; }) .sort((a, b) => a.examDate.localeCompare(b.examDate))[0]; if (matched) { return {
@@ -180,6 +180,11 @@ function CommitmentForm({ profile, isEditMode, }: { profile: StudentProfile | nu
                 label="ĐGNL H-SCA (ĐHSP)"
                 active={examInterests.includes('hsca')}
                 onPress={() => toggleInterest('hsca')}
+              />
+              <Chip
+                label="Đánh giá ĐH V-SAT"
+                active={examInterests.includes('vsat')}
+                onPress={() => toggleInterest('vsat')}
               />
               <Chip
                 label="Digital SAT"
@@ -312,7 +317,14 @@ function CommitmentForm({ profile, isEditMode, }: { profile: StudentProfile | nu
           style={styles.cancelBtn}
         >
           <Text style={styles.cancelText}>Đóng</Text>
-        </Pressable>) : null}
+        </Pressable>) : (<Pressable
+          onPress={() => { allowLeaveRef.current = true; void logout(); }}
+          disabled={saveMut.isPending}
+          style={styles.cancelBtn}
+          accessibilityRole="button"
+        >
+          <Text style={styles.cancelText}>Đăng xuất / Đổi tài khoản khác</Text>
+        </Pressable>)}
       { }
       <SelectModal
         visible={pickerOpen === 'province'}

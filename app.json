@@ -3,7 +3,7 @@
     "name": "Học Gì Học Đi",
     "slug": "hoc-toan-mobile",
     "scheme": "hoc-toan-mobile",
-    "version": "1.0.0",
+    "version": "6.0.3",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -25,6 +25,36 @@
               "scheme": "https",
               "host": "hocgihocdi.online",
               "pathPrefix": "/s"
+            },
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/thi"
+            },
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/cau-hoi"
+            },
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/phieu"
+            },
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/thach-dau"
+            },
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/ghep-doi"
+            },
+            {
+              "scheme": "https",
+              "host": "hocgihocdi.online",
+              "pathPrefix": "/hoc"
             }
           ],
           "category": [
@@ -81,7 +111,9 @@
         {
           "android": {
             "buildArchs": [
-              "arm64-v8a"
+              "armeabi-v7a",
+              "arm64-v8a",
+              "x86_64"
             ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,

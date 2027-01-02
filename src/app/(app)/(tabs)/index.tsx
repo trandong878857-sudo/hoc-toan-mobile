@@ -5,16 +5,15 @@ import { MobileStreakOfflineA4V52 } from '../../../components/MobileStreakOfflin
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable,
   StyleSheet, Text, TextInput, View, } from 'react-native'; import { BlueprintCaptureModal } from '../../../components/BlueprintCaptureModal';
-import { CasioHeaderButton } from '../../../components/CasioBottomSheet'; import { MathContent } from '../../../components/MathContent';
+import { CasioHeaderButton } from '../../../components/CasioBottomSheet'; import { MathContent, stripLeadingOptionPrefix } from '../../../components/MathContent';
 import { PreExamFormulaGate } from '../../../components/PreExamFormulaGate'; import { SolutionStepTutor } from '../../../components/SolutionStepTutor'; import {
   StudentPlusModal, studentPlusBadgeInfo, useStudentPlusStatus, } from '../../../components/StudentPlusModal'; import { ACCENT, Card, Chip, ErrorState,
   LoadingState, PrimaryButton, Screen, errorMessage, } from '../../../components/ui'; import { confirmStudentExamDate, getMyInProgressAttempts,
   getOrCreateSelfServiceExamLink, getStudentDashboardBySession, getStudentTodayHub, listFormulaHandbook, listSchoolExamSchedules, type PreExamFormulaDrillCard,
   type StudentDashboardResponse, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth';
-import { normalizeVietnamese } from '../../../lib/formatters'; import { fmtShortVnDate, predictSchoolUpcomingExam, type ExamKindCode,
+import { normalizeVietnamese } from '../../../lib/formatters'; import { fmtShortVnDate, getVietnamTodayParts, predictSchoolUpcomingExam, type ExamKindCode,
 } from '../../../lib/precisionCatalog'; import { QUERY_PRESETS, queryKeys } from '../../../lib/queryKeys'; const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
-const STATEMENT_LETTERS = ['a', 'b', 'c', 'd']; function todayLocalKey(): string { const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+const STATEMENT_LETTERS = ['a', 'b', 'c', 'd']; function todayLocalKey(): string { return getVietnamTodayParts().iso; }
 export default function TodayScreen() { const { token, student } = useAuth(); const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false); const [blueprintOpen, setBlueprintOpen] = useState(false);
   const [formulaGateOpen, setFormulaGateOpen] = useState(false); const [formulaDoneToday, setFormulaDoneToday] = useState(false);
@@ -43,14 +42,14 @@ export default function TodayScreen() { const { token, student } = useAuth(); co
     const gradeCode: '10' | '11' | '12' = rawGrade === '10' || rawGrade === '11' || rawGrade === '12' ? rawGrade : '11'; const schoolName =
       hubQuery.data?.studentSummary.schoolName || dashboard.data?.profile.schoolName || ''; const base = predictSchoolUpcomingExam(gradeCode, schoolName);
     const normSchool = normalizeVietnamese(schoolName); const schedules = schoolSchedulesQuery.data?.schedules ?? []; if (normSchool && schedules.length > 0) {
-      const todayIso = new Date().toISOString().slice(0, 10); const matched = schedules .filter((sc) => {
+      const todayIso = getVietnamTodayParts().iso; const matched = schedules .filter((sc) => {
           const scKey = normalizeVietnamese(sc.schoolName || sc.schoolKey); const schoolMatch =
             scKey && (normSchool.includes(scKey) || scKey.includes(normSchool)); const gradeMatch = sc.grade === 'all' || sc.grade === gradeCode;
           return schoolMatch && gradeMatch && sc.examDate >= todayIso; }) .sort((a, b) => a.examDate.localeCompare(b.examDate))[0]; if (matched) { return {
           examKind: matched.examKind, examDate: matched.examDate, schoolNote: matched.note || `Lịch thi ${matched.examKind} của ${matched.schoolName}`, }; } }
     return { examKind: base.examKind, examDate: base.examDate, schoolNote: base.schoolNote }; }, [dashboard.data?.profile.grade,
     dashboard.data?.profile.schoolName, hubQuery.data?.studentSummary.grade, hubQuery.data?.studentSummary.schoolName, schoolSchedulesQuery.data?.schedules,]);
-  const currentTermKey = useMemo(() => { const now = new Date(); const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  const currentTermKey = useMemo(() => { const vn = getVietnamTodayParts(); const y = vn.month >= 8 ? vn.year : vn.year - 1;
     return `${y}-${y + 1}:${dynamicSuggestedExam.examKind}`; }, [dynamicSuggestedExam.examKind]); useEffect(() => { if (!student?.id) return;
     void AsyncStorage.getItem(`ht:exam-date-confirmed:${student.id}:${currentTermKey}`) .then((val) => { if (val === '1') setLocalConfirmedTerm(currentTermKey);
       }) .catch(() => undefined); }, [student?.id, currentTermKey]); const needsExamDateModal = useMemo(() => { const profile = dashboard.data?.profile;
@@ -71,11 +70,11 @@ export default function TodayScreen() { const { token, student } = useAuth(); co
       void queryClient.invalidateQueries({ queryKey: queryKeys.studentTodayHub(student?.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.studentReviewHub(student?.id) }); },
     onError: (err) => Alert.alert('Chưa lưu được ngày thi', errorMessage(err)), }); const startLibraryLinkMut = useMutation({
-    mutationFn: (libraryExamId: number) => getOrCreateSelfServiceExamLink(libraryExamId), retry: false, onSuccess: (res) => {
+    mutationFn: (libraryExamId: number) => getOrCreateSelfServiceExamLink(libraryExamId, token), retry: false, onSuccess: (res) => {
       router.push(`/(app)/exam/take/${res.token}`); }, onError: (err) => { Alert.alert('Chưa mở được bài làm', errorMessage(err)); }, });
   const handleStartLibraryExam = (libraryExamId: number) => { const ps = plusStatus.data; if (ps && ps.billingEnabled && !ps.isPlus &&
       ps.quotasToday.selfExamsStarted >= ps.limits.freeExamsPerDay) { setPlusReason(
-        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt làm đề tự luyện miễn phí. Nâng cấp Học Tốt Plus để làm đề không giới hạn, hoặc hẹn ngày mai làm tiếp miễn phí nhé!`,
+        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt làm đề tự luyện tiêu chuẩn. Đồng bộ tài khoản lớp học hoặc hẹn ngày mai làm tiếp nhé!`,
       ); setPlusOpen(true); return; }
     startLibraryLinkMut.mutate(libraryExamId); }; const handleStartPrimaryExam = () => { const primary = hubQuery.data?.step2PrimaryExam; if (!primary) return;
     if (primary.sourceKind === 'generated' && primary.shareToken) { router.push(`/(app)/exam/take/${primary.shareToken}`); return; }
@@ -178,13 +177,13 @@ export default function TodayScreen() { const { token, student } = useAuth(); co
         onOpenCourseStudy={(cid) => router.push(`/(app)/course/study/${cid}` as any)}
       />
       <MobileStudentQrAndBackpackCardV54
-        studentName={student?.name}
-        studentEmail={student?.email ?? undefined}
+        studentName={student?.name ?? dashboard.data?.student?.name ?? undefined}
+        studentEmail={student?.email ?? dashboard.data?.student?.email ?? undefined}
       />
       <MobileStreakOfflineA4V52
         studentName={student?.name}
         studentGrade={hubQuery.data?.studentSummary?.grade ?? dashboard.data?.profile?.grade}
-        weakTopicHint={hub.aiBanner?.headline ?? undefined}
+        weakTopicHint={hub.aiBanner?.headline}
         onlineFormulaCards={(handbookQuery.data as any)?.cards}
       />
       { }
@@ -314,7 +313,7 @@ export default function TodayScreen() { const { token, student } = useAuth(); co
                               </Text>
                               <View style={{ flex: 1 }}>
                                 <MathContent
-                                  sections={[{ id: `mo-${q.bankQuestionId}-${oi}`, tex: opt }]}
+                                  sections={[{ id: `mo-${q.bankQuestionId}-${oi}`, tex: stripLeadingOptionPrefix(opt) }]}
                                 />
                               </View>
                             </Pressable>); })}

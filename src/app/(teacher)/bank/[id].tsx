@@ -3,7 +3,7 @@ import { formatInlineTexForNativeText } from '../../../components/MobileInlineMa
 import { router, useLocalSearchParams } from 'expo-router'; import { useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Pressable,
   ScrollView, StyleSheet, Text, View, } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context';
 import { MathContent } from '../../../components/MathContent'; import { VideoPlayer } from '../../../components/VideoPlayer'; import { ACCENT, Card, Chip,
-  EmptyState, Field, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { deleteBankQuestion, queryVideoCatalogMobile,
+  EmptyState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import { deleteBankQuestion, listQuestionBank, queryVideoCatalogMobile,
   toSolutionVideoFromCatalogItem, resolveMediaUrl, saveBankQuestion, saveSolutionVideo, uploadTeacherVideoFromUri, type BankQuestion, type ExamQuestionType,
   type QuestionBankResponse, type SolutionVideo, type TeacherCreds, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth';
 export const QUESTION_TYPE_OPTIONS: { value: ExamQuestionType; label: string }[] = [{ value: 'multiple_choice', label: 'Trắc nghiệm' },
@@ -37,12 +37,19 @@ export default function TeacherBankQuestionScreen() { const { id: idParam } = us
   const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
-  const [showPreviewVideo, setShowPreviewVideo] = useState(false); const question = useMemo<BankQuestion | null>(() => {
+  const [showPreviewVideo, setShowPreviewVideo] = useState(false); const cachedQuestion = useMemo<BankQuestion | null>(() => {
     const cached = queryClient.getQueriesData<InfiniteData<QuestionBankResponse>>({ queryKey: ['teacherBankList', scope], }); for (const [, data] of cached) {
       for (const page of data?.pages ?? []) { const found = page.questions.find((q) => q.id === questionId); if (found) return found; } }
-    return null; }, [queryClient, scope, questionId]); const invalidate = async () => { await Promise.all([
+    return null; }, [queryClient, scope, questionId]);
+  const directQuestionQuery = useQuery({
+    queryKey: ['teacherBankQuestionDetail', scope, questionId],
+    queryFn: ({ signal }) => listQuestionBank(creds, { id: questionId, hasSolutionVideo: 'all', limit: 1, offset: 0, pageOnly: true }, signal),
+    enabled: Boolean(teacherAuth) && Number.isFinite(questionId) && questionId > 0 && !cachedQuestion,
+    staleTime: 30_000,
+  });
+  const question = cachedQuestion ?? directQuestionQuery.data?.questions.find((q) => q.id === questionId) ?? null; const invalidate = async () => { await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['teacherBankList', scope] }), queryClient.invalidateQueries({ queryKey: ['teacherBankExams', scope] }),
-      queryClient.invalidateQueries({ queryKey: ['teacherVideos', scope] }),]); }; const save = useMutation({
+      queryClient.invalidateQueries({ queryKey: ['teacherVideos', scope] }), queryClient.invalidateQueries({ queryKey: ['teacherBankQuestionDetail', scope, questionId] }),]); }; const save = useMutation({
     mutationFn: async (values: BankQuestionFormValues) => { const { videoDraft: _ignored, ...questionPayload } = values;
       await saveBankQuestion(creds, { id: questionId, ...questionPayload }); await applyQuestionVideoDraft(creds, teacherToken, questionId, values,
         question?.solutionVideoId ?? null,); }, onSuccess: async () => { await invalidate();
@@ -51,8 +58,9 @@ export default function TeacherBankQuestionScreen() { const { id: idParam } = us
     onError: (err) => Alert.alert('Chưa xóa được câu hỏi', errorMessage(err)), }); if (!teacherAuth) { return (<Screen header keyboard>
         <EmptyState message="Chưa đăng nhập giáo viên." />
       </Screen>); }
+  if (!question && directQuestionQuery.isPending) { return (<Screen header keyboard><LoadingState /></Screen>); }
   if (!question) { return (<Screen header keyboard>
-        <EmptyState message="Chưa tải được câu này. Hãy mở câu từ danh sách Ngân hàng câu hỏi." />
+        <EmptyState message="Không tìm thấy câu hỏi này hoặc bạn không có quyền xem." />
         <PrimaryButton title="Về Ngân hàng câu hỏi" onPress={() => router.replace('/(teacher)/bank')} />
       </Screen>); }
   const resolvedPreviewVideoUrl = question?.solutionVideoUrl ? resolveMediaUrl(question.solutionVideoUrl)

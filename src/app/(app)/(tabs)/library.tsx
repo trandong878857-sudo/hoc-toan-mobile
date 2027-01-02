@@ -6,7 +6,7 @@ import { ChapterCasioSkillsBlock, StudentCasioVideoHub } from '../../../componen
 import { MathContent } from '../../../components/MathContent'; import { formulaTierMeta } from '../../../components/PreExamFormulaGate';
 import { ShareFrameButton } from '../../../components/ShareFrameButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../components/StudentPlusModal'; import { ACCENT, Card, EmptyState, ErrorState, LoadingState,
-  Screen, errorMessage, } from '../../../components/ui'; import { getOrCreateSelfServiceExamLink, getStudentReviewHub, setVideoMark,
+  Screen, errorMessage, } from '../../../components/ui'; import { getOrCreateSelfServiceExamLink, getStudentReviewHub, MOBILE_HIDE_COMMERCE, setVideoMark,
   startChapterFocusedPractice, type FormulaRow, type StudentReviewHubResponse, } from '../../../lib/api';
 function formatFormulaRowsTex(rows: FormulaRow[] | undefined, fallbackTex: string): string {
   const list = rows && rows.length > 0 ? rows : fallbackTex ? [{ label: '', tex: fallbackTex }] : []; return list
@@ -35,14 +35,21 @@ export default function ReviewHubScreen() { const { token, student } = useAuth()
         queryKeys.studentReviewHub(student?.id), (prev) => { if (!prev) return prev; return { ...prev, chapters: prev.chapters.map((ch) => ({ ...ch,
               videos: ch.videos.map((v) => v.id === res.videoId ? { ...v, liked: res.liked, saved: res.saved, likeCount: res.likeCount }
                   : v,), })), }; },); void queryClient.invalidateQueries({ queryKey: queryKeys.videoMarks(student?.id) }); },
-    onError: (err) => Alert.alert('Chưa lưu được', errorMessage(err)), }); const handleStartExam = (libraryExamId: number) => { const ps = plusStatus.data; if (
+    onError: (err) => Alert.alert('Chưa lưu được', errorMessage(err)), });   const handleStartExam = (libraryExamId: number, examTitle?: string, examType?: string) => {
+    if (/digital\s*sat|\bdsat\b/i.test(`${examType ?? ''} ${examTitle ?? ''}`)) {
+      router.push(`/(app)/digital-sat/${libraryExamId}?title=${encodeURIComponent(examTitle ?? 'Digital SAT')}` as never);
+      return;
+    }
+    const ps = plusStatus.data; if (
       ps && ps.billingEnabled && !ps.isPlus && ps.quotasToday.selfExamsStarted >= ps.limits.freeExamsPerDay) { setPlusReason(
-        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt làm đề tự luyện miễn phí. Nâng cấp Học Tốt Plus để làm đề không giới hạn, hoặc hẹn ngày mai làm tiếp miễn phí nhé!`,
+        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt làm đề tự luyện tiêu chuẩn. Đồng bộ tài khoản lớp học hoặc hẹn ngày mai làm tiếp nhé!`,
       ); setPlusOpen(true); return; }
     startExamMut.mutate(libraryExamId); }; const onRefresh = async () => { setRefreshing(true); try {
       await Promise.all([reviewQuery.refetch(), plusStatus.refetch()]); } finally { setRefreshing(false); } };
   const normalizedSearch = search.trim().toLowerCase(); const filteredTerms = useMemo(() => { const terms = reviewQuery.data?.pastSchoolExamsByTerm ?? [];
-    return terms .map((group) => { const filteredExams = group.exams.filter((ex) => { if (!showOtherSchools && !ex.isMySchool && !ex.isMyProvince) return false;
+    return terms .map((group) => {
+        const isNationalExamGroup = group.term === 'VACT' || group.term === 'HSCA' || group.term === 'VSAT' || group.term === 'THPT';
+        const filteredExams = group.exams.filter((ex) => { if (!isNationalExamGroup && !showOtherSchools && !ex.isMySchool && !ex.isMyProvince) return false;
           if (!normalizedSearch) return true; return (ex.title.toLowerCase().includes(normalizedSearch) || ex.school.toLowerCase().includes(normalizedSearch) ||
             ex.province.toLowerCase().includes(normalizedSearch) || ex.schoolYear.toLowerCase().includes(normalizedSearch)); });
         return { ...group, exams: filteredExams }; }) .filter((g) => g.exams.length > 0);
@@ -148,7 +155,7 @@ export default function ReviewHubScreen() { const { token, student } = useAuth()
                       <View style={styles.examRowBtns}>
                         <Pressable
                           style={styles.doBtn}
-                          onPress={() => handleStartExam(ex.libraryExamId)}
+                          onPress={() => handleStartExam(ex.libraryExamId, ex.title, ex.examType)}
                           disabled={startExamMut.isPending}
                         >
                           <Text style={styles.doBtnText}>Làm đề</Text>
@@ -244,11 +251,11 @@ export default function ReviewHubScreen() { const { token, student } = useAuth()
                         />) : null}
                       {lockedFormulas.length > 0 ? (<Pressable
                           style={styles.lockedFormulaCard}
-                          onPress={() => { setPlusReason('Mở khóa tầng công thức Giải nhanh 9+ & Tham số m với gói Học Tốt Plus.',); setPlusOpen(true); }}
+                          onPress={() => { setPlusReason('Đồng bộ tài khoản lớp học để xem thêm tầng công thức Giải nhanh 9+ & Tham số m.',); setPlusOpen(true); }}
                         >
                           <Ionicons name="lock-closed-outline" size={16} color="#B45309" />
                           <Text style={styles.lockedFormulaText}>
-                            +{lockedFormulas.length} công thức Giải nhanh 9+ / Tham số m (Mở với Plus)
+                            +{lockedFormulas.length} công thức Giải nhanh 9+ / Tham số m ({MOBILE_HIDE_COMMERCE ? 'Tài khoản Lớp' : 'Mở rộng'})
                           </Text>
                         </Pressable>) : null}
                     </View>) : null}
@@ -351,7 +358,7 @@ export default function ReviewHubScreen() { const { token, student } = useAuth()
                           <View style={styles.examRowBtns}>
                             <Pressable
                               style={styles.doBtn}
-                              onPress={() => handleStartExam(ex.libraryExamId)}
+                              onPress={() => handleStartExam(ex.libraryExamId, ex.title, ex.examType)}
                               disabled={startExamMut.isPending}
                             >
                               <Text style={styles.doBtnText}>Làm đề</Text>

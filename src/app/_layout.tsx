@@ -1,5 +1,5 @@
 import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, } from '@tanstack/react-query';
-import { Stack, type ErrorBoundaryProps } from 'expo-router'; import * as SplashScreen from 'expo-splash-screen'; import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking'; import { router, Stack, type ErrorBoundaryProps } from 'expo-router'; import * as SplashScreen from 'expo-splash-screen'; import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react'; import { ActivityIndicator, AppState, Platform, Pressable, StatusBar as RNStatusBar, StyleSheet, Text, View,
 } from 'react-native'; import { SafeAreaProvider } from 'react-native-safe-area-context'; import { CasioBottomSheet } from '../components/CasioBottomSheet';
 import { ACCENT } from '../components/PrimaryButton'; import { isSessionExpiredError } from '../lib/api'; import { AuthProvider, useAuth } from '../lib/auth';
@@ -8,8 +8,38 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined); let onUnauthori
 const queryClient = new QueryClient({ queryCache: new QueryCache({ onError: handleAuthError }), mutationCache: new MutationCache({ onError: handleAuthError }),
   defaultOptions: { queries: { staleTime: 30_000, retry: false, }, }, }); function useAppStateFocus() { useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { focusManager.setFocused(state === 'active'); }); return () => sub.remove(); }, []); }
-function RootNavigator() { const { loading, logout, role, logoutTeacher } = useAuth(); const loggingOutRef = useRef(false); useEffect(() => {
-    if (!loading) void SplashScreen.hideAsync().catch(() => undefined); }, [loading]); useEffect(() => { onUnauthorized = () => {
+function RootNavigator() { const { loading, logout, role, logoutTeacher } = useAuth(); const loggingOutRef = useRef(false); const lastHandledUrlRef = useRef<string>(''); useEffect(() => {
+    if (!loading) void SplashScreen.hideAsync().catch(() => undefined); }, [loading]);
+  useEffect(() => {
+    if (loading) return;
+    const handleDeepLink = (rawUrl: string | null) => {
+      if (!rawUrl || lastHandledUrlRef.current === rawUrl) return;
+      try {
+        const parsed = Linking.parse(rawUrl);
+        const rawPath = `/${(parsed.path ?? '').replace(/^\/+/, '')}`;
+        const qp = parsed.queryParams ?? {};
+        const qToken = typeof qp.thi === 'string' ? qp.thi : typeof qp.exam === 'string' ? qp.exam : '';
+        const thiMatch = /^\/thi\/([A-Za-z0-9_-]{4,64})/.exec(rawPath);
+        const examTok = thiMatch?.[1] || qToken.trim();
+        if (examTok) {
+          lastHandledUrlRef.current = rawUrl;
+          router.replace((role === 'student' ? `/(app)/exam/take/${encodeURIComponent(examTok)}` : `/public-exam/${encodeURIComponent(examTok)}`) as never);
+          return;
+        }
+        const qSlug = /^\/cau-hoi\/([^/?#]+)/.exec(rawPath)?.[1];
+        if (qSlug) { lastHandledUrlRef.current = rawUrl; router.replace(`/s/cau-hoi/${qSlug}` as never); return; }
+        const phieuCode = /^\/phieu\/([A-Za-z0-9_-]{4,24})/.exec(rawPath)?.[1];
+        if (phieuCode) { lastHandledUrlRef.current = rawUrl; router.replace(`/s/${phieuCode}` as never); return; }
+        if (/^\/(?:hoc|thach-dau|ghep-doi)(?:\/|$)/.test(rawPath)) {
+          lastHandledUrlRef.current = rawUrl;
+          router.replace((role === 'student' ? '/(app)/(tabs)/courses' : '/public-library') as never);
+        }
+      } catch { }
+    };
+    void Linking.getInitialURL().then(handleDeepLink).catch(() => undefined);
+    const sub = Linking.addEventListener('url', (ev) => handleDeepLink(ev.url));
+    return () => sub.remove();
+  }, [loading, role]); useEffect(() => { onUnauthorized = () => {
       if (loggingOutRef.current) return; loggingOutRef.current = true; const fn = role === 'teacher' ? logoutTeacher : logout; void fn().finally(() => {
         loggingOutRef.current = false; }); }; return () => { onUnauthorized = null; }; }, [logout, logoutTeacher, role]); if (loading) { return (
       <View style={styles.loading}>

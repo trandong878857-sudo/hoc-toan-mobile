@@ -15,7 +15,7 @@ import { CasioSkillReferenceStrip } from '../../../../components/CasioSkillCompo
 import { ShareFrameButton } from '../../../../components/ShareFrameButton';
 import { StudentFeedbackButton } from '../../../../components/StudentFeedbackButton';
 import { StudentPlusModal, useStudentPlusStatus } from '../../../../components/StudentPlusModal'; import { ACCENT, Card, EmptyState, ErrorState, LoadingState,
-  PasswordField, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../../components/ui'; import { getExamAttemptResult, getPublicExamByToken,
+  PasswordField, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../../components/ui'; import { getExamAttemptResult, getPublicExamByToken, MOBILE_HIDE_COMMERCE,
   recordTabSwitch, resolveMediaUrl, saveExamAnswer, startExamAttempt, submitExamAttempt, unlockQuestionExplanation, uploadAttemptEssayPhoto,
   type AttemptQuestion, type AttemptResultItem, type ExamQuestionType, type StudentDashboardResponse, } from '../../../../lib/api';
 import { useQueryClient } from '@tanstack/react-query'; import { useAuth } from '../../../../lib/auth';
@@ -101,11 +101,22 @@ function MobileEssayAnswerInput({ attemptId, questionId, rawValue, sessionToken,
         />) : null}
     </Card>); }
 const TYPE_LABELS: Record<ExamQuestionType, string> = { multiple_choice: 'Trắc nghiệm', true_false: 'Đúng/Sai', short_answer: 'Trả lời ngắn', essay: 'Tự luận',
-}; const STATEMENT_LABELS = ['a', 'b', 'c', 'd', 'e', 'f']; function isComplete(question: AttemptQuestion, value: string | undefined): boolean {
+}; const STATEMENT_LABELS = ['a', 'b', 'c', 'd', 'e', 'f']; function isMobileVsatMatchingQuestion(q: AttemptQuestion): boolean {
+  if (q.questionType !== 'short_answer') return false;
+  if (q.vsatMatching) return true;
+  if (/ghép\s*(?:hợp|nối)/i.test(String(q.section ?? ''))) return true;
+  if (/Phương án lựa chọn\s*\(A\s*[–-]\s*F\)/i.test(String(q.promptTex ?? ''))) return true;
+  return false;
+}
+function isComplete(question: AttemptQuestion, value: string | undefined): boolean {
   if (value === undefined || value === '') return false; if (question.questionType === 'essay') { const parsed = parseMobileEssayAnswer(value);
     return parsed.photos.length > 0 || parsed.text.trim().length > 0; }
   if (question.questionType === 'true_false') { if (question.options.length === 0) return false; const parts = value.split(',');
     return question.options.every((_, i) => parts[i] === 'Đ' || parts[i] === 'S'); }
+  if (isMobileVsatMatchingQuestion(question)) {
+    const matches = value.match(/[1-4]\s*-\s*[A-F]/gi) ?? [];
+    return matches.length === 4;
+  }
   return value.trim().length > 0; }
 function isPartial(question: AttemptQuestion, value: string | undefined): boolean {
   if (value === undefined || value.replace(/,/g, '').trim() === '') return false; return !isComplete(question, value); }
@@ -125,8 +136,23 @@ function findCorrectIndex(options: string[], answerTex: string): number | null {
   if (/^[A-Fa-f]$/.test(ans)) { const idx = ans.toUpperCase().charCodeAt(0) - 65; return idx < options.length ? idx : null; }
   const stripped = ans.replace(/^[A-Fa-f][.)]/, ''); const idx = options.findIndex((opt) => norm(opt) === ans || norm(opt) === stripped);
   return idx >= 0 ? idx : null; }
-function resultBadge(index: number, item: AttemptResultItem | undefined): string { const verdict =
-    item?.correct === true ? 'Đúng' : item?.correct === false ? 'Sai' : 'Chưa chấm'; let points = ''; if (item?.pointsHundredths !== undefined) {
+function detectMobileHscaComboChoices(q: AttemptQuestion): number[] {
+  if (Array.isArray(q.hscaComboChoices) && q.hscaComboChoices.length >= 3) return q.hscaComboChoices;
+  const found = new Set<number>();
+  const re = /\[\*\*([1-6])\.\*\*\]|(?:^|\n)\s*\(([1-6])\)\s+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(q.promptTex || '')) !== null) {
+    const n = Number(m[1] || m[2]);
+    if (n >= 1 && n <= 6) found.add(n);
+  }
+  const arr = [...found].sort((a, b) => a - b);
+  if (arr.length >= 3 && arr[0] === 1) return arr;
+  if (/ghép\s*mệnh\s*đề\s*đúng/i.test(String(q.section ?? ''))) return [1, 2, 3, 4];
+  return [];
+}
+function resultBadge(index: number, item: AttemptResultItem | undefined): string {
+  const hasPartial = item?.correct === false && typeof item?.pointsHundredths === 'number' && item.pointsHundredths > 0 && typeof item?.maxPointsHundredths === 'number' && item.pointsHundredths < item.maxPointsHundredths;
+  const verdict = item?.correct === true ? 'Đúng' : hasPartial ? 'Đúng một phần' : item?.correct === false ? 'Sai' : 'Chưa chấm'; let points = ''; if (item?.pointsHundredths !== undefined) {
     points = ` · ${formatHundredths(item.pointsHundredths)}`; if (item.maxPointsHundredths !== undefined) {
       points += `/${formatHundredths(item.maxPointsHundredths)}`; }
     points += ' điểm'; }
@@ -319,9 +345,22 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
                 {formatHundredths(result.objectiveTotal ?? result.total)}đ · Tự luận: Đã gửi ảnh bài làm, chờ giáo viên chấm.
               </Text>) : (<>
                 <Text style={styles.score}>
-                  {formatHundredths(result.score)}
-                  <Text style={styles.scoreTotal}> / {formatHundredths(result.total)}</Text>
+                  {typeof result.total === 'number' && result.total >= 25000 ? String(Math.round((result.score ?? 0) / 100)) : formatHundredths(result.score)}
+                  <Text style={styles.scoreTotal}> / {typeof result.total === 'number' && result.total >= 25000 ? String(Math.round(result.total / 100)) : formatHundredths(result.total)}</Text>
                 </Text>
+                {/h-?sca|chuyên\s*biệt/i.test(info.data?.examTitle ?? '') && typeof result.score === 'number' ? (
+                  <Text style={[styles.meta, { fontWeight: '700', color: '#0B533D' }]}>
+                    Phiếu điểm chứng nhận H-SCA: {(Math.round((result.score / 100) * 10) / 10).toFixed(1).replace('.', ',')} / 10,0 · Chuẩn tuyển sinh 2027 ĐHSP TP.HCM (xét điểm thi độc lập, không dùng điểm Học bạ).
+                  </Text>
+                ) : typeof result.total === 'number' && result.total >= 25000 ? (
+                  <Text style={[styles.meta, { fontWeight: '700', color: '#0B533D' }]}>
+                    Điểm quy đổi IRT V-ACT ĐHQG TP.HCM (thang {Math.round(result.total / 100)} điểm).
+                  </Text>
+                ) : result.total === 15000 ? (
+                  <Text style={[styles.meta, { fontWeight: '700', color: '#0B533D' }]}>
+                    Điểm bài thi V-SAT chuẩn cấu trúc 25 câu (thang 150 điểm).
+                  </Text>
+                ) : null}
                 <Text style={styles.meta}>
                   {result.essayStatus === 'graded'
                     ? `Trắc nghiệm ${formatHundredths(result.objectiveScore ?? null)}/${formatHundredths(result.objectiveTotal ?? null)}đ · Tự luận ${formatHundredths(result.essayScore ?? null)}/${formatHundredths(result.essayTotal ?? null)}đ`
@@ -376,14 +415,14 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
                           </View>
                         </View>) : (<View style={{ gap: 8 }}>
                           <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#9a3412' }}>
-                            ⚡ Mở toàn bộ lời giải chi tiết &amp; Gia sư AI với Học Tốt Plus
+                            {MOBILE_HIDE_COMMERCE ? '📘 Đã dùng hết lượt xem lời giải tiêu chuẩn hôm nay. Đồng bộ tài khoản lớp học hoặc quay lại ngày mai nhé.' : '⚡ Mở toàn bộ lời giải chi tiết & Gia sư AI'}
                           </Text>
-                          <PrimaryButton
-                            title="Nâng cấp Học Tốt Plus"
+                          {!MOBILE_HIDE_COMMERCE ? (<PrimaryButton
+                            title="Xem quyền lợi học tập"
                             onPress={() => { setPlusReason(
-                                `Hôm nay em đã dùng hết ${limit} lượt xem lời giải chi tiết miễn phí. Nâng cấp Học Tốt Plus để mở toàn bộ lời giải ngay tại đây!`,
+                                `Hôm nay em đã dùng hết ${limit} lượt xem lời giải chi tiết tiêu chuẩn.`,
                               ); setPlusOpen(true); }}
-                          />
+                          />) : null}
                         </View>)}
                     </Card>); })()
               : null}
@@ -581,11 +620,126 @@ export default function TakeExamScreen() { const { token: linkToken } = useLocal
                           </Pressable>); })}
                     </View>))}
                 </Card>) : null}
-              {question.questionType === 'short_answer' ? (<ShortAnswerInput
+              {question.questionType === 'short_answer' ? (() => {
+                if (isMobileVsatMatchingQuestion(question)) {
+                  const pairMap = new Map<string, string>();
+                  const rePair = /([1-4])\s*[-:=]\s*([A-Fa-f])/g;
+                  let mp: RegExpExecArray | null;
+                  while ((mp = rePair.exec(String(draftValue ?? ''))) !== null) {
+                    pairMap.set(mp[1]!, mp[2]!.toUpperCase());
+                  }
+                  const letters = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+                  return (<Card>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#33413a', lineHeight: 19 }}>
+                      Ghép mỗi ý (1 – 4) với đúng 1 phương án (A – F), mỗi phương án dùng tối đa 1 lần (1,5đ/cặp đúng · tối đa 6,0đ):
+                    </Text>
+                    <View style={{ gap: 10, marginTop: 6 }}>
+                      {[1, 2, 3, 4].map((rowNum) => {
+                        const rowKey = String(rowNum);
+                        const picked = pairMap.get(rowKey) ?? '';
+                        return (<View key={rowKey} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                          <Text style={{ minWidth: 52, fontSize: 14, fontWeight: '800', color: '#1c2420' }}>Ý {rowKey} →</Text>
+                          {letters.map((lt) => {
+                            const active = picked === lt;
+                            const usedElsewhere = !active && [...pairMap.entries()].some(([k, v]) => k !== rowKey && v === lt);
+                            return (<Pressable
+                              key={lt}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              onPress={() => {
+                                const next = new Map(pairMap);
+                                if (active) {
+                                  next.delete(rowKey);
+                                } else {
+                                  for (const [k, v] of [...next.entries()]) {
+                                    if (v === lt) next.delete(k);
+                                  }
+                                  next.set(rowKey, lt);
+                                }
+                                const serialized = [1, 2, 3, 4]
+                                  .filter((n) => next.has(String(n)))
+                                  .map((n) => `${n}-${next.get(String(n))}`)
+                                  .join(',');
+                                updateAnswer(question.questionId, serialized);
+                              }}
+                              style={[
+                                styles.tfButton,
+                                { flex: 0, minWidth: 40, paddingHorizontal: 11, paddingVertical: 8, opacity: usedElsewhere ? 0.55 : 1 },
+                                active && styles.tfButtonActive,
+                              ]}
+                            >
+                              <Text style={[styles.tfButtonText, active && styles.tfButtonTextActive]}>{lt}</Text>
+                            </Pressable>);
+                          })}
+                        </View>);
+                      })}
+                    </View>
+                  </Card>);
+                }
+                if (question.isVsatComputerInput || /trên\s*máy\s*tính|\bV-?SAT\b/i.test(`${info.data?.examTitle ?? ''} ${question.section ?? ''}`)) {
+                  return (<Card>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#33413a' }}>
+                      Nhập kết quả số (số nguyên, số thập phân dấu phẩy hoặc phân số tối giản a/b):
+                    </Text>
+                    <TextInput
+                      value={draftValue ?? ''}
+                      onChangeText={(txt) => updateAnswer(question.questionId, txt.replace(/[^0-9.,/+-]/g, '').slice(0, 16))}
+                      placeholder="Ví dụ: 18, -3, 0,59 hoặc 500/3"
+                      placeholderTextColor="#8B9691"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={16}
+                      style={{
+                        marginTop: 6,
+                        borderWidth: 1.5,
+                        borderColor: '#94a3b8',
+                        borderRadius: 10,
+                        paddingHorizontal: 14,
+                        paddingVertical: 11,
+                        fontSize: 16,
+                        fontWeight: '800',
+                        color: '#141917',
+                        backgroundColor: '#FFFFFF',
+                      }}
+                    />
+                  </Card>);
+                }
+                const comboNums = detectMobileHscaComboChoices(question);
+                if (comboNums.length >= 3) {
+                  const pickedSet = new Set(String(draftValue ?? '').replace(/[^1-6]/g, '').split('').filter(Boolean));
+                  return (<Card>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#33413a' }}>
+                      Chọn tất cả các mệnh đề ĐÚNG (đúng &amp; đủ hưởng 0,25đ; chọn đúng 1 mệnh đề trong đáp án hưởng 0,125đ):
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                      {comboNums.map((num) => {
+                        const digit = String(num);
+                        const active = pickedSet.has(digit);
+                        return (<Pressable
+                          key={digit}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: active }}
+                          onPress={() => {
+                            const next = new Set(pickedSet);
+                            if (next.has(digit)) next.delete(digit); else next.add(digit);
+                            updateAnswer(question.questionId, [...next].sort().join(''));
+                          }}
+                          style={[styles.tfButton, { flex: 0, paddingHorizontal: 14 }, active && styles.tfButtonActive]}
+                        >
+                          <Text style={[styles.tfButtonText, active && styles.tfButtonTextActive]}>
+                            {active ? '☑ ' : '☐ '}Mệnh đề ({digit})
+                          </Text>
+                        </Pressable>);
+                      })}
+                    </View>
+                  </Card>);
+                }
+                return (<ShortAnswerInput
                   key={question.questionId}
                   value={draftValue ?? ''}
                   onChange={(text) => updateAnswer(question.questionId, text)}
-                />) : null}
+                />);
+              })() : null}
               {question.questionType === 'essay' ? (<MobileEssayAnswerInput
                   attemptId={attemptRef.current.attemptId}
                   questionId={question.questionId}

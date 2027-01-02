@@ -167,15 +167,15 @@ export default function SharedFrameScreen() { const params = useLocalSearchParam
                 <View style={styles.lockCard}>
                   <Ionicons name="lock-closed" size={24} color={ACCENT} />
                   <Text style={styles.lockTitle}>
-                    {data.requiredTier === 'paid' ? 'Mở khóa lời giải & máy tính với Học Tốt Plus'
+                    {data.requiredTier === 'paid' ? 'Nội dung dành cho học sinh đã đồng bộ lớp học'
                       : 'Đăng nhập miễn phí để xem trọn lời giải & bấm máy'}
                   </Text>
                   <Text style={styles.lockSub}>
-                    {data.requiredTier === 'paid' ? 'Trọn lời giải chi tiết, bước bấm máy 580/880 và video hướng dẫn dành cho gói Học Tốt Plus.'
+                    {data.requiredTier === 'paid' ? 'Đăng nhập đúng tài khoản lớp học hoặc nhập Mã lớp để xem trọn lời giải chi tiết và bước bấm máy 580/880.'
                       : 'Chỉ mất 15 giây đăng nhập để xem đáp án, lời giải chi tiết và bật hướng dẫn bấm máy.'}
                   </Text>
                   <PrimaryButton
-                    title={ data.requiredTier === 'paid' ? 'Mở khóa lời giải & máy tính với Học Tốt Plus'
+                    title={ data.requiredTier === 'paid' ? 'Xem hướng dẫn đồng bộ lớp học'
                         : 'Đăng nhập miễn phí để mở khóa' }
                     onPress={data.requiredTier === 'paid' ? handlePaidUnlock : handleLoginUnlock}
                   />

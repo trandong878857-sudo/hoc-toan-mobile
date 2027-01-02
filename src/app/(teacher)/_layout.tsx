@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router'; import { ACCENT } from '../../components/PrimaryButton'; export default function TeacherGroupLayout() { return (<Stack
+import { Stack } from 'expo-router'; import { ACCENT } from '../../components/PrimaryButton'; import { MOBILE_HIDE_COMMERCE } from '../../lib/api'; export default function TeacherGroupLayout() { return (<Stack
       screenOptions={{ headerTintColor: ACCENT, headerStyle: { backgroundColor: '#F4F5F3' }, headerTitleStyle: { fontWeight: '700' },
         orientation: 'portrait_up', }}
     >
@@ -16,8 +16,8 @@ import { Stack } from 'expo-router'; import { ACCENT } from '../../components/Pr
       <Stack.Screen name="matrices" options={{ title: 'Ma trận đề' }} />
       <Stack.Screen name="videos" options={{ title: 'Thư viện Video Toán', orientation: 'all' }} />
       <Stack.Screen name="scores" options={{ title: 'Điểm số & Quá trình học' }} />
-      <Stack.Screen name="orders" options={{ title: 'Đơn hàng & Thu phí' }} />
+      <Stack.Screen name="orders" options={{ title: MOBILE_HIDE_COMMERCE ? 'Hồ sơ ghi danh' : 'Đơn hàng & Thu phí' }} />
       <Stack.Screen name="suggestions" options={{ title: 'Gợi ý luyện' }} />
       <Stack.Screen name="teachers" options={{ title: 'Quản trị giáo viên' }} />
-      <Stack.Screen name="payment" options={{ title: 'Ngân hàng & Thu phí' }} />
+      <Stack.Screen name="payment" options={{ title: MOBILE_HIDE_COMMERCE ? 'Đồng bộ tài khoản' : 'Ngân hàng & Thu phí' }} />
     </Stack>); }

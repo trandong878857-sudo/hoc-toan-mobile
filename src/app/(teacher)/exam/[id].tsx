@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { router, useLocalSearchParams } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react'; import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native'; import { ACCENT, Card, Chip, EmptyState,
   ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import {
   appendEssayQuestionToGeneratedExam, createExamShareLink, deleteExamShareLink, deleteGeneratedExam, getExamAnswerKey, listExamShareLinks, listQuestionBank,
@@ -30,7 +30,7 @@ import { useAuth } from '../../../lib/auth'; const QUESTION_TYPE_LABELS: Record<
   return (<Screen header keyboard>
       {answerKey.isPending ? (<LoadingState />) : answerKey.isError ? (
         <ErrorState message={errorMessage(answerKey.error)} onRetry={() => void answerKey.refetch()} />) : (<Card>
-          <Text style={styles.title}>{answerKey.data.title}</Text>
+          <Text style={styles.title}>{formatInlineTexForNativeText(answerKey.data.title)}</Text>
           <Text style={styles.muted}>
             Mã đề {answerKey.data.versionCode} · {answerKey.data.answers.length} câu
             {exam?.shareCode ? ` · Mã chia sẻ ${exam.shareCode}` : ''}
@@ -51,7 +51,7 @@ import { useAuth } from '../../../lib/auth'; const QUESTION_TYPE_LABELS: Record<
             {answerKey.data.answers.map((answer) => (<Text key={answer.position} style={styles.line}>
                 Câu {answer.position} ({QUESTION_TYPE_LABELS[answer.questionType] ?? answer.questionType}, mức{' '}
                 {answer.level}): {answer.questionType === 'essay' ? 'Tự luận' : answer.answer || '—'}
-                {answer.lesson ? ` · ${answer.lesson}` : ''}
+                {answer.lesson ? ` · ${formatInlineTexForNativeText(answer.lesson)}` : ''}
               </Text>))}
           </Card>)) : null}
       {!addEssayOpen ? (<PrimaryButton title="+ Thêm câu Tự luận" onPress={() => setAddEssayOpen(true)} />) : (<Card>

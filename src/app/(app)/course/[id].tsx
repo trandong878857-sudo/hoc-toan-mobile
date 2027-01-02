@@ -93,7 +93,7 @@ import { getCourseCommercialDetailMobile } from '../../../lib/todaySyncApi'; con
               <View>
                 {sortedLessons.map((lesson, index) => { const best = bestByLesson.get(lesson.id); const done = !locked && isDone(lesson.id);
                   const current = index === currentIndex; const meta = [lesson.durationMinutes > 0 ? `${lesson.durationMinutes} phút` : '',
-                    lesson.hasVideo ? 'Có video' : '', lesson.questions.length > 0 ? `${lesson.questions.length} câu luyện` : '',
+                    lesson.hasVideo ? 'Có video' : '', (lesson.questionCount ?? lesson.questions.length) > 0 ? `${lesson.questionCount ?? lesson.questions.length} câu luyện` : '',
                     best ? `Tốt nhất ${formatRatio(best.score, best.total)}` : '',] .filter(Boolean) .join(' · '); const statusLabel = locked ? 'Đang khóa'
                     : done ? 'Đã đạt'
                       : current ? best ? 'Đang luyện'

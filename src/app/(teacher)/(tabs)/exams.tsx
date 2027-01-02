@@ -2,8 +2,8 @@ import { MobileLibrarySortFilterBar } from '../../../components/MobileLibrarySor
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { EXAM_TYPE_GROUP_OPTIONS, matchesExamTypeFilter, uncoveredExamTypes } from '../../../lib/examTypeTaxonomy';
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Platform, Pressable,
-  SafeAreaView, Share, StyleSheet, Switch, Text, View, } from 'react-native'; import { WebView as RNWebView } from 'react-native-webview'; import { ACCENT,
+import * as Clipboard from 'expo-clipboard'; import { router } from 'expo-router'; import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, Modal, Platform, Pressable,
+  ScrollView, Share, StyleSheet, Switch, Text, View, } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context'; import { WebView as RNWebView } from 'react-native-webview'; import { ACCENT,
   Card, Chip, EmptyState, ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../../components/ui'; import {
   bulkUpdateGeneratedExams, createExamShareLink, exportExamPdf, exportExamTex, exportExamWord, forkExamByShareCode, listExamLibraryTeacher, listExamShareLinks,
   listQuestionBank, previewExamByShareCode, setExamShareCode, shuffleExamVersions, type GeneratedExamSummary, } from '../../../lib/api';
@@ -12,7 +12,7 @@ const WebView = RNWebView as unknown as React.ComponentType<Record<string, unkno
 const VIEW_MODE_KEY = 'ht-mobile-exams-view'; const PUBLIC_ORIGIN = 'https://hocgihocdi.online';
 function escapeHtmlAttr(s: string): string { return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function buildFileDownloadHtml(filename: string, mime: string, base64: string): string { const safeName = escapeHtmlAttr(filename);
-  const dataUrl = `data:${mime};base64,${base64}`; const isPdf = mime === 'application/pdf';
+  const isPdf = mime === 'application/pdf';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin:0;padding:16px;background:#f7f5f0;color:#1c2420;}
@@ -24,11 +24,29 @@ function buildFileDownloadHtml(filename: string, mime: string, base64: string): 
 </style></head><body>
   <div class="card">
     <p class="name">${safeName}</p>
-    <p class="hint">Tệp đã sẵn sàng. Bấm nút bên dưới để lưu về máy hoặc chia sẻ.</p>
-    <a id="dl" class="btn" href="${dataUrl}" download="${safeName}">⬇ Tải tệp về máy</a>
+    <p class="hint">Tệp (${Math.max(1, Math.round((base64.length * 3) / 4 / 1024))} KB) đã sẵn sàng. Bấm nút bên dưới để lưu về thiết bị.</p>
+    <a id="dl" class="btn" href="#" download="${safeName}">⬇ Tải tệp về máy</a>
   </div>
-  ${isPdf ? `<iframe src="${dataUrl}"></iframe>` : ''}
-  <script>setTimeout(function(){ var a=document.getElementById('dl'); if(a) a.click(); }, 250);</script>
+  ${isPdf ? '<iframe id="pdfFrame"></iframe>' : ''}
+  <script>
+  (function(){
+    try {
+      var b64 = ${JSON.stringify(base64)};
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var blob = new Blob([bytes], { type: ${JSON.stringify(mime)} });
+      var url = URL.createObjectURL(blob);
+      var a = document.getElementById('dl');
+      if (a) { a.href = url; }
+      var fr = document.getElementById('pdfFrame');
+      if (fr) { fr.src = url; }
+    } catch (e) {
+      var fallback = 'data:' + ${JSON.stringify(mime)} + ';base64,' + ${JSON.stringify(base64)};
+      var a2 = document.getElementById('dl'); if (a2) a2.href = fallback;
+    }
+  })();
+  </script>
 </body></html>`; }
 export default function TeacherExamsScreen() { const { teacherAuth } = useAuth(); const queryClient = useQueryClient(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
@@ -40,7 +58,7 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
   const [shuffleTarget, setShuffleTarget] = useState<GeneratedExamSummary | null>(null); const [shuffleCount, setShuffleCount] = useState('4');
   const [shuffleFirstCode, setShuffleFirstCode] = useState('101'); const [exportTarget, setExportTarget] = useState<GeneratedExamSummary | null>(null);
   const [exportIncludeAnswers, setExportIncludeAnswers] = useState(false); const [exportBusy, setExportBusy] = useState<'pdf' | 'word' | 'tex' | null>(null);
-  const [downloadPreview, setDownloadPreview] = useState<{ filename: string; mime: string; base64: string; } | null>(null); useEffect(() => {
+  const [downloadPreview, setDownloadPreview] = useState<{ filename: string; mime: string; base64: string; } | null>(null); const [texPreview, setTexPreview] = useState<{ filename: string; tex: string } | null>(null); useEffect(() => {
     void AsyncStorage.getItem(VIEW_MODE_KEY) .then((saved) => { if (saved === 'list' || saved === 'grid') setViewMode(saved); }) .catch(() => undefined);
   }, []); const changeViewMode = (next: ViewMode) => { setViewMode(next); void AsyncStorage.setItem(VIEW_MODE_KEY, next).catch(() => undefined); };
   const bank = useQuery({ queryKey: ['teacherBankExams', scope], queryFn: ({ signal }) => listQuestionBank(creds, { limit: 1, offset: 0 }, signal),
@@ -70,7 +88,7 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
       const existing = await listExamShareLinks(creds, { examId: exam.id }); const active = existing.links.find((l) => l.enabled) ?? existing.links[0];
       if (active) return { token: active.token, title: exam.title }; const created = await createExamShareLink(creds, { examId: exam.id, config: {
           shuffleQuestions: true, shuffleOptions: true, resultVisibility: 'immediate', showAnswers: true, }, });
-      return { token: created.token, title: exam.title }; }, onSuccess: async ({ token }) => { const url = `${PUBLIC_ORIGIN}/?thi=${encodeURIComponent(token)}`;
+      return { token: created.token, title: exam.title }; }, onSuccess: async ({ token }) => { const url = `${PUBLIC_ORIGIN}/thi/${encodeURIComponent(token)}`;
       try { await Share.share(Platform.OS === 'ios' ? { url } : { message: url }); } catch { Alert.alert('Link thi online', url); } },
     onError: (err) => Alert.alert('Chưa tạo được link thi', errorMessage(err)), }); const shareCodeAction = useMutation({
     mutationFn: async (exam: GeneratedExamSummary) => { if (exam.shareCode) return { shareCode: exam.shareCode, title: exam.title };
@@ -86,7 +104,7 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
         'Đã trộn mã đề thành công', `Tạo mới ${res.codes.length} mã đề: ${res.codes.join(', ')}.`,); },
     onError: (err) => Alert.alert('Chưa trộn được mã đề', errorMessage(err)), }); const handleExport = async (fmt: 'pdf' | 'word' | 'tex') => {
     if (!exportTarget || exportBusy) return; setExportBusy(fmt); try { if (fmt === 'tex') {
-        const res = await exportExamTex(creds, exportTarget.id, exportIncludeAnswers); await Share.share({ title: res.filename, message: res.tex, });
+        const res = await exportExamTex(creds, exportTarget.id, exportIncludeAnswers); setTexPreview({ filename: res.filename, tex: res.tex });
       } else if (fmt === 'pdf') { const res = await exportExamPdf(creds, exportTarget.id, exportIncludeAnswers); setDownloadPreview({ filename: res.filename,
           mime: 'application/pdf', base64: res.pdfBase64, }); } else { const res = await exportExamWord(creds, exportTarget.id, {
           includeAnswers: exportIncludeAnswers, format: 'mathtype', }); setDownloadPreview({ filename: res.filename,
@@ -243,7 +261,7 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
                         <Text style={styles.actionPillText}>Trộn mã đề</Text>
                       </Pressable>
                       <Pressable
-                        onPress={() => { setExportTarget(singleSelectedExam); setExportIncludeAnswers(false); setDownloadPreview(null); }}
+                        onPress={() => { setExportTarget(singleSelectedExam); setExportIncludeAnswers(false); setDownloadPreview(null); setTexPreview(null); }}
                         style={({ pressed }) => [styles.actionPill, styles.actionPillSoft, pressed && styles.pressed]}
                       >
                         <Text style={styles.actionPillSoftText}>Xuất PDF / Word / .tex</Text>
@@ -361,13 +379,13 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
           </View>
           <View style={styles.chipRow}>
             {[{ value: '', label: 'Tất cả kỳ thi' }, { value: 'TERM:THPT', label: '🎓 TN THPT' }, { value: 'TERM:VACT', label: '🧭 V-ACT' },
-              { value: 'TERM:HSCA', label: '🏛️ H-SCA (ĐHSP)' }, { value: 'TERM:SAT', label: '🌐 Digital SAT' },].map((q) => (<Chip
+              { value: 'TERM:HSCA', label: '🏛️ H-SCA (ĐHSP)' }, { value: 'TERM:VSAT', label: '🖥️ V-SAT (150đ)' }, { value: 'TERM:SAT', label: '🌐 Digital SAT' },].map((q) => (<Chip
                 key={`quick-lib-${q.value || 'all'}`}
                 label={q.label}
                 active={examType === q.value}
                 onPress={() => setExamType(q.value && examType === q.value ? '' : q.value)}
               />))}
-            {EXAM_TYPE_GROUP_OPTIONS.filter((item) => !['TERM:THPT', 'TERM:VACT', 'TERM:HSCA', 'TERM:SAT'].includes(item.value),).map((item) => (<Chip
+            {EXAM_TYPE_GROUP_OPTIONS.filter((item) => !['TERM:THPT', 'TERM:VACT', 'TERM:HSCA', 'TERM:VSAT', 'TERM:SAT'].includes(item.value),).map((item) => (<Chip
                 key={item.value}
                 label={item.label}
                 active={examType === item.value}
@@ -471,10 +489,39 @@ export default function TeacherExamsScreen() { const { teacherAuth } = useAuth()
       <Modal
         visible={Boolean(exportTarget)}
         animationType="slide"
-        transparent={!downloadPreview}
-        onRequestClose={() => { setExportTarget(null); setDownloadPreview(null); }}
+        transparent={!downloadPreview && !texPreview}
+        onRequestClose={() => { setExportTarget(null); setDownloadPreview(null); setTexPreview(null); }}
       >
-        {downloadPreview ? (<SafeAreaView style={styles.previewModal}>
+        {texPreview ? (<SafeAreaView style={styles.previewModal}>
+            <View style={styles.previewHeader}>
+              <Text style={styles.previewTitle} numberOfLines={1}>{texPreview.filename}</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  onPress={async () => { await Clipboard.setStringAsync(texPreview.tex); Alert.alert('Đã sao chép', 'Mã nguồn LaTeX (.tex) đã lưu vào khay nhớ tạm.'); }}
+                  style={styles.previewCloseBtn}
+                >
+                  <Text style={styles.previewCloseText}>📋 Sao chép</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { void Share.share({ title: texPreview.filename, message: texPreview.tex }); }}
+                  style={styles.previewCloseBtn}
+                >
+                  <Text style={styles.previewCloseText}>📤 Chia sẻ</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { setTexPreview(null); setExportTarget(null); }}
+                  style={styles.previewCloseBtn}
+                >
+                  <Text style={styles.previewCloseText}>Đóng</Text>
+                </Pressable>
+              </View>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 14 }}>
+              <Text selectable style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 12.5, color: '#1c2420', lineHeight: 18 }}>
+                {texPreview.tex}
+              </Text>
+            </ScrollView>
+          </SafeAreaView>) : downloadPreview ? (<SafeAreaView style={styles.previewModal}>
             <View style={styles.previewHeader}>
               <Text style={styles.previewTitle} numberOfLines={1}>
                 {downloadPreview.filename}

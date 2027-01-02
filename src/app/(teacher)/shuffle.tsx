@@ -1,7 +1,7 @@
 import { MobileTeacherQrMinistryStudioCardV54 } from '../../components/MobileMinistryQrAndOmrV54';
 import { MOBILE_COMMERCE_NOTICE, MOBILE_HIDE_COMMERCE } from '../../lib/api'; import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, } from 'react-native';
-import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview'; import { MathContent } from '../../components/MathContent'; import {
+import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview'; import { MathContent } from '../../components/MathContent'; import {
   ACCENT, Card, Chip, ErrorState, Field, LoadingState, PrimaryButton, Screen, SectionTitle, errorMessage, } from '../../components/ui'; import {
   adminGrantShuffleCredits, aiPreprocessTexShuffle, analyzeDocxBase64Shuffle, analyzeTexShuffle, buildAuthenticatedShuffleDownloadUrl, buildShuffleFileUrl,
   createShuffleOrder, getShuffleAdminOverview, getShuffleOrderStatus, getShuffleStatus, runDocxBase64Shuffle, runTexShuffle, saveShuffleAdminSettings,
@@ -85,7 +85,7 @@ document.getElementById('f').addEventListener('change', function(ev) {
 </script></body></html>`; function sanitizeUiMsg(raw: string): string { return raw .replace(/%%\s*HTGRAPH_\d+\s*%%/g, 'hình vẽ')
     .replace(/\bstemTex\b|\boptionsTex\b|\bstatementsTex\b/g, 'nội dung câu hỏi') .replace(/\s{2,}/g, ' ') .trim(); }
 function escapeHtmlAttr(v: string): string { return v .replace(/&/g, '&amp;') .replace(/"/g, '&quot;') .replace(/</g, '&lt;') .replace(/>/g, '&gt;'); }
-function buildSepayPostHtml(checkoutUrl: string, fields: Record<string, string | number>): string { const inputs = Object.entries(fields)
+function buildSepayPostHtml(checkoutUrl: string, fields: Record<string, string | number>): string { if (MOBILE_HIDE_COMMERCE) return '<!DOCTYPE html><html><body></body></html>'; const inputs = Object.entries(fields)
     .map(([k, v]) => `<input type="hidden" name="${escapeHtmlAttr(k)}" value="${escapeHtmlAttr(String(v))}" />`) .join('\n');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head>
 <body style="font-family:-apple-system,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:90vh;color:#1c2420;background:#f8faf8;text-align:center;">
@@ -102,7 +102,7 @@ function normalizeTruthChars(ans: string): string[] { const chars: string[] = []
     if (ch === 'Đ' || ch === 'D') chars.push('Đ'); else if (ch === 'S') chars.push('S'); }
   while (chars.length < 4) chars.push(''); return chars.slice(0, 4); }
 function formatVnd(n: number): string { return `${n.toLocaleString('vi-VN')}đ`; }
-export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth(); const creds = useMemo(() => teacherAuth?.creds ?? {}, [teacherAuth]);
+export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const creds = useMemo(() => teacherAuth?.creds ?? {}, [teacherAuth]);
   const [mode, setMode] = useState<'docx' | 'tex'>('tex'); const [status, setStatus] = useState<ShuffleStatusInfo | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true); const [docxName, setDocxName] = useState(''); const [docxBase64, setDocxBase64] = useState('');
   const [texName, setTexName] = useState('de-goc.tex'); const [texSource, setTexSource] = useState(''); const [texConfirmed, setTexConfirmed] = useState(false);
@@ -228,8 +228,7 @@ export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth
       setGrantEmail(''); await loadAdmin(); Alert.alert('Đã cập nhật ví lượt', `${res.email} hiện có ${res.credits} lượt.`); } catch (err) {
       Alert.alert('Lỗi cập nhật ví lượt', errorMessage(err)); } }; const activeVersion = shuffleRes?.results[activeVerIdx] ?? null;
   const isTexResult = shuffleRes?.source_format === 'tex' || (!shuffleRes?.source_format && mode === 'tex');
-  const packages: ShuffleCreditPackage[] = status?.packages ?? [{ id: 'pack10', label: 'Gói 10 lượt', credits: 10, amountVnd: 10_000 },
-    { id: 'pack30', label: 'Gói 30 lượt', credits: 30, amountVnd: 25_000 }, { id: 'pack80', label: 'Gói 80 lượt', credits: 80, amountVnd: 50_000 },];
+  const packages: ShuffleCreditPackage[] = MOBILE_HIDE_COMMERCE ? [] : (status?.packages ?? []);
   if (loadingStatus) { return (<Screen header>
         <LoadingState />
       </Screen>); }
@@ -641,7 +640,7 @@ export default function TeacherShuffleScreen() { const { teacherAuth } = useAuth
         animationType="slide"
         onRequestClose={() => setSepayWebViewOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: 44 }}>
+        <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: Math.max(insets.top, 16), paddingBottom: insets.bottom }}>
           <View style={[styles.partHeader, { paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#dfe5df' }]}>
             <Text style={styles.title}>Cổng thanh toán SePay</Text>
             <Pressable onPress={() => setSepayWebViewOpen(false)}>

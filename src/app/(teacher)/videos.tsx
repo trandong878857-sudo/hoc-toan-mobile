@@ -1,11 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'; import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage'; import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle'; import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react'; import { ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, StyleSheet, Text,
   TextInput, View, } from 'react-native'; import { ACCENT, Card, Chip, EmptyState, ErrorState, Field, LoadingState, PrimaryButton, Screen, errorMessage,
 } from '../../components/ui'; import { deleteSolutionVideo, queryVideoCatalogMobile, resolveMediaUrl, saveSolutionVideo, toSolutionVideoFromCatalogItem,
   type SolutionVideo, } from '../../lib/api'; import { useAuth } from '../../lib/auth'; type VideoViewMode = 'row' | 'grid';
 const VIEW_KEY = 'ht-mobile-videos-view-mode'; const PAGE_SIZE = 30; const KIND_LABELS: Record<SolutionVideo['kind'], string> = { lesson: 'Bài giảng SGK',
   solution: 'Chữa câu hỏi', exam_prep: 'Luyện đề TN THPT', vact: 'ĐGNL V-ACT', hsca: 'ĐGNL H-SCA', sat: 'Digital SAT', };
-export default function TeacherVideosMobileScreen() { const { teacherAuth } = useAuth(); const queryClient = useQueryClient();
+export default function TeacherVideosMobileScreen() { const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const queryClient = useQueryClient(); const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const creds = teacherAuth?.creds ?? {}; const [viewMode, setViewMode] = useState<VideoViewMode>('row'); const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState(''); const [kindFilter, setKindFilter] = useState<'all' | SolutionVideo['kind']>('all');
   const [gradeFilter, setGradeFilter] = useState<'all' | '10' | '11' | '12'>('all');
@@ -17,7 +17,7 @@ export default function TeacherVideosMobileScreen() { const { teacherAuth } = us
     const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 260); return () => clearTimeout(t); }, [searchInput]);
   const changeView = (next: VideoViewMode) => { setViewMode(next); void AsyncStorage.setItem(VIEW_KEY, next).catch(() => undefined); };
   const videosQuery = useInfiniteQuery({
-    queryKey: ['mobile-teacher-videos-k7', teacherAuth?.kind, creds.teacherToken ?? '', kindFilter, gradeFilter, debouncedSearch],
+    queryKey: ['mobile-teacher-videos-k7', scope, kindFilter, gradeFilter, debouncedSearch],
     queryFn: ({ pageParam, signal }) => queryVideoCatalogMobile({ page: pageParam, limit: PAGE_SIZE, kind: kindFilter, grade: gradeFilter,
           q: debouncedSearch || undefined, teacherToken: creds.teacherToken, }, signal,), initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined), enabled: Boolean(teacherAuth), staleTime: 30_000, });
@@ -109,7 +109,7 @@ export default function TeacherVideosMobileScreen() { const { teacherAuth } = us
           renderItem={({ item: v }) => viewMode === 'row' ? (<View style={styles.compactRow}>
                 <Pressable style={{ flex: 1, gap: 2 }} onPress={() => openPreview(v)}>
                   <Text style={styles.rowTitle} numberOfLines={1}>
-                    🎬 #{v.id} · {v.title}
+                    🎬 #{v.id} · {formatInlineTexForNativeText(v.title)}
                   </Text>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {[KIND_LABELS[v.kind] ?? v.kind, v.grade ? `K${v.grade}` : null, v.bankQuestionId ? `Câu #${v.bankQuestionId}` : null,
@@ -131,7 +131,7 @@ export default function TeacherVideosMobileScreen() { const { teacherAuth } = us
                     #{v.id} · {KIND_LABELS[v.kind] ?? v.kind}
                   </Text>
                   <Text style={styles.rowTitle} numberOfLines={2}>
-                    {v.title}
+                    {formatInlineTexForNativeText(v.title)}
                   </Text>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {v.bankQuestionId ? `Gắn Câu #${v.bankQuestionId}` : v.lessonTitle ?? 'Chưa gắn câu'}
@@ -148,7 +148,7 @@ export default function TeacherVideosMobileScreen() { const { teacherAuth } = us
               </View>) }
         />)}
       <Modal visible={Boolean(editing)} animationType="slide" onRequestClose={() => setEditing(null)}>
-        <View style={styles.modalWrap}>
+        <View style={[styles.modalWrap, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.modalHead}>
             <Text style={styles.modalTitle}>
               {editing?.id ? `Sửa video #${editing.id}` : 'Thêm video mới'}

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react'; import { Alert, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text,
   TextInput, View, Platform } from 'react-native'; import { WebView } from 'react-native-webview';
 const OFFICIAL_CB_DESMOS_URL = 'https://www.desmos.com/testing/cb-sat-ap/graphing';
@@ -7,32 +8,67 @@ export interface DigitalSatBluebookMobileProps { examId: number; examTitle: stri
   renderMathText: (tex: string) => React.ReactNode; onExit: () => void; }
 function formatSec(sec: number): string { const s = Math.max(0, Math.floor(sec)); const mm = String(Math.floor(s / 60)).padStart(2, '0');
   const ss = String(s % 60).padStart(2, '0'); return `${mm}:${ss}`; }
+function isValidSatSpr(raw: string): boolean {
+  const t = raw.trim();
+  if (!t) return true;
+  if (t.length > (t.startsWith('-') ? 6 : 5)) return false;
+  return /^-?(?:\d+(?:\.\d*)?|\.\d+|\d+\/\d+)$/.test(t) && !/\/0+$/.test(t);
+}
 export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> = ({ examId, examTitle, apiCall, renderMathText, onExit, }) => {
   const [loading, setLoading] = useState(true); const [attemptId, setAttemptId] = useState<number | null>(null);
   const [status, setStatus] = useState<'IN_MODULE_1' | 'IN_MODULE_2' | 'COMPLETED'>('IN_MODULE_1'); const [moduleIndex, setModuleIndex] = useState<1 | 2>(1);
   const [questions, setQuestions] = useState<MobileSatQuestion[]>([]); const [currentIdx, setCurrentIdx] = useState(0);
   const [draft, setDraft] = useState<Record<string, { answer: string; markedForReview?: boolean }>>({}); const draftRef = useRef(draft);
-  draftRef.current = draft; const submittingRef = useRef(false); const [submitting, setSubmitting] = useState(false);
+  draftRef.current = draft; const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null); const submittingRef = useRef(false); const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null); const [remainingSec, setRemainingSec] = useState(2100);
   const [showDesmosSheet, setShowDesmosSheet] = useState(false); const [showRefModal, setShowRefModal] = useState(false);
-  const [reviewResult, setReviewResult] = useState<any | null>(null); useEffect(() => { let active = true; (async () => { setLoading(true); setLoadError(null);
-      try { const res = await apiCall('startOrResumeSatAttempt', { examId }); if (!active) return; setAttemptId(res.attemptId); setStatus(res.status);
+  const [reviewResult, setReviewResult] = useState<any | null>(null);
+  const guestTokenRef = useRef<string>('');
+  useEffect(() => { let active = true; (async () => { setLoading(true); setLoadError(null);
+      try {
+        let gTok = await AsyncStorage.getItem('ht_dsat_mobile_guest_token_v602').catch(() => null);
+        if (!gTok || gTok.length < 12) {
+          gTok = `dsatmob_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+          await AsyncStorage.setItem('ht_dsat_mobile_guest_token_v602', gTok).catch(() => undefined);
+        }
+        guestTokenRef.current = gTok;
+        const res = await apiCall('startOrResumeSatAttempt', { examId, guestToken: gTok }); if (!active) return;
+        if (res?.guestToken) { guestTokenRef.current = String(res.guestToken); void AsyncStorage.setItem('ht_dsat_mobile_guest_token_v602', guestTokenRef.current).catch(() => undefined); }
+        setAttemptId(res.attemptId); setStatus(res.status);
         setModuleIndex(res.moduleIndex); setQuestions(res.questions || []); setDraft(res.draft || {}); setRemainingSec(res.remainingSec ?? 2100);
       } catch (err) { if (active) { setLoadError(err instanceof Error ? err.message : 'Không mở được phòng thi Digital SAT.'); } } finally {
-        if (active) setLoading(false); } })(); return () => { active = false; }; }, [examId, apiCall]); const submitCurrentModule = useCallback(async () => {
-    if (!attemptId || submittingRef.current) return; submittingRef.current = true; setSubmitting(true); try { const latestDraft = draftRef.current;
-      if (moduleIndex === 1) { const res = await apiCall('submitSatModule1AndRoute', { attemptId, finalDraftMap: latestDraft, }); setStatus('IN_MODULE_2');
+        if (active) setLoading(false); } })(); return () => { active = false; }; }, [examId, apiCall]); useEffect(() => () => { if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current); }, []);
+  const submitCurrentModule = useCallback(async () => {
+    if (!attemptId || submittingRef.current) return;
+    if (draftSaveTimerRef.current) { clearTimeout(draftSaveTimerRef.current); draftSaveTimerRef.current = null; }
+    submittingRef.current = true; setSubmitting(true); try { const latestDraft = draftRef.current;
+      if (moduleIndex === 1) { const res = await apiCall('submitSatModule1AndRoute', { attemptId, finalDraftMap: latestDraft, guestToken: guestTokenRef.current }); setStatus('IN_MODULE_2');
         setModuleIndex(2); setQuestions(res.questions || []); setDraft(res.draft || {}); setRemainingSec(res.remainingSec ?? 2100); setCurrentIdx(0); } else {
-        const review = await apiCall('submitSatModule2AndFinish', { attemptId, finalDraftMap: latestDraft, }); setStatus('COMPLETED'); setReviewResult(review);
+        const review = await apiCall('submitSatModule2AndFinish', { attemptId, finalDraftMap: latestDraft, guestToken: guestTokenRef.current }); setStatus('COMPLETED'); setReviewResult(review);
       } } catch (err) { Alert.alert('Chưa nộp được bài', err instanceof Error ? err.message : 'Kết nối gián đoạn — em bấm nộp lại nhé.',); } finally {
       submittingRef.current = false; setSubmitting(false); } }, [attemptId, moduleIndex, apiCall]); useEffect(() => {
-    if (loading || status === 'COMPLETED' || !attemptId) return; const id = setInterval(() => { setRemainingSec((prev) => { if (prev <= 1) { clearInterval(id);
-          void submitCurrentModule(); return 0; }
-        return prev - 1; }); }, 1000); return () => clearInterval(id); }, [loading, status, attemptId, moduleIndex, submitCurrentModule]);
+    if (loading || status === 'COMPLETED' || !attemptId) return;
+    const id = setInterval(() => { setRemainingSec((prev) => (prev <= 1 ? 0 : prev - 1)); }, 1000);
+    return () => clearInterval(id);
+  }, [loading, status, attemptId, moduleIndex]);
+  useEffect(() => {
+    if (!loading && status !== 'COMPLETED' && Boolean(attemptId) && remainingSec === 0) { void submitCurrentModule(); }
+  }, [remainingSec, loading, status, attemptId, submitCurrentModule]);
   const currentQuestion = questions[currentIdx]; const qKey = currentQuestion ? String(currentQuestion.libQuestionId) : '';
-  const currentAnswer = draft[qKey]?.answer ?? ''; const setAnswer = (val: string) => { if (!qKey || status === 'COMPLETED') return; const next = {
-      ...draftRef.current, [qKey]: { ...draftRef.current[qKey], answer: val }, }; draftRef.current = next; setDraft(next); if (attemptId) {
-      void apiCall('saveSatModuleDraft', { attemptId, moduleIndex, draftMap: next }).catch(() => undefined); } }; if (loading) { return (
+  const currentAnswer = draft[qKey]?.answer ?? '';
+  const answeredCount = questions.filter((q) => Boolean(draft[String(q.libQuestionId)]?.answer?.trim())).length;
+  const setAnswer = (val: string) => {
+    if (!qKey || status === 'COMPLETED') return;
+    const next = { ...draftRef.current, [qKey]: { ...draftRef.current[qKey], answer: val } };
+    draftRef.current = next; setDraft(next);
+    if (attemptId) {
+      if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = setTimeout(() => {
+        draftSaveTimerRef.current = null;
+        void apiCall('saveSatModuleDraft', { attemptId, moduleIndex, draftMap: draftRef.current, guestToken: guestTokenRef.current }).catch(() => undefined);
+      }, 600);
+    }
+  }; if (loading) { return (
       <SafeAreaView style={styles.center}>
         <Text style={styles.loadingText}>Đang tải Phòng thi Digital SAT...</Text>
       </SafeAreaView>); }
@@ -89,7 +125,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
                         {letter}
                       </Text>
                       <View style={{ flex: 1 }}>
-                        {renderMathText(raw.replace(/^[A-D]\.\s*/, ''))}
+                        {renderMathText(raw.replace(/^\s*(?:\*\*|\$|\\textbf\{)?\s*[A-Da-d]\s*(?:\}|\*\*|\$)?\s*[.)]\s*(?:\*\*|\$)?\s*/, ''))}
                       </View>
                     </Pressable>); })}
               </View>) : (<View style={styles.sprWrap}>
@@ -97,7 +133,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
                   Điền đáp số ngắn SPR (nhận phân số kiểu 23/4 hoặc thập phân 5.75, tối đa 5-6 ký tự):
                 </Text>
                 <TextInput
-                  style={styles.sprInput}
+                  style={[styles.sprInput, !isValidSatSpr(currentAnswer) && { borderColor: '#dc2626' }]}
                   value={currentAnswer}
                   onChangeText={setAnswer}
                   maxLength={currentAnswer.trim().startsWith('-') ? 6 : 5}
@@ -105,6 +141,9 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
                   autoCapitalize="none"
                   placeholder="Ví dụ: 23/4 hoặc 5.75"
                 />
+                {!isValidSatSpr(currentAnswer) ? (<Text style={{ fontSize: 12, color: '#dc2626', fontWeight: '600' }}>
+                  Định dạng SPR chỉ nhận chữ số, dấu trừ đầu, dấu chấm thập phân (.) hoặc phân số tối giản (a/b).
+                </Text>) : null}
               </View>)}
           </View>) : null}
       </ScrollView>
@@ -117,7 +156,7 @@ export const DigitalSatBluebookMobile: React.FC<DigitalSatBluebookMobileProps> =
           >
             <Text style={styles.navSecondaryText}>Câu trước</Text>
           </Pressable>
-          <Text style={styles.progressLabel}>{examTitle}</Text>
+          <Text style={styles.progressLabel} numberOfLines={1}>{answeredCount}/{questions.length} đã làm · {examTitle}</Text>
           {currentIdx < questions.length - 1 ? (<Pressable
               style={styles.navBtn}
               onPress={() => setCurrentIdx((i) => i + 1)}

@@ -1,17 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { formatInlineTexForNativeText } from '../../components/MobileInlineMathTitle';
 import { useQuery } from '@tanstack/react-query'; import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'; import { ACCENT, Card, Chip, EmptyState, ErrorState,
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'; import { useSafeAreaInsets } from 'react-native-safe-area-context'; import { ACCENT, Card, Chip, EmptyState, ErrorState,
   LoadingState, Screen, SectionTitle, errorMessage, } from '../../components/ui'; import { listStudentInsights, type StudentInsight } from '../../lib/api';
 import { useAuth } from '../../lib/auth'; type ViewMode = 'row' | 'grid';
 type SortMode = 'score_desc' | 'score_asc' | 'attempts_desc' | 'recent_login' | 'name_asc'; const STORAGE_KEY = 'ht-mobile-scores-view-mode';
 function fmtScore10(overallPercent: number | null): string { if (overallPercent === null || !Number.isFinite(overallPercent)) return 'Chưa có điểm';
   return `${(overallPercent / 10).toFixed(2).replace('.', ',')}/10`; }
-export default function TeacherScoresMobileScreen() { const { teacherAuth } = useAuth(); const creds = teacherAuth?.creds ?? {};
+export default function TeacherScoresMobileScreen() { const { teacherAuth } = useAuth(); const insets = useSafeAreaInsets(); const creds = teacherAuth?.creds ?? {}; const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none';
   const [viewMode, setViewMode] = useState<ViewMode>('row'); const [search, setSearch] = useState(''); const [classFilter, setClassFilter] = useState('');
   const [onlyCare, setOnlyCare] = useState(false); const [sortBy, setSortBy] = useState<SortMode>('score_desc');
   const [selected, setSelected] = useState<StudentInsight | null>(null); useEffect(() => { void AsyncStorage.getItem(STORAGE_KEY) .then((v) => {
         if (v === 'grid' || v === 'row') setViewMode(v); }) .catch(() => undefined); }, []); const toggleView = (next: ViewMode) => { setViewMode(next);
-    void AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined); }; const insights = useQuery({ queryKey: ['mobile-teacher-scores', teacherAuth?.kind],
+    void AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined); }; const insights = useQuery({ queryKey: ['mobile-teacher-scores', scope],
     queryFn: ({ signal }) => listStudentInsights(creds, signal), enabled: Boolean(teacherAuth), }); const students = insights.data?.students ?? [];
   const classes = useMemo(() => { const s = new Set<string>(); for (const st of students) s.add(st.className || 'Chưa xếp lớp');
     return [...s].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })); }, [students]); const filtered = useMemo(() => {
@@ -133,7 +133,7 @@ export default function TeacherScoresMobileScreen() { const { teacherAuth } = us
         </>)}
       { }
       <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => setSelected(null)}>
-        {selected ? (<View style={styles.modalWrap}>
+        {selected ? (<View style={[styles.modalWrap, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={styles.modalHead}>
               <Text style={styles.modalTitle}>{selected.name}</Text>
               <Pressable onPress={() => setSelected(null)}>

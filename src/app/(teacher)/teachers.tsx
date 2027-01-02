@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'; import { ACCENT, Card, Chip, EmptyState, ErrorState, Field, LoadingState, Screen,
-  SectionTitle, errorMessage, } from '../../components/ui'; import { adminGrantShuffleCredits, getShuffleAdminOverview, listTeachers, setTeacherStatus,
+  SectionTitle, errorMessage, } from '../../components/ui'; import { adminGrantShuffleCredits, getShuffleAdminOverview, listTeachers, MOBILE_HIDE_COMMERCE, setTeacherStatus,
   type TeacherAdminItem, } from '../../lib/api'; import { useAuth } from '../../lib/auth'; type StatusFilter = 'pending' | 'approved' | 'suspended' | '';
 type TeacherAction = 'approve' | 'reject' | 'suspend' | 'reopen'; const STATUS_LABELS: Record<string, string> = { pending: 'Chờ duyệt', approved: 'Đã duyệt',
   suspended: 'Tạm khóa', }; export default function TeacherAdminScreen() { const { teacherAuth } = useAuth(); const queryClient = useQueryClient();
-  const creds = teacherAuth?.creds ?? {}; const isOwner = teacherAuth?.kind === 'owner'; const [filter, setFilter] = useState<StatusFilter>('pending');
-  const [rejectReason, setRejectReason] = useState(''); const teachers = useQuery({ queryKey: ['teacherAdminList', filter],
-    queryFn: ({ signal }) => listTeachers(filter || undefined, signal), enabled: isOwner, staleTime: 15_000, }); const shuffleAdmin = useQuery({
-    queryKey: ['shuffleAdminOverview', 'teachers'], queryFn: ({ signal }) => getShuffleAdminOverview(creds, signal), enabled: isOwner, staleTime: 15_000, });
+  const creds = teacherAuth?.creds ?? {}; const isOwner = teacherAuth?.kind === 'owner'; const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const [filter, setFilter] = useState<StatusFilter>('pending');
+  const [rejectReason, setRejectReason] = useState(''); const teachers = useQuery({ queryKey: ['teacherAdminList', scope, filter],
+    queryFn: ({ signal }) => listTeachers(creds, filter || undefined, signal), enabled: isOwner, staleTime: 15_000, }); const shuffleAdmin = useQuery({
+    queryKey: ['shuffleAdminOverview', scope, 'teachers'], queryFn: ({ signal }) => getShuffleAdminOverview(creds, signal), enabled: isOwner && !MOBILE_HIDE_COMMERCE, staleTime: 15_000, });
   const walletByTeacherId = useMemo(() => { const map = new Map<number, { credits: number; totalPurchased: number }>();
     for (const item of shuffleAdmin.data?.teachers ?? []) { map.set(item.id, { credits: item.credits, totalPurchased: item.totalPurchased }); }
     return map; }, [shuffleAdmin.data]); const setStatus = useMutation({ mutationFn: (input: { teacherId: number; action: TeacherAction; reason?: string }) =>
-      setTeacherStatus(input), onSuccess: async () => { setRejectReason(''); await queryClient.invalidateQueries({ queryKey: ['teacherAdminList'] }); },
+      setTeacherStatus(creds, input), onSuccess: async () => { setRejectReason(''); await queryClient.invalidateQueries({ queryKey: ['teacherAdminList'] }); },
     onError: (err) => Alert.alert('Chưa cập nhật được giáo viên', errorMessage(err)), }); const grantCredits = useMutation({
     mutationFn: (input: { teacherId: number; email: string; delta: number }) => adminGrantShuffleCredits(creds, input), onSuccess: async (res) => {
       await queryClient.invalidateQueries({ queryKey: ['shuffleAdminOverview'] });
@@ -49,10 +49,10 @@ type TeacherAction = 'approve' | 'reject' | 'suspend' | 'reopen'; const STATUS_L
               </View>
               <Text style={styles.muted}>{teacher.email}</Text>
               <Text style={styles.muted}>
-                {[teacher.subject, teacher.school, teacher.phone].filter(Boolean).join(' · ') || 'Chưa ghi thêm thông tin'}
+                {[teacher.subject, teacher.province, teacher.school, teacher.phone].filter(Boolean).join(' · ') || 'Chưa ghi thêm thông tin'}
               </Text>
               <Text style={styles.muted}>
-                {teacher.classCount} lớp · {teacher.studentCount} học sinh · 🎟 {wallet?.credits ?? 0} lượt trộn (đã nạp {wallet?.totalPurchased ?? 0})
+                {teacher.classCount} lớp · {teacher.studentCount} học sinh{!MOBILE_HIDE_COMMERCE ? ` · 🎟 ${wallet?.credits ?? 0} lượt trộn (đã nạp ${wallet?.totalPurchased ?? 0})` : ''}
               </Text>
               {teacher.rejectReason ? <Text style={styles.muted}>Lý do: {teacher.rejectReason}</Text> : null}
               <View style={styles.btnRow}>
@@ -80,13 +80,13 @@ type TeacherAction = 'approve' | 'reject' | 'suspend' | 'reopen'; const STATUS_L
                     disabled={setStatus.isPending}
                     onPress={() => confirmAction(teacher, 'reopen', 'Mở lại')}
                   />) : null}
-                <SmallButton
+                {!MOBILE_HIDE_COMMERCE ? (<SmallButton
                   label="+10 lượt trộn"
                   disabled={grantCredits.isPending}
                   onPress={() => Alert.alert('Cộng +10 lượt trộn đề?', `Cộng thêm 10 lượt trộn cho ${teacher.name} (${teacher.email})?`, [
                       { text: 'Hủy', style: 'cancel' }, { text: 'Cộng +10 lượt',
                         onPress: () => grantCredits.mutate({ teacherId: teacher.id, email: teacher.email, delta: 10 }), },]) }
-                />
+                />) : null}
               </View>
             </Card>); }))}
       <Card>

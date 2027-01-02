@@ -3,21 +3,22 @@ import Ionicons from '@expo/vector-icons/Ionicons'; import { MobileInlineMathTit
 import { router, useFocusEffect } from 'expo-router'; import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'; import { Alert, AppState, FlatList, KeyboardAvoidingView, Modal,
-  Platform, Pressable, Share, StatusBar as RNStatusBar, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, } from 'react-native';
+  Platform, Pressable, Share, StatusBar as RNStatusBar, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context'; import { WebView } from 'react-native-webview';
 import { StudentFeedbackButton } from '../../../components/StudentFeedbackButton'; import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import TrangNguyenAvatar from '../../../components/TrangNguyenAvatar'; import { ACCENT, LoadingState, errorMessage } from '../../../components/ui'; import {
-  deleteVideoComment, getStudentVideoFeed, listVideoComments, postVideoComment, resolveMediaUrl, toggleStudentFeedVideoMark, unlockCasioSkillForToday,
+  deleteVideoComment, getStudentVideoFeed, listVideoComments, MOBILE_HIDE_COMMERCE, postVideoComment, resolveMediaUrl, toggleStudentFeedVideoMark, unlockCasioSkillForToday,
   type FeedVideoItem, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth';
 import { highlightCasioKeys, openCasioSheet, type CasioModel } from '../../../lib/casioControl'; import { enterVideoFullscreenOrientation,
   exitVideoFullscreenOrientation, } from '../../../lib/videoFullscreenOrientation'; const PREFERRED_MODEL_KEY = 'ht_preferred_casio_model_v1';
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 65 }; function syncVideoPlayerState(player: ReturnType<typeof useVideoPlayer>, muted: boolean,
   shouldPlay: boolean,) { player.muted = muted; if (shouldPlay) player.play(); else player.pause(); }
-function ytEmbed(url: string): string | null { const m = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
+function ytEmbed(url: string): string | null {
+  const m = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url);
   return m ? `https://www.youtube.com/embed/${m[1]}?playsinline=1&rel=0&autoplay=1` : null;
 }
-function ActiveDirectVideo({ uri, active, muted, paused, videoViewRef, onTogglePause, onFullscreenEnter, onFullscreenExit, }: { uri: string; active: boolean;
-  muted: boolean; paused: boolean; videoViewRef: RefObject<VideoView | null>; onTogglePause: () => void; onFullscreenEnter: () => void;
+function ActiveDirectVideo({ uri, active, muted, paused, zoomFit, videoViewRef, onTogglePause, onFullscreenEnter, onFullscreenExit, }: { uri: string; active: boolean;
+  muted: boolean; paused: boolean; zoomFit?: boolean; videoViewRef: RefObject<VideoView | null>; onTogglePause: () => void; onFullscreenEnter: () => void;
   onFullscreenExit: () => void; }) { const player = useVideoPlayer(uri, (p) => { p.loop = true; p.muted = muted; }); useEffect(() => { try {
       syncVideoPlayerState(player, muted, active && !paused); } catch { } }, [player, active, muted, paused]); useEffect(() => { return () => { try {
         player.pause(); } catch { } }; }, [player]); return (<Pressable style={styles.mediaFill} onPress={onTogglePause}>
@@ -25,7 +26,7 @@ function ActiveDirectVideo({ uri, active, muted, paused, videoViewRef, onToggleP
         ref={videoViewRef}
         player={player}
         style={styles.mediaFill}
-        contentFit="contain"
+        contentFit={zoomFit ? 'cover' : 'contain'}
         nativeControls={false}
         fullscreenOptions={{ enable: true, orientation: 'landscape', autoExitOnRotate: false }}
         onFullscreenEnter={onFullscreenEnter}
@@ -37,10 +38,10 @@ function ActiveDirectVideo({ uri, active, muted, paused, videoViewRef, onToggleP
           </View>
         </View>) : null}
     </Pressable>); }
-function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, model, muted, paused, remainingUnlocks, unlockPending, onTogglePause, onToggleMute,
+function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, model, muted, paused, zoomFit, isTablet, remainingUnlocks, unlockPending, onTogglePause, onToggleMute, onToggleZoomFit,
   onSwitchModel, onUnlock, onOpenPlus, onToggleLike, onToggleSave, onOpenComments, onShare, onRequestFullscreen, onRequestFullscreenFailed, onFullscreenEnter,
   onFullscreenExit, }: { item: FeedVideoItem; stageHeight: number; isCurrent: boolean; isFullscreenPinned: boolean; model: CasioModel; muted: boolean;
-  paused: boolean; remainingUnlocks: number; unlockPending: boolean; onTogglePause: () => void; onToggleMute: () => void; onSwitchModel: () => void;
+  paused: boolean; zoomFit: boolean; isTablet: boolean; remainingUnlocks: number; unlockPending: boolean; onTogglePause: () => void; onToggleMute: () => void; onToggleZoomFit: () => void; onSwitchModel: () => void;
   onUnlock: (slug: string) => void; onOpenPlus: () => void; onToggleLike: (item: FeedVideoItem) => void; onToggleSave: (item: FeedVideoItem) => void;
   onOpenComments: (item: FeedVideoItem) => void; onShare: (item: FeedVideoItem) => void; onRequestFullscreen: (slideKey: string) => void;
   onRequestFullscreenFailed: (slideKey: string) => void; onFullscreenEnter: (slideKey: string) => void; onFullscreenExit: (slideKey: string) => void; }) {
@@ -55,7 +56,7 @@ function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, mode
       { }
       <View style={styles.mediaStage}>
         {item.locked ? (<View style={styles.lockedWrap}>
-            <Text style={styles.reasonPill}>⚡ Chuyên đề Thực chiến Plus</Text>
+            <Text style={styles.reasonPill}>{MOBILE_HIDE_COMMERCE ? '📘 Chuyên đề Thực chiến Lớp học' : '⚡ Chuyên đề Thực chiến'}</Text>
             <MobileInlineMathTitle text={item.title} style={styles.lockedTitle} numberOfLines={3} />
             <Text style={styles.lockedSub}>
               {typeof item.subtitle === 'string' ? formatInlineTexForNativeText(item.subtitle)
@@ -71,9 +72,11 @@ function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, mode
                     : `🎁 Mở miễn phí hôm nay (còn ${remainingUnlocks})`}
                 </Text>
               </Pressable>) : null}
-            <Pressable style={styles.plusBtn} onPress={onOpenPlus}>
-              <Text style={styles.plusBtnText}>⚡ Mở khóa với Học Tốt Plus</Text>
-            </Pressable>
+            {!MOBILE_HIDE_COMMERCE ? (<Pressable style={styles.plusBtn} onPress={onOpenPlus}>
+              <Text style={styles.plusBtnText}>⚡ Quyền lợi học tập</Text>
+            </Pressable>) : (<Pressable style={styles.plusBtn} onPress={onOpenPlus}>
+              <Text style={styles.plusBtnText}>🔑 Hướng dẫn đồng bộ tài khoản lớp</Text>
+            </Pressable>)}
           </View>) : (!isCurrent && !isFullscreenPinned) || !resolvedUrl ? (<View style={styles.placeholderWrap}>
             <Ionicons name="play-circle-outline" size={44} color="#94A3B8" />
             <MobileInlineMathTitle
@@ -82,22 +85,25 @@ function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, mode
               numberOfLines={2}
             />
           </View>) : yt ? (<WebView
-            source={{ uri: yt }}
+            source={{ uri: yt, headers: { Referer: 'https://hocgihocdi.online' } }}
             style={styles.mediaFill}
             allowsInlineMediaPlayback
             allowsFullscreenVideo
             mediaPlaybackRequiresUserAction={false}
-          />) : (<ActiveDirectVideo
-            key={`${item.key}-${resolvedUrl}`}
-            uri={resolvedUrl}
-            active={isCurrent || isFullscreenPinned}
-            muted={muted}
-            paused={paused}
-            videoViewRef={videoViewRef}
-            onTogglePause={onTogglePause}
-            onFullscreenEnter={() => onFullscreenEnter(item.key)}
-            onFullscreenExit={() => onFullscreenExit(item.key)}
-          />)}
+          />) : (<View style={[styles.mediaFill, isTablet && item.category === 'calculator' && !zoomFit ? { maxWidth: 540, alignSelf: 'center' } : null]}>
+            <ActiveDirectVideo
+              key={`${item.key}-${resolvedUrl}`}
+              uri={resolvedUrl}
+              active={isCurrent || isFullscreenPinned}
+              muted={muted}
+              paused={paused}
+              zoomFit={zoomFit}
+              videoViewRef={videoViewRef}
+              onTogglePause={onTogglePause}
+              onFullscreenEnter={() => onFullscreenEnter(item.key)}
+              onFullscreenExit={() => onFullscreenExit(item.key)}
+            />
+          </View>)}
       </View>
       { }
       <View style={styles.bottomDock}>
@@ -118,6 +124,9 @@ function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, mode
               </Pressable>
             </>) : null}
           {!item.locked && resolvedUrl && !yt ? (<>
+              <Pressable style={styles.modelChip} onPress={onToggleZoomFit}>
+                <Text style={styles.modelChipText}>{zoomFit ? '🗕 Vừa khung' : '🔍 Phóng rõ chữ'}</Text>
+              </Pressable>
               <Pressable style={styles.modelChip} onPress={onToggleMute}>
                 <Text style={styles.modelChipText}>{muted ? '🔇' : '🔊'}</Text>
               </Pressable>
@@ -130,7 +139,7 @@ function VideoFeedSlide({ item, stageHeight, isCurrent, isFullscreenPinned, mode
               </Pressable>
             </>) : null}
         </View>
-        <MobileInlineMathTitle text={item.title} style={styles.slideTitle} numberOfLines={2} />
+        <MobileInlineMathTitle text={item.title} style={[styles.slideTitle, isTablet && { fontSize: 16.5, lineHeight: 22 }]} numberOfLines={2} />
         {item.subtitle ? (<MobileInlineMathTitle text={item.subtitle} style={styles.slideSub} numberOfLines={1} />) : null}
         <View style={styles.actionsRow}>
           <Pressable
@@ -246,7 +255,8 @@ function CommentsSheetModal({ item, token, onClose, onCountDelta, }: { item: Fee
     </Modal>); }
 export default function VideosScreen() { const { token } = useAuth(); const [isFocused, setIsFocused] = useState(true); const queryClient = useQueryClient();
   const [category, setCategory] = useState<'calculator' | 'lesson'>('calculator'); const [savedOnly, setSavedOnly] = useState(false);
-  const [model, setModelState] = useState<CasioModel>('580'); const [muted, setMuted] = useState(false); const [paused, setPaused] = useState(false);
+  const { width: winWidth } = useWindowDimensions(); const isTablet = winWidth >= 680;
+  const [model, setModelState] = useState<CasioModel>('580'); const [muted, setMuted] = useState(false); const [paused, setPaused] = useState(false); const [zoomFit, setZoomFit] = useState(false);
   const [appActive, setAppActive] = useState(true); const [stageHeight, setStageHeight] = useState(560); const [activeIndex, setActiveIndex] = useState(0);
   const [fullscreenKey, setFullscreenKey] = useState<string | null>(null); const [commentItem, setCommentItem] = useState<FeedVideoItem | null>(null);
   const [plusOpen, setPlusOpen] = useState(false); const [plusReason, setPlusReason] = useState<string | undefined>(undefined);
@@ -398,13 +408,16 @@ export default function VideosScreen() { const { token } = useAuth(); const [isF
                 model={model}
                 muted={muted}
                 paused={paused}
+                zoomFit={zoomFit}
+                isTablet={isTablet}
                 remainingUnlocks={remainingUnlocks}
                 unlockPending={unlockMut.isPending}
                 onTogglePause={() => setPaused((p) => !p)}
                 onToggleMute={() => setMuted((m) => !m)}
+                onToggleZoomFit={() => setZoomFit((z) => !z)}
                 onSwitchModel={() => setModel(model === '580' ? '880' : '580')}
                 onUnlock={(slug) => unlockMut.mutate(slug)}
-                onOpenPlus={() => { setPlusReason('Nâng cấp Học Tốt Plus để xem trọn bộ video hướng dẫn 2 đời máy 580 & 880.',); setPlusOpen(true); }}
+                onOpenPlus={() => { setPlusReason('Đồng bộ tài khoản lớp học để xem trọn bộ video hướng dẫn 2 đời máy 580 & 880.',); setPlusOpen(true); }}
                 onToggleLike={handleToggleLike}
                 onToggleSave={handleToggleSave}
                 onOpenComments={setCommentItem}

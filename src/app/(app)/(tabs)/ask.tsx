@@ -1,4 +1,4 @@
-import { buildMobileGradeAwareStarters, type MobileQuickAskMode } from '../../../lib/todaySyncApi';
+import { buildMobileGradeAwareStarters, MOBILE_QUICK_ASK_MODES, type MobileQuickAskMode } from '../../../lib/todaySyncApi';
 import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle'; import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, } from 'expo-audio'; import * as ImageManipulator from 'expo-image-manipulator';
@@ -11,9 +11,9 @@ import { MathContent, normalizeFormulaSummaryTex } from '../../../components/Mat
 import { StudentPlusModal } from '../../../components/StudentPlusModal';
 import { extractCasioKeysFromText, useCasioSheetInset } from '../../../lib/casioControl';
 import { ACCENT, CARD_BORDER, ErrorState, LoadingState, errorMessage } from '../../../components/ui'; import { askQuickMathTutor, deleteQuickAskThread,
-  getQuickAskState, resolveMediaUrl, type QuickAskMessage, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth'; import {
+  getQuickAskState, MOBILE_HIDE_COMMERCE, resolveMediaUrl, type QuickAskMessage, } from '../../../lib/api'; import { useAuth } from '../../../lib/auth'; import {
   consumePendingQuickAskContext, subscribeQuickAskContext, type QuickAskMobileContext, } from '../../../lib/quickAskContext'; const MAX_AUDIO_SECONDS = 30;
-const STARTER_PROMPTS = buildMobileGradeAwareStarters(undefined).map((s) => s.prompt); async function uriToBase64(uri: string): Promise<string> {
+const DEFAULT_ASK_PLACEHOLDER = 'Nhập đề Toán hoặc chỗ em đang vướng…'; async function uriToBase64(uri: string): Promise<string> {
   const response = await fetch(uri); const blob = await response.blob(); return new Promise<string>((resolve, reject) => { const reader = new FileReader();
     reader.onloadend = () => { const str = typeof reader.result === 'string' ? reader.result : ''; const idx = str.indexOf(',');
       resolve(idx >= 0 ? str.slice(idx + 1) : str); }; reader.onerror = () => reject(new Error('Không đọc được tệp ghi âm.')); reader.readAsDataURL(blob); }); }
@@ -54,7 +54,7 @@ function MessageBubble({ msg }: { msg: QuickAskMessage }) { const isStudent = ms
             <CasioGuideButton keys={casioKeys} guideTitle="Hướng dẫn Hỏi liền" />
           </View>); })() : null}
     </View>); }
-export default function QuickAskScreen() { const [askMode] = useState<MobileQuickAskMode>('step_by_step'); const { token, student } = useAuth();
+export default function QuickAskScreen() { const [askMode, setAskMode] = useState<MobileQuickAskMode>('step_by_step'); const { token, student } = useAuth(); const gradeStarters = buildMobileGradeAwareStarters(student?.grade); const activeModeMeta = MOBILE_QUICK_ASK_MODES.find((m) => m.key === askMode);
   const queryClient = useQueryClient(); const casioInset = useCasioSheetInset(); const insets = useSafeAreaInsets();
   const [selectedThreadId, setSelectedThreadId] = useState<number | undefined>(undefined); const [draftThreadActive, setDraftThreadActive] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false); const [text, setText] = useState('');
@@ -132,7 +132,7 @@ export default function QuickAskScreen() { const [askMode] = useState<MobileQuic
         settleTimer = null; }
       setKeyboardHeight(0); setAndroidKeyboardPad(0); }); return () => { if (settleTimer) clearTimeout(settleTimer); showSub.remove(); hideSub.remove(); };
   }, [tabBarHeight, scrollToBottom]); const handleSend = () => { if (!canSend) return; if (isFreeExhausted) { setPlusReason(
-        `Hôm nay em đã dùng hết ${quota?.limit ?? 3} lượt Hỏi liền miễn phí. Nâng cấp Học Tốt Plus để hỏi bài thoải mái hơn mỗi ngày nhé!`,); setPlusOpen(true);
+        `Hôm nay em đã dùng hết ${quota?.limit ?? 3} lượt Hỏi liền tiêu chuẩn. Đồng bộ tài khoản lớp học hoặc quay lại ngày mai nhé!`,); setPlusOpen(true);
       return; }
     askMut.mutate(); }; return (<SafeAreaView
       style={styles.root}
@@ -215,19 +215,19 @@ export default function QuickAskScreen() { const [askMode] = useState<MobileQuic
           </Text>
         </View>) : isFreeExhausted ? (<View style={styles.plusBanner}>
           <Text style={styles.plusBannerTitle}>
-            ⚡ Đã hết {quota?.limit} lượt Hỏi liền miễn phí hôm nay
+            ⚡ Đã hết {quota?.limit} lượt Hỏi liền tiêu chuẩn hôm nay
           </Text>
           <Text style={styles.plusBannerText}>
-            Nâng cấp Học Tốt Plus để hỏi bài bằng ảnh/giọng nói nhiều hơn mỗi ngày, hoặc quay lại ngày mai nhé!
+            Đồng bộ tài khoản lớp học của thầy/cô để mở rộng lượt hỏi mỗi ngày, hoặc quay lại vào ngày mai nhé!
           </Text>
-          <Pressable
+          {!MOBILE_HIDE_COMMERCE ? (<Pressable
             onPress={() => { setPlusReason(
-                `Hôm nay em đã dùng hết ${quota?.limit ?? 3} lượt Hỏi liền miễn phí. Nâng cấp Học Tốt Plus để mở rộng lượt hỏi mỗi ngày!`,); setPlusOpen(true);
+                `Hôm nay em đã dùng hết ${quota?.limit ?? 3} lượt Hỏi liền tiêu chuẩn.`,); setPlusOpen(true);
             }}
             style={styles.plusBannerBtn}
           >
-            <Text style={styles.plusBannerBtnText}>⚡ Nâng cấp Học Tốt Plus</Text>
-          </Pressable>
+            <Text style={styles.plusBannerBtnText}>⚡ Quyền lợi học tập</Text>
+          </Pressable>) : null}
         </View>) : isPlusCap ? (<View style={styles.warnBanner}>
           <Text style={styles.warnTitle}>
             Đã đạt trần {quota?.limit} lượt Hỏi liền gói Plus hôm nay
@@ -259,13 +259,14 @@ export default function QuickAskScreen() { const [askMode] = useState<MobileQuic
                 Nhập chữ, bấm 📷 chụp (cắt gọn 1 câu) hoặc bấm 🎤 nói tối đa 30 giây.
               </Text>
               <View style={styles.starters}>
-                {STARTER_PROMPTS.map((sample) => (<Pressable
-                    key={sample}
-                    onPress={() => setText(sample)}
+                {gradeStarters.map((item) => (<Pressable
+                    key={item.prompt}
+                    onPress={() => { setAskMode(item.mode); setText(item.prompt); }}
                     style={styles.starterChip}
                   >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, marginBottom: 2 }}>{item.tag}</Text>
                     <Text style={styles.starterText} numberOfLines={2}>
-                      {sample.replace(/\$/g, '')}
+                      {formatInlineTexForNativeText(item.prompt)}
                     </Text>
                   </Pressable>))}
               </View>
@@ -279,6 +280,15 @@ export default function QuickAskScreen() { const [askMode] = useState<MobileQuic
         </ScrollView>)}
       { }
       <View style={styles.composer}>
+        <View style={styles.modeChipsGrid}>
+          {MOBILE_QUICK_ASK_MODES.map((m) => { const active = askMode === m.key; return (<Pressable
+              key={m.key}
+              onPress={() => setAskMode(m.key)}
+              style={[styles.topBtnSecondary, styles.modeChipItem, active && { borderColor: ACCENT, backgroundColor: '#E7F3EC' }]}
+            >
+              <Text numberOfLines={1} style={[styles.topBtnSecondaryText, active && { color: ACCENT, fontWeight: '800' }]}>{m.label}</Text>
+            </Pressable>); })}
+        </View>
         {contextMeta?.contextLabel ? (<View style={styles.contextStrip}>
             <Text style={styles.contextStripText} numberOfLines={1}>
               📎 {contextMeta.contextLabel}
@@ -341,7 +351,7 @@ export default function QuickAskScreen() { const [askMode] = useState<MobileQuic
             value={text}
             onChangeText={setText}
             onFocus={() => scrollToBottom(true)}
-            placeholder="Nhập đề Toán hoặc chỗ em đang vướng…"
+            placeholder={activeModeMeta?.placeholder ?? DEFAULT_ASK_PLACEHOLDER}
             placeholderTextColor="#8B968F"
             multiline
             maxLength={3000}
@@ -388,8 +398,9 @@ const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F4F5F3' }
   centerState: { flex: 1, justifyContent: 'center', padding: 14 }, feed: { flex: 1 }, feedContent: { padding: 10, gap: 8, paddingBottom: 12 }, emptyCard: {
     backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: CARD_BORDER, padding: 12, gap: 6, alignItems: 'center', },
   emptyTitle: { fontSize: 15.5, fontWeight: '800', color: '#141917', textAlign: 'center' },
-  emptyDesc: { fontSize: 12.5, color: '#56645C', textAlign: 'center', lineHeight: 18 }, starters: { width: '100%', gap: 6, marginTop: 2 }, starterChip: {
-    paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: '#F5F8F6', borderWidth: 1, borderColor: '#D6E0D9', },
+  emptyDesc: { fontSize: 12.5, color: '#56645C', textAlign: 'center', lineHeight: 18 }, starters: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }, starterChip: {
+    flexGrow: 1, flexBasis: '47%', minWidth: 142, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: '#F5F8F6', borderWidth: 1, borderColor: '#D6E0D9', },
+  modeChipsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, modeChipItem: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   starterText: { fontSize: 12.5, color: '#1F2D26', lineHeight: 17.5 }, bubble: { width: '94%', borderRadius: 14, padding: 11, gap: 6, overflow: 'hidden', },
   bubbleStudent: { alignSelf: 'flex-end', backgroundColor: '#E7F3EC', borderWidth: 1, borderColor: '#C5DFD0', }, bubbleTutor: { alignSelf: 'flex-start',
     backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: CARD_BORDER, }, bubbleOffTopic: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D', },

@@ -41,13 +41,19 @@ export default function ExamDetailScreen() { const { id } = useLocalSearchParams
   const exam = detail.data.exam; if (!exam) { return (<Screen header>
         <EmptyState message="Không tìm thấy đề này." />
       </Screen>); }
-  const meta = [exam.examType, exam.school, exam.province, exam.schoolYear] .filter((part) => part && part.trim().length > 0) .join(' · '); const countLine = [
-    `${questions.length} câu`, ...counts.map(([type, n]) => `${n} ${TYPE_LABELS[type].toLowerCase()}`),].join(' · ');
-  const startExam = async (skipQuotaCheck = false) => { if (starting) return; const ps = plusStatus.data; if (!skipQuotaCheck && ps && ps.billingEnabled &&
+  const isLockedPack = Boolean(detail.data.locked && !detail.data.canManage);
+  const isDsat = detail.data.examFlavor === 'dsat' || /digital\s*sat|\bdsat\b/i.test(`${exam.examType} ${exam.title}`);
+  const totalQ = Number(detail.data.totalQuestionCount ?? questions.length);
+  const meta = [exam.examType, exam.school, exam.province, exam.schoolYear] .filter((part) => part && part.trim().length > 0) .join(' · '); const countLine = isDsat
+    ? '44 câu thích ứng · 2 Module × 35 phút (Phòng Bluebook + Máy tính đồ thị)'
+    : [`${totalQ} câu`, ...counts.map(([type, n]) => `${n} ${TYPE_LABELS[type].toLowerCase()}`),].join(' · ');
+  const startExam = async (skipQuotaCheck = false) => { if (starting) return;
+    if (isDsat) { router.push(`/(app)/digital-sat/${examId}?title=${encodeURIComponent(exam.title)}` as never); return; }
+    const ps = plusStatus.data; if (!skipQuotaCheck && ps && ps.billingEnabled &&
       !ps.isPlus && ps.quotasToday.selfExamsStarted >= ps.limits.freeExamsPerDay) { setPlusReason(
-        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt tự luyện đề miễn phí trong Thư viện. Nâng cấp Học Tốt Plus để luyện không giới hạn, hoặc hẹn ngày mai tiếp tục miễn phí nhé!`,
+        `Hôm nay em đã dùng hết ${ps.limits.freeExamsPerDay} lượt tự luyện đề tiêu chuẩn trong Thư viện. Đồng bộ tài khoản lớp học hoặc hẹn ngày mai tiếp tục nhé!`,
       ); setPlusOpen(true); return; }
-    setStarting(true); try { const link = await getOrCreateSelfServiceExamLink(examId); router.push(`/(app)/exam/take/${encodeURIComponent(link.token)}`);
+    setStarting(true); try { const link = await getOrCreateSelfServiceExamLink(examId, token); router.push(`/(app)/exam/take/${encodeURIComponent(link.token)}`);
     } catch (err) { Alert.alert('Chưa mở được bài làm', errorMessage(err)); } finally { setStarting(false); } };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const visible = e.nativeEvent.contentOffset.y > 600;
     if (visible !== showScrollTopRef.current) { showScrollTopRef.current = visible; setShowScrollTop(visible); } }; return (<View style={styles.flex}>
@@ -57,12 +63,23 @@ export default function ExamDetailScreen() { const { id } = useLocalSearchParams
           {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           <Text style={styles.meta}>{countLine}</Text>
         </Card>
-        <PrimaryButton
-          title={starting ? 'Đang mở…' : 'Làm bài'}
+        {isLockedPack ? (<Card>
+          <Text style={{ fontSize: 15, fontWeight: '800', color: '#9a3412' }}>
+            🔒 Đề thi thuộc {detail.data.requiredCourseTitle || 'Lộ trình luyện đề nâng cao'} ({totalQ} câu chuẩn cấu trúc 2027)
+          </Text>
+          <Text style={styles.meta}>
+            Bên dưới là {questions.length} câu xem trước đầu tiên. Em có thể làm trọn vẹn miễn phí Đề số 01 hoặc đồng bộ tài khoản lớp học trong mục Hồ sơ để mở đầy đủ cả bộ đề.
+          </Text>
+          {isDsat ? (<PrimaryButton title="Thi thử Đề Digital SAT số 01 miễn phí →" onPress={() => router.push('/(app)/digital-sat/825' as never)} />)
+            : detail.data.examFlavor === 'hsca' ? (<PrimaryButton title="Thi thử Đề H-SCA số 01 miễn phí →" onPress={() => router.push('/(app)/exam/826')} />)
+            : detail.data.examFlavor === 'vsat' && detail.data.freeSampleExamId ? (<PrimaryButton title="Thi thử Đề V-SAT số 01 miễn phí →" onPress={() => router.push(`/(app)/exam/${detail.data.freeSampleExamId}`)} />)
+            : (<PrimaryButton title="Đồng bộ mã kích hoạt tại Hồ sơ →" onPress={() => router.push('/(app)/student-account')} />)}
+        </Card>) : (<PrimaryButton
+          title={starting ? 'Đang mở…' : isDsat ? 'Vào Phòng thi Digital SAT Bluebook →' : 'Làm bài'}
           loading={starting}
           onPress={() => void startExam()}
           disabled={starting || questions.length === 0}
-        />
+        />)}
         <View style={styles.sectionHeaderRow}>
           <SectionTitle>Xem trước đề</SectionTitle>
           <CasioHeaderButton compact />

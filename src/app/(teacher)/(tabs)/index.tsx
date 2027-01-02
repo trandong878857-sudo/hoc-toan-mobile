@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'; import { formatInlineTexForNativeText } from '../../../components/MobileInlineMathTitle';
 import { router } from 'expo-router'; import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACCENT, Card, EmptyState, ErrorState, LoadingState, Screen, SectionTitle, errorMessage } from '../../../components/ui';
-import { getWorkspaceTeacher, listQuestionBank, listStudentInsights } from '../../../lib/api'; import { useAuth } from '../../../lib/auth';
+import { getWorkspaceTeacher, listQuestionBank, listStudentInsights, MOBILE_HIDE_COMMERCE } from '../../../lib/api'; import { useAuth } from '../../../lib/auth';
 export default function TeacherOverviewScreen() { const { teacherAuth } = useAuth(); const creds = teacherAuth?.creds ?? {};
   const teacherToken = teacherAuth?.kind === 'teacher' ? teacherAuth.token : undefined;
   const scope = teacherAuth ? `${teacherAuth.kind}:${teacherAuth.teacher?.id ?? 'owner'}` : 'none'; const isOwner = teacherAuth?.kind === 'owner';
@@ -17,8 +17,9 @@ export default function TeacherOverviewScreen() { const { teacherAuth } = useAut
     ? [{ label: 'Trộn đề Word & Phiếu QR Bộ 2 mặt', path: '/(teacher)/shuffle' }, { label: 'Hậu kiểm Mã QR & Sổ điểm Excel', path: '/s/ENTER' },
         { label: 'Điểm số & Quá trình học', path: '/(teacher)/scores' }, { label: 'Ngân hàng câu hỏi', path: '/(teacher)/bank' },
         { label: 'Thư viện Video Toán', path: '/(teacher)/videos' },
-        { label: 'Đơn hàng & Thu phí', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders },
-        { label: 'Gợi ý luyện', path: '/(teacher)/suggestions' }, { label: 'Ngân hàng & Thu phí', path: '/(teacher)/payment' },
+        ...(!MOBILE_HIDE_COMMERCE ? [{ label: 'Đơn hàng & Thu phí', path: '/(teacher)/orders', badge: workspace.data?.pendingOrders }] : []),
+        { label: 'Gợi ý luyện', path: '/(teacher)/suggestions' },
+        ...(!MOBILE_HIDE_COMMERCE ? [{ label: 'Ngân hàng & Thu phí', path: '/(teacher)/payment' }] : []),
         { label: 'Quản trị giáo viên', path: '/(teacher)/teachers' },]
     : [{ label: 'Trộn đề Word & Phiếu QR Bộ 2 mặt', path: '/(teacher)/shuffle' }, { label: 'Hậu kiểm Mã QR & Sổ điểm Excel', path: '/s/ENTER' },
         { label: 'Đề của tôi', path: '/(teacher)/(tabs)/exams' }, { label: 'Ngân hàng câu hỏi', path: '/(teacher)/(tabs)/bank' },
@@ -47,10 +48,10 @@ export default function TeacherOverviewScreen() { const { teacherAuth } = useAut
             <Text style={[styles.statValue, careNeeded > 0 && styles.statWarn]}>{careNeeded}</Text>
             <Text style={styles.statLabel}>Cần quan tâm</Text>
           </View>
-          <View style={styles.statCard}>
+          {!MOBILE_HIDE_COMMERCE ? (<View style={styles.statCard}>
             <Text style={styles.statValue}>{workspace.data?.pendingOrders ?? 0}</Text>
             <Text style={styles.statLabel}>Báo đã chuyển</Text>
-          </View>
+          </View>) : null}
         </View>)}
       {isOwner && insights.isError ? (<ErrorState message={errorMessage(insights.error)} onRetry={() => void insights.refetch()} />) : null}
       {isOwner && careNeeded > 0 ? (<Card onPress={() => router.push('/(teacher)/(tabs)/classes')}>

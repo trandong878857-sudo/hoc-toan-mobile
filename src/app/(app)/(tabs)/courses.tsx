@@ -59,8 +59,12 @@ export default function ClassroomTabScreen() { const { token, student } = useAut
   const recentScores = (dashboard.data?.scores ?? []).slice(0, 3); const handleOpenTask = (task: StudentTaskAssignment) => {
     if (task.kind === 'video' && task.videoId) { router.push(`/(app)/video/${task.videoId}`); return; }
     if (task.kind === 'lesson_quiz' && task.lessonId) { router.push(`/(app)/lesson/${task.lessonId}`); return; }
-    if (task.kind === 'exam' && task.examId) { Alert.alert(task.title,
-        task.instructions || 'Thầy/cô đã giao bài kiểm tra này. Em mở link thi thầy/cô gửi hoặc xem trong lớp nhé.',); return; }
+    if (task.kind === 'exam') {
+      const directToken = task.shareToken?.trim() || /(?:\/thi\/|[?&](?:thi|exam)=)([A-Za-z0-9_-]{4,64})/.exec(task.instructions ?? '')?.[1];
+      if (directToken) { router.push(`/(app)/exam/take/${encodeURIComponent(directToken)}`); return; }
+      Alert.alert(formatInlineTexForNativeText(task.title), task.instructions || 'Thầy/cô đã giao bài kiểm tra này. Em mở link thi thầy/cô gửi hoặc xem trong lớp nhé.');
+      return;
+    }
     completeTaskMut.mutate(task.assignmentId); }; const renderCodeJoinCard = () => (<Card>
       <Text style={styles.cardTitle}>🔑 Vào lớp bằng Mã lớp (6 ký tự)</Text>
       <Text style={styles.meta}>
@@ -75,7 +79,7 @@ export default function ClassroomTabScreen() { const { token, student } = useAut
         onChangeText={(v) => { setClassCodeInput(v.toUpperCase()); setLookupResult(null); setClassMsg(null); }}
       />
       {lookupResult?.found && lookupResult.course ? (<View style={styles.lookupBox}>
-          <Text style={styles.lookupTitle}>{lookupResult.course.title}</Text>
+          <Text style={styles.lookupTitle}>{formatInlineTexForNativeText(lookupResult.course.title)}</Text>
           <Text style={styles.meta}>
             {[formatGradeLabel(lookupResult.course.grade), lookupResult.course.teacherName ? `GV: ${lookupResult.course.teacherName}` : '',] .filter(Boolean)
               .join(' · ')}
@@ -105,7 +109,7 @@ export default function ClassroomTabScreen() { const { token, student } = useAut
           {redeemableCourses.length > 0 ? (<View style={styles.chipRow}>
               {redeemableCourses.map((c) => (<Chip
                   key={c.id}
-                  label={c.title}
+                  label={formatInlineTexForNativeText(c.title)}
                   active={redeemCourseId === c.id}
                   onPress={() => { setRedeemCourseId(c.id); setRedeemMsg(null); }}
                 />))}
@@ -145,7 +149,7 @@ export default function ClassroomTabScreen() { const { token, student } = useAut
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>Lớp học của em</Text>
           <Text style={styles.metaSmall}>
-            {classes.length > 0 ? classes.map((c) => c.title).join(' · ')
+            {classes.length > 0 ? classes.map((c) => formatInlineTexForNativeText(c.title)).join(' · ')
               : `${myCourses.length} chuyên đề đã mở`}
           </Text>
         </View>
@@ -203,7 +207,7 @@ export default function ClassroomTabScreen() { const { token, student } = useAut
                 <Text style={styles.taskActionText}>
                   {task.kind === 'video' ? '▶ Xem video'
                     : task.kind === 'lesson_quiz' ? '📝 Làm bài tập'
-                      : task.kind === 'exam' ? '📄 Xem hướng dẫn'
+                      : task.kind === 'exam' ? (task.shareToken ? '📝 Làm bài kiểm tra' : '📄 Xem hướng dẫn')
                         : '✓ Đánh dấu đã xong'}
                 </Text>
               </Pressable>

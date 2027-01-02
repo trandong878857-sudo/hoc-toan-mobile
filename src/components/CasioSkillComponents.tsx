@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'; import { formatInlineTexForNativeText } from './MobileInlineMathTitle';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'; import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'; import { SafeAreaView } from 'react-native-safe-area-context';
-import { listCasioSkills, unlockCasioSkillForToday, type CasioAccessTier, type CasioSkillItem, type CasioTwinVideoItem, type StudentReviewHubResponse,
+import { listCasioSkills, MOBILE_HIDE_COMMERCE, unlockCasioSkillForToday, type CasioAccessTier, type CasioSkillItem, type CasioTwinVideoItem, type StudentReviewHubResponse,
 } from '../lib/api'; import { highlightCasioKeys, openCasioSheet, useCasioEnabled, type CasioModel, } from '../lib/casioControl';
 import { formatMathPlainLabel, MathContent } from './MathContent'; import { ACCENT } from './PrimaryButton';
 import { ShareFrameButton } from './ShareFrameButton'; import { VideoPlayer } from './VideoPlayer'; const PREFERRED_MODEL_KEY = 'ht-preferred-casio-model';
@@ -487,7 +487,7 @@ export function CasioBentoShowcase() { const casioVisible = useCasioEnabled(); c
     </View>); }
 function tierBadgeMeta(tier: CasioAccessTier | undefined, unlockedToday?: boolean) { if (tier === 'plus') { return unlockedToday
       ? { label: '🎁 Đã mở hôm nay', bg: '#DCFCE7', color: '#15803D' }
-      : { label: '⚡ Học Tốt Plus', bg: '#FEF3C7', color: '#B45309' }; }
+      : { label: MOBILE_HIDE_COMMERCE ? '📘 Tài khoản Lớp' : '⚡ Mở rộng', bg: '#FEF3C7', color: '#B45309' }; }
   if (tier === 'free_member') { return { label: '📘 Thành viên Free', bg: '#DBEAFE', color: '#1D4ED8' }; }
   return { label: '🏠 Miễn phí', bg: '#DCFCE7', color: '#047857' }; }
 export function StudentCasioVideoHub({ studentGrade, searchQuery = '', sessionToken, onOpenPlus, defaultCollapsed = true, }: { studentGrade: '10' | '11' | '12';
@@ -598,14 +598,14 @@ export function StudentCasioVideoHub({ studentGrade, searchQuery = '', sessionTo
                             {unlockMut.isPending ? 'Đang mở…' : `🎁 Mở miễn phí hôm nay (còn ${remainingToday})`}
                           </Text>
                         </Pressable>) : null}
-                      <Pressable
-                        onPress={() => onOpenPlus('Mở trọn bộ hướng dẫn bấm máy Thực chiến cùng Học Tốt Plus.')}
+                      {!MOBILE_HIDE_COMMERCE ? (<Pressable
+                        onPress={() => onOpenPlus('Đồng bộ quyền học tập để xem trọn bộ hướng dẫn bấm máy Thực chiến.')}
                         style={({ pressed }) => [remainingToday > 0 ? styles.secondaryBtn : styles.primaryBtn, pressed && styles.pressed,]}
                       >
                         <Text style={remainingToday > 0 ? styles.secondaryBtnText : styles.primaryBtnText}>
-                          ⚡ Mở khóa Plus
+                          ⚡ Quyền lợi học tập
                         </Text>
-                      </Pressable>
+                      </Pressable>) : null}
                     </View>
                   </View>) : (<View style={styles.twinActions}>
                     <Pressable
@@ -760,14 +760,14 @@ type ChapterCasioSkill = NonNullable<StudentReviewHubResponse['chapters'][number
                         {unlockMut.isPending ? 'Đang mở…' : '🎁 Mở miễn phí hôm nay'}
                       </Text>
                     </Pressable>) : null}
-                  <Pressable
-                    onPress={() => onOpenPlus('Mở khóa trọn bộ hướng dẫn bấm máy cùng Học Tốt Plus.')}
+                  {!MOBILE_HIDE_COMMERCE ? (<Pressable
+                    onPress={() => onOpenPlus('Đồng bộ quyền học tập để xem trọn bộ hướng dẫn bấm máy.')}
                     style={({ pressed }) => [remainingFreeUnlocksToday > 0 ? styles.secondaryBtn : styles.primaryBtn, pressed && styles.pressed,]}
                   >
                     <Text style={remainingFreeUnlocksToday > 0 ? styles.secondaryBtnText : styles.primaryBtnText}>
-                      ⚡ Mở khóa Plus
+                      ⚡ Quyền lợi học tập
                     </Text>
-                  </Pressable>
+                  </Pressable>) : null}
                 </View>
               </View>) : (<>
                 <View style={styles.twinActions}>
